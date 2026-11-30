@@ -217,3 +217,101 @@ Earlier questions: `archive/hotel-draft:ERP_DEV/docs/logs/OPEN_QUESTIONS.md`.
 | Q-095 | **Answered 2026-11-28 by Ashish (D-190):** OTP for all staff; TOTP for ADMIN/MANAGER, email OTP for others. Q-021 is answered by the same decision | 2.0 §2A | — |
 | Q-139 | Approve **Playwright** (dev dependency, web E2E tests) | 2.0 §2B, I9 | Not added until approved |
 | Q-140 | Does the chosen Auth0 plan (Q-090) include email OTP + TOTP, per-role MFA from Actions and a 7-day remember-browser? If email OTP is not allowed alone, use TOTP for Sales Executives too? | 2.0-I1 spike | Plan as written; check in I1 |
+
+### 2026-11-28 (Gold Membership hardening, 2.7a)
+| ID | Question | Where | Placeholder until answered |
+|---|---|---|---|
+| Q-141 | UPI at the desk: dynamic QR from Pine Labs (terminal) or Razorpay (SE's screen)? Depends on the credentials supplied | 2.7a §3, M4 | Adapters + mock |
+| Q-142 | Privacy notice and consent wording for Aadhaar/licence (resort or its lawyer) | 2.7a §7 | Placeholder text marked "to be confirmed" |
+| Q-143 | Retention of masked ID, hash, consent and fallback proofs | 2.7a D-200 | Membership end + 3 years |
+| Q-144 | Membership cancellation/refund rule; are voided numbers acceptable in the paper series? | 2.7a §5 | Full refund within 7 days if no benefit used; numbers voided, not reused |
+- Q-140 extended: also confirm Auth0 passwordless email + Google linking on the chosen plan (2.7a §4).
+
+### 2026-11-30 (lead management, 2.6a)
+| ID | Question | Where | Placeholder until answered |
+|---|---|---|---|
+| Q-145 | Does the client want ERP-12 (WhatsApp)? If yes: WhatsApp Business account, provider (Meta Cloud API or BSP), sender number, approved templates | 2.6a D-205 | Flag off; email fallback |
+| Q-146 | Sales desk hours and who counts as "on duty" for the SLA clock | 2.6a D-204 | 24 h clock |
+| Q-147 | Captcha on the public inquiry form (none / Cloudflare Turnstile …)? | 2.6a D-208 | Honeypot + rate limit only |
+| Q-148 | Max open leads per executive; escalation times | 2.6a D-203/D-204 | 15; 5/15/30 min |
+| Q-149 | Anonymise LOST/closed leads after how many months? | 2.6a §1 #11 | 24 months |
+| Q-150 | Lost-reason list wording | 2.6a D-206 | Placeholder list |
+| Q-151 | May Managers also claim leads, or only oversee? | 2.6a §5 | Oversee + reassign only |
+
+### 2026-11-30 (2.1 review)
+| ID | Question | Where | Placeholder until answered |
+|---|---|---|---|
+| Q-137 | **Answered 2026-11-30 by Ashish (D-212): Kafka from the start.** | ADR-004 D-2, 2.1 §9.1 | — |
+| Q-152 | Approve `spring-kafka`, the Kafka Docker image and `testcontainers-kafka` | 2.1-A1 | Not added until approved |
+| Q-153 | Partner hotels for relocating overbooked guests (names, contacts, agreed rates) | 2.1 D-215 | Runbook without partners listed |
+| Q-041 | Note 2026-11-30: also ask for the channel manager's **API documentation** now, before 2.1-B1 (D-220) | 2.1 | — |
+
+### 2026-11-30 (2.2 review)
+| ID | Question | Where | Placeholder until answered |
+|---|---|---|---|
+| Q-154 | For each existing ADMIN account: is it a Sales Admin (→ SALES_ADMIN) or a system admin (→ ADMIN)? | 2.2 D-221 | Bootstrap admin = ADMIN; others SALES_ADMIN |
+| Q-155 | Approve **ArchUnit** (test dependency) | 2.2 D-230 | Not added until approved |
+| Q-029 | Note 2026-11-30: default answer proposed by D-222 (ADMIN any role; SALES_ADMIN Sales Executives; supervisors request) | 2.2 §12 | — |
+
+### 2026-11-30 (2.3 review)
+| ID | Question | Where | Placeholder until answered |
+|---|---|---|---|
+| Q-136 | **Answered 2026-11-30 by Ashish (D-232): merge into one `pms-service`.** | ADR-004 D-1, 2.3 §13 | — |
+| Q-156 | Which languages for housekeeping staff (proposed English, Kannada, Hindi) and who checks the translations? | 2.3 D-235 | English; Kannada/Hindi files marked "to be confirmed" |
+| Q-157 | Room check times and who does them (proposed 10:00 and 17:00, housekeeping supervisor) | 2.3 D-237 | 10:00 / 17:00 |
+
+### 2026-11-30 (2.4 review)
+| ID | Question | Where | Placeholder until answered |
+|---|---|---|---|
+| Q-158 | Does the client want **ERP-10 Guest Portal** (needed for pre-arrival online check-in)? | 2.4 D-241 | Flag off; not built |
+| Q-159 | Aadhaar QR: approve a QR-decoding library and the use of UIDAI's published signing certificate (official source to be fetched with Ashish's OK when built); consent wording (with Q-142) | 2.4 D-242 | Manual entry only |
+| Q-160 | Damage charge list and key types (physical keys? key cards?) for the departure check | 2.4 D-245 | Manager enters the amount; "keys returned" yes/no |
+
+### 2026-11-30 (2.5 review)
+| ID | Question | Where | Placeholder until answered |
+|---|---|---|---|
+| Q-161 | E-invoicing: does the resort's turnover require IRN? Which GST Suvidha Provider, and credentials? | 2.5 D-253 | Flag off; mock |
+| Q-162 | Does the client want CR-003 (Tally-ready export)? Which Tally version and ledger names? | CR-003 | Excel/CSV only |
+| Q-073 | Note 2026-11-30: also ask the CA to confirm GST on advances/receipt vouchers (D-252), the document number formats (D-251) and the TDS sections companies usually deduct (D-257) | 2.5 §13 | — |
+
+### 2026-11-30 (2.6 review)
+| ID | Question | Where | Placeholder until answered |
+|---|---|---|---|
+| Q-163 | Does the client want Google Hotel free booking links, and does their channel manager support them? | 2.6 D-272 | Not enabled |
+| Q-164 | Corporate clients with negotiated rates: list, rates, access codes or email domains | 2.6 D-268 | No corporate codes |
+
+### 2026-11-30 (2.7 review)
+| ID | Question | Where | Placeholder until answered |
+|---|---|---|---|
+| Q-165 | Approve buying a USB PC/SC NFC reader (ACR122U-class, ~₹3–5k) for card personalisation | 2.7 D-275 | Spike on a borrowed/own reader |
+| Q-166 | Will the client print a unique QR per leaf in the 2028 booklet? | 2.7 D-277 | Balance method only |
+| Q-167 | Do facility staff have Android phones/tablets with NFC (pool, spa, gym), or should the resort buy some? | 2.7 D-274 | Member no. / QR fallback |
+
+### 2026-11-30 (2.8 review)
+| ID | Question | Where | Placeholder until answered |
+|---|---|---|---|
+| Q-168 | List of the resort's licences/certificates with numbers and expiry dates (fire NOC, FSSAI, lift, pollution consent, pool, electrical, insurance, trade) | 2.8 D-281 | Empty calendar |
+| Q-169 | Waiver and spa health-form wording (resort/lawyer), and which activities need a waiver | 2.8 D-283 | Placeholder text marked "to be confirmed"; no facility enforces it until set |
+| Q-170 | Asset list to load (ACs, pumps, generator, lifts, kitchen equipment) with AMC vendors and dates | 2.8 D-284 | Empty register |
+
+### 2026-11-30 (2.9 review)
+| ID | Question | Where | Placeholder until answered |
+|---|---|---|---|
+| Q-171 | Will the owner/GM enter monthly budgets (occupancy, ADR, revenue)? Who? | 2.9 D-292 | Budget tiles hidden |
+| Q-172 | Should the website also be in Hindi and/or Kannada? Who writes the translations? | 2.9 D-297 | English only |
+
+### 2026-11-30 (2.10 review)
+| ID | Question | Where | Placeholder until answered |
+|---|---|---|---|
+| Q-138 | **Answered 2026-11-30 by Ashish (D-299): standby replica for production.** | ADR-004 D-3 | — |
+| Q-173 | Which team password manager, and who is the second secrets holder at QuantumCLK? | 2.10 D-301 | Not set up |
+| Q-125 | Note 2026-11-30: also price a second small VPS for the replica in a different data centre of the same Indian region (D-299, D-300) | 2.10 §18 | — |
+
+### 2026-11-30 (remote support & operations, 2.11)
+| ID | Question | Where | Placeholder until answered |
+|---|---|---|---|
+| Q-174 | Client: agree support-access and data-processing terms in the AMC (who, what, break-glass, monthly report) | 2.11 §7 | No production support access before agreement |
+| Q-175 | Ashish: which QuantumCLK people get SUPPORT_ENGINEER and VPN access? | 2.11 §5.9 | Ashish only |
+| Q-176 | Ashish: approve WireGuard, GlitchTip, OpenTelemetry agent + Grafana Tempo, Sentry SDKs | 2.11-R1 | Not added |
+| Q-177 | Client: Administrator email for break-glass notices and the monthly access report | 2.11 §6 | Owner/MD email |
+- Q-078 note (2026-11-30): the placeholder invoice format is now `GHR26-27/000123` (≤ 16 characters, D-251); the earlier `GHR/<FY>/000001` example is withdrawn.

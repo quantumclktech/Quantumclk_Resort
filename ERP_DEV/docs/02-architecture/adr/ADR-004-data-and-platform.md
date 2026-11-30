@@ -17,7 +17,7 @@ By the end of the Phase 2 plans the ERP has about 13 services, real money (folio
 | Semi-structured content: CMS blocks, email templates, raw OTA/webhook payloads, audit before/after | **PostgreSQL JSONB**, in the owning service's DB | Yes | Schema-checked where it matters (§C) |
 | Files: website images, PDFs, payment proofs, ID scans | **Object storage** (S3-compatible: MinIO on the VPS or provider storage, decided in 2.10-N1); **metadata row in Postgres** | Yes (files) | Public / private split (§C.4); restic backups |
 | Rate limits, small caches | **Redis** (or Valkey) | **No** | Losing it loses nothing; never used for idempotency, sessions, locks or deadlines |
-| Events between services | **Outbox table in Postgres**, delivered by polling or Kafka (open: D-2) | The outbox row is the truth | Consumers idempotent |
+| Events between services | **Outbox table in Postgres**, delivered by **Kafka** (D-2 decided 2026-11-30, D-212) | The outbox row is the truth | Consumers idempotent |
 | Logins, passwords, MFA | **Auth0** (2.0) | For identity | Our DBs keep only `idp_subject` |
 | Logs | **Loki** (2.10) | No | Structured, personal data scrubbed |
 
@@ -90,9 +90,9 @@ Publish → content-service commits version + status in one transaction → a si
 
 | # | Question | Options | Claude's recommendation |
 |---|---|---|---|
-| **D-1** (Q-136) | **Service count:** 13 deployables on one VPS (~32 GB RAM) and sagas between tightly coupled modules | (a) keep as planned · (b) merge **reservation + room + stays + housekeeping into one `pms-service`** (module boundaries kept in code) · (c) a wider modular monolith | **(b)**. The 2.3 block saga and the 2.4 occupancy sync become single database transactions, and engineering rule #17 ("modular monolith first") is better respected. This reopens D-150 / D-154 / D-155. Billing and channel stay separate |
-| **D-2** (Q-137) | **Event transport** (also 2.1-A1) | (a) **outbox + polling feeds** behind an interface · (b) Kafka single KRaft node | **(a) first**: one less JVM, enough at this size. Switch to Kafka behind the same interface if load or consumer count needs it |
-| **D-3** (Q-138) | **Availability:** one VPS is a single point of failure (restore ≤ ~4 h) | (a) single VPS + backups · (b) + **standby Postgres replica** on a second small VPS (streaming replication, documented failover) | **(b) for production** if the client's uptime target (Q-128) is above "business hours"; otherwise (a) with the upgrade path documented |
+| **D-1** (Q-136) | **Service count:** 13 deployables on one VPS (~32 GB RAM) and sagas between tightly coupled modules | (a) keep as planned · (b) merge **reservation + room + stays + housekeeping into one `pms-service`** (module boundaries kept in code) · (c) a wider modular monolith | **(b)**. The 2.3 block saga and the 2.4 occupancy sync become single database transactions, and engineering rule #17 ("modular monolith first") is better respected. This reopens D-150 / D-154 / D-155. Billing and channel stay separate. **→ Decided 2026-11-30 by Ashish: (b) `pms-service` (D-232)** |
+| **D-2** (Q-137) | **Event transport** (also 2.1-A1) | (a) **outbox + polling feeds** behind an interface · (b) Kafka single KRaft node | **(a) first**: one less JVM, enough at this size. Switch to Kafka behind the same interface if load or consumer count needs it. **→ Decided 2026-11-30 by Ashish: (b) Kafka from the start (D-212)** |
+| **D-3** (Q-138) | **Availability:** one VPS is a single point of failure (restore ≤ ~4 h) | (a) single VPS + backups · (b) + **standby Postgres replica** on a second small VPS (streaming replication, documented failover) | **(b) for production** if the client's uptime target (Q-128) is above "business hours"; otherwise (a) with the upgrade path documented. **→ Decided 2026-11-30 by Ashish: (b) standby replica for production (D-299)** |
 
 ## Consequences
 - One database technology to secure, back up and know. Flexible content still fits through JSONB.
