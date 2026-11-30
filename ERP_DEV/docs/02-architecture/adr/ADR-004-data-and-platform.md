@@ -1,6 +1,6 @@
 # ADR-004 — Data & Platform Architecture (system of record, caches, events, files, content)
 
-- Status: **Proposed** (2026-11-28). Parts A–C were agreed in discussion with Ashish (D-188). **Part D holds three open decisions waiting for Ashish (Q-136 … Q-138).**
+- Status: **Accepted** (2026-11-30, Ashish). Proposed 2026-11-28; Parts A–C agreed in discussion (D-188); Part D decided: D-1 → `pms-service` (D-232), D-2 → Kafka from the start (D-212), D-3 → standby replica for production (D-299).
 - Sources: ADR-001 (stack); engineering rules #1–#7, #16, #17, #23; Blueprint §2 (data ownership), "Redis never the only durable store"; Phase 2 plans [2.1](../../03-phases/phase-2/2.1-ota-PLAN.md)–[2.10](../../03-phases/phase-2/2.10-nonfunctional-golive-PLAN.md).
 - Audience: every developer who stores or moves data in this ERP. It handles real guests, staff and payments.
 
@@ -86,7 +86,7 @@ Publish → content-service commits version + status in one transaction → a si
 
 ---
 
-## D. Open decisions (waiting for Ashish)
+## D. Decisions (all decided 2026-11-30)
 
 | # | Question | Options | Claude's recommendation |
 |---|---|---|---|
