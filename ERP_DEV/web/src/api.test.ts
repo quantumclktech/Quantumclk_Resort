@@ -69,7 +69,8 @@ describe("api request", () => {
   it("returns images as a Blob", async () => {
     const fetchFn = vi.fn().mockResolvedValue(new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { "Content-Type": "image/png" } }));
     const blob = await createApi(fakeSession(), fetchFn)<Blob>("/proof");
-    expect(blob).toBeInstanceOf(Blob);
+    // Not toBeInstanceOf(Blob): jsdom and Node each have their own Blob class, so it fails on some Node versions (CI, Node 22).
+    expect(blob.type).toBe("image/png");
     expect(blob.size).toBe(3);
   });
 });

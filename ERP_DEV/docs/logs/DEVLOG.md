@@ -731,3 +731,17 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
 - 2026-11-30T18:52:02+05:30: Step 3: new `03-phases/phase-2/PHASE-2-EXECUTION-PLAN.md` (draft for Ashish): 9 waves (W0 quick fixes … W8 go-live) covering every unit of 2.0–2.11, gates per wave, client gates per unit, parallel tracks (credentials, WhatsApp, payments, OTA, RFID), first unit 2.6a-L0. No new scope.
 - 2026-11-30T18:55:31+05:30: Ashish: Phase 3 is built by the second developer; we only review, test and later integrate (D-345). Ask him for every key/token/endpoint and say where to put it (D-346). Execution plan updated (Phase 3 section, §5 secrets rule).
 - 2026-11-30T18:58:04+05:30: Execution plan approved by Ashish (D-347); execution starts later. Commit and push approved ("just commit it and push it").
+
+## 2026-11-30T19:10:13+05:30 — Tool and dependency check before execution
+- Installed: JDK 21.0.13, Node 24.14.1 / npm 11.21.2, Docker 29.9.3 / Compose 5.7.0, Git 2.53, Python 3.11.9, Playwright Chromium. Not installed: gh, k6, Auth0 CLI / Deploy CLI, ngrok, psql, ESP-IDF, WireGuard, restic, Trivy.
+- Docker Desktop was stopped; started it. Compose stack (postgres 18.7, keycloak 26.8.2, redis 8.10.3, mailpit 1.33.1, caddy 2.11.7) all healthy.
+- Builds: access, api-gateway, guest, lead services package OK; web build/lint OK, 65/65 tests; landing build + typecheck OK.
+- Tests: access-service 76/76, api-gateway 15/15, guest-service 12/12, lead-service 8/8 (Testcontainers).
+- Findings: machine RAM 7.6 GB (0.6 GB free with the stack up); Docker VM 3.9 GB; `services/erp-app` is leftover output only (logs, target); DAY-ONE §3 still points at the old personal repo URL.
+
+## 2026-11-30T19:55:49+05:30 — Phase 2 execution start: branch base + CI repair (fix/ci-green)
+- Request (Ashish): "everything is ready start implementing phase 2" → Wave 0, unit 2.6a-L0.
+- Found: local and origin `develop` are the old pre-fresh-start history (2026-10-20, root fec27bb, no lead-service), unrelated to `main` (root 14252e0). Ashish chose: branch from `origin/main`; re-pointing `develop` to `main` later needs his separate approval. Ashish merged PR #13 (229cfee execution plan) into main → `e180e4d`. `feature/2.6a-L0-inquiry-intake` and `fix/ci-green` both start at `e180e4d`.
+- CI on main was red (read from the public GitHub check-runs API): all Java jobs exit 126 because the five `mvnw` files were committed as 100644 (not executable); web job failed `src/api.test.ts:72` `toBeInstanceOf(Blob)` on CI Node 22 (jsdom vs Node Blob class).
+- Fix on `fix/ci-green`: `git update-index --chmod=+x` on the 5 `mvnw`; the test checks `blob.type` + `blob.size` instead. Verified locally: web 64/64, lint clean. CI itself is verified only after push.
+- Not committed (waiting for approval).
