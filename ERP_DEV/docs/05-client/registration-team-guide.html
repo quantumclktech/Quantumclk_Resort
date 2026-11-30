@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Golden Hills Resort ERP: Registration Guide for the Team</title>
+<style>
+  @page { size: A4; margin: 14mm 14mm 16mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.3pt; color: #1d2430; line-height: 1.45; margin: 0; }
+  a { color: #1f5fa8; text-decoration: none; word-break: break-all; }
+  header { border-bottom: 3px solid #a8842c; padding-bottom: 8px; margin-bottom: 12px; }
+  header .from { font-size: 9pt; color: #5b6472; letter-spacing: .04em; text-transform: uppercase; }
+  h1 { font-size: 19pt; margin: 4px 0 2px; color: #14304f; }
+  header .sub { color: #5b6472; font-size: 10pt; }
+  h2 { font-size: 13pt; color: #fff; background: #14304f; margin: 16px 0 6px; padding: 5px 9px; border-radius: 3px; page-break-after: avoid; }
+  h2 .n { display: inline-block; background: #a8842c; border-radius: 50%; width: 20px; height: 20px; text-align: center; line-height: 20px; font-size: 10pt; margin-right: 6px; }
+  h3 { font-size: 10.8pt; color: #14304f; margin: 10px 0 4px; page-break-after: avoid; }
+  p { margin: 4px 0 7px; }
+  ol, ul { margin: 3px 0 7px; padding-left: 20px; }
+  li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; }
+  tr { page-break-inside: avoid; }
+  th, td { border: 1px solid #cfd5dc; padding: 5px 7px; vertical-align: top; text-align: left; }
+  th { background: #eef1f5; font-size: 9.3pt; }
+  .links td:first-child { width: 30%; font-weight: 600; }
+  .lang { display: inline-block; font-size: 7.8pt; font-weight: 700; padding: 0 5px; border-radius: 6px; margin-right: 4px; }
+  .hi { background: #fde7d6; color: #8a3d0b; }
+  .en { background: #e3ecf7; color: #234a7a; }
+  .note { background: #fbf6e9; border-left: 4px solid #a8842c; padding: 6px 10px; margin: 6px 0 9px; font-size: 9.7pt; }
+  .out { background: #e9f4ec; border-left: 4px solid #2e7d4b; padding: 6px 10px; margin: 6px 0 9px; font-size: 9.7pt; }
+  .otp { display: inline-block; background: #fdeaea; color: #9b2c2c; font-size: 7.8pt; font-weight: 700; padding: 0 5px; border-radius: 6px; }
+  .flow { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 10px; }
+  .flow span { background: #eef1f5; border: 1px solid #cfd5dc; border-radius: 4px; padding: 3px 7px; font-size: 9pt; }
+  .flow b { color: #a8842c; }
+  .brk { page-break-before: always; }
+  td.box { width: 22px; text-align: center; }
+  footer { margin-top: 14px; font-size: 8.5pt; color: #5b6472; border-top: 1px solid #d9dde3; padding-top: 6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="from">QuantumCLK Technologies · internal · registration team</div>
+  <h1>Registration Guide: Golden Hills Resort</h1>
+  <div class="sub">Step-by-step: WhatsApp OTP, Auth0, Google sign-in, Booking.com, MakeMyTrip, channel manager, Razorpay · 30 November 2026</div>
+</header>
+
+<h2>Before you start</h2>
+<ul>
+  <li>Keep the <b>filled client checklist</b> (Part 1 details + documents) open. Every form below uses those answers.</li>
+  <li>Create every account with the <b>resort's business email and mobile</b> from Part 1, never your own.</li>
+  <li><span class="otp">OTP</span> marks a step where a code goes to the client's phone or email. Call the client's contact person before you start that step.</li>
+  <li>Type names and addresses <b>exactly</b> as on the PAN / GST certificate. Mismatches are the main reason for rejection.</li>
+  <li>At the end of each service, fill in the <b>"Hand over"</b> box and give the values to Ashish only.</li>
+  <li>The videos are from other YouTubers, for reference. If a screen looks different, follow the official page.</li>
+</ul>
+
+<p><b>Order of work</b> (OTA approvals take longest, so they start early):</p>
+<div class="flow">
+  <span><b>1</b> WhatsApp (Meta)</span><span><b>2</b> Auth0</span><span><b>3</b> Google sign-in</span>
+  <span><b>4</b> Booking.com</span><span><b>5</b> MakeMyTrip</span><span><b>6</b> Channel manager</span><span><b>7</b> Razorpay</span>
+</div>
+
+<!-- ================= 1 WHATSAPP ================= -->
+<h2><span class="n">1</span>WhatsApp Business Platform (sends the OTPs)</h2>
+<p>Goal: a verified Meta business, a WhatsApp sender number, a permanent API token and an approved OTP message template.</p>
+
+<h3>A. Meta business portfolio and verification</h3>
+<ol>
+  <li>Open <a href="https://business.facebook.com/">business.facebook.com</a> and create a business portfolio with the resort's legal name and business email. <span class="otp">OTP</span> (email)</li>
+  <li>Go to <b>Settings → Security Centre → Start verification</b>.</li>
+  <li>Enter legal name, address, phone and website <b>exactly as on the documents</b>.</li>
+  <li>Upload proof of legal name (GST certificate or incorporation / Udyam certificate) and, if asked, proof of address/phone (utility bill or bank statement with the business name).</li>
+  <li>Choose a way to confirm (email, phone call or SMS) <span class="otp">OTP</span>, submit, and note the date. Review usually takes a few working days.</li>
+</ol>
+
+<h3>B. Developer app and WhatsApp product</h3>
+<ol>
+  <li>Open <a href="https://developers.facebook.com/apps">developers.facebook.com/apps</a> → <b>Create app</b> → type <b>Business</b> → link it to the resort's business portfolio.</li>
+  <li>Add the <b>WhatsApp</b> product. Meta creates a WhatsApp Business Account (WABA) and a test number.</li>
+  <li>Accept the WhatsApp Business Platform terms on behalf of the business.</li>
+</ol>
+
+<h3>C. Add the real sender number</h3>
+<ol>
+  <li>In <b>WhatsApp → API Setup → Add phone number</b>, enter the display name and category from client checklist Part 2.</li>
+  <li>The number must belong to the resort, must not be on the normal WhatsApp app, and must receive SMS or a call.</li>
+  <li>Verify it with the code sent to it <span class="otp">OTP</span>.</li>
+  <li>Set the <b>6-digit two-step PIN</b> (required for the Cloud API). Write the PIN in the hand-over box.</li>
+</ol>
+
+<h3>D. Permanent access token</h3>
+<ol>
+  <li>In the business portfolio: <b>Settings → Users → System users → Add</b> (Admin).</li>
+  <li>Assign the app and the WhatsApp account to the system user with full control.</li>
+  <li><b>Generate token</b> with permissions <code>whatsapp_business_messaging</code> and <code>whatsapp_business_management</code>, expiry <b>Never</b>. Copy it once; it is not shown again.</li>
+</ol>
+
+<h3>E. OTP message template and payment</h3>
+<ol>
+  <li><b>WhatsApp Manager → Message templates → Create</b> → category <b>Authentication</b> → <b>Copy code</b> button. Name it <code>gh_login_otp</code>, language English. Set code expiry to 5 minutes.</li>
+  <li>Submit and wait for approval.</li>
+  <li><b>WhatsApp Manager → Payment methods</b>: add the client's card <span class="otp">OTP</span> (bank).</li>
+</ol>
+
+<div class="out"><b>Hand over:</b> Business portfolio ID · WhatsApp Business Account ID · Phone number ID · sender number · 2-step PIN · App ID · App secret (App settings → Basic) · permanent token · template name and status · verification status.</div>
+
+<table class="links">
+  <tr><th colspan="2">Official links</th></tr>
+  <tr><td>Cloud API get started</td><td><a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started">developers.facebook.com/…/whatsapp/get-started</a></td></tr>
+  <tr><td>Phone number rules</td><td><a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/phone-numbers">developers.facebook.com/…/business-phone-numbers</a></td></tr>
+  <tr><td>Business verification</td><td><a href="https://www.facebook.com/business/help/2058515294227817">facebook.com/business/help/2058515294227817</a></td></tr>
+  <tr><td>If verification fails</td><td><a href="https://www.facebook.com/business/help/2342133782492969">facebook.com/business/help/2342133782492969</a></td></tr>
+  <tr><td>OTP (copy code) template</td><td><a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/authentication-templates/copy-code-button-authentication-templates">developers.facebook.com/…/copy-code-button-authentication-templates</a></td></tr>
+  <tr><th colspan="2">Videos</th></tr>
+  <tr><td><span class="lang hi">HI</span>Cloud API setup</td><td><a href="https://www.youtube.com/watch?v=vATU0vJJWvo">youtube.com/watch?v=vATU0vJJWvo</a></td></tr>
+  <tr><td><span class="lang hi">HI</span>Business verification</td><td><a href="https://www.youtube.com/watch?v=IFbiWDphgMQ">youtube.com/watch?v=IFbiWDphgMQ</a></td></tr>
+  <tr><td><span class="lang en">EN</span>API setup + permanent token (2026)</td><td><a href="https://www.youtube.com/watch?v=2C99NvvOg_k">youtube.com/watch?v=2C99NvvOg_k</a></td></tr>
+  <tr><td><span class="lang en">EN</span>Verify business portfolio (2026)</td><td><a href="https://www.youtube.com/watch?v=bF1DV9vPGWo">youtube.com/watch?v=bF1DV9vPGWo</a></td></tr>
+</table>
+
+<!-- ================= 2 AUTH0 ================= -->
+<h2 class="brk"><span class="n">2</span>Auth0 (the sign-in service)</h2>
+<p>Goal: an Auth0 account owned by the resort, with Ashish added as admin. The developers connect it to WhatsApp afterwards.</p>
+<ol>
+  <li>Open <a href="https://auth0.com/signup">auth0.com/signup</a> and sign up with the resort's business email <span class="otp">OTP</span> (email).</li>
+  <li>Create a tenant. Name: <code>golden-hills</code> (or the closest free name). Region: ask Ashish before choosing.</li>
+  <li>Do <b>not</b> pick a paid plan. Ashish confirms the plan and price with the client first.</li>
+  <li><b>Settings → Tenant Members → Invite</b>: add Ashish as <b>Admin</b>.</li>
+  <li>Stop here. The developers create the applications, the WhatsApp phone provider and the Google connection.</li>
+</ol>
+<div class="out"><b>Hand over:</b> tenant name · tenant domain (for example golden-hills.us.auth0.com) · region · owner email · plan.</div>
+<table class="links">
+  <tr><th colspan="2">Official links</th></tr>
+  <tr><td>Passwordless by phone with a custom provider (for developers)</td><td><a href="https://auth0.com/docs/customize/phone-messages/unified-phone/unified-phone-experience-passwordless">auth0.com/docs/…/unified-phone-experience-passwordless</a></td></tr>
+  <tr><th colspan="2">Videos</th></tr>
+  <tr><td><span class="lang en">EN</span>Register and dashboard tour</td><td><a href="https://www.youtube.com/watch?v=_i3hPd4iXjE">youtube.com/watch?v=_i3hPd4iXjE</a></td></tr>
+  <tr><td><span class="lang en">EN</span>Passwordless overview</td><td><a href="https://www.youtube.com/watch?v=lk6b4PTUXTU">youtube.com/watch?v=lk6b4PTUXTU</a></td></tr>
+</table>
+
+<!-- ================= 3 GOOGLE ================= -->
+<h2><span class="n">3</span>Google sign-in ("Sign in with Google")</h2>
+<p>Goal: a Google OAuth Client ID and Secret in the resort's own Google Cloud project.</p>
+<ol>
+  <li>Create a Google account with the resort's business email (if it does not have one) <span class="otp">OTP</span>.</li>
+  <li>Open <a href="https://console.cloud.google.com/">console.cloud.google.com</a> → <b>New project</b> → name <code>golden-hills-signin</code>.</li>
+  <li><b>APIs &amp; Services → OAuth consent screen</b>: User type <b>External</b>; app name and support email from client checklist; upload the logo; add the privacy-policy link; authorised domain = the resort's domain.</li>
+  <li><b>Credentials → Create credentials → OAuth client ID</b> → type <b>Web application</b>.</li>
+  <li>Authorised redirect URI: <code>https://&lt;auth0 tenant domain&gt;/login/callback</code> (domain from section 2).</li>
+  <li>Save, copy the <b>Client ID</b> and <b>Client Secret</b>.</li>
+  <li>Publish the consent screen (<b>Publish app</b>). If Google asks for verification, tell Ashish.</li>
+</ol>
+<div class="out"><b>Hand over:</b> project ID · Client ID · Client Secret · consent screen status.</div>
+<table class="links">
+  <tr><th colspan="2">Official links</th></tr>
+  <tr><td>Set up OAuth 2.0 (Google)</td><td><a href="https://support.google.com/cloud/answer/6158849">support.google.com/cloud/answer/6158849</a></td></tr>
+  <tr><td>Google connection in Auth0</td><td><a href="https://auth0.com/docs/authenticate/identity-providers/social-identity-providers/google">auth0.com/docs/…/social-identity-providers/google</a></td></tr>
+  <tr><th colspan="2">Videos</th></tr>
+  <tr><td><span class="lang en">EN</span>Create OAuth Client ID &amp; Secret (2026)</td><td><a href="https://www.youtube.com/watch?v=3MkdfTPY8Fs">youtube.com/watch?v=3MkdfTPY8Fs</a></td></tr>
+  <tr><td><span class="lang en">EN</span>Consent screen step by step</td><td><a href="https://www.youtube.com/watch?v=ZqySqJlt5oI">youtube.com/watch?v=ZqySqJlt5oI</a></td></tr>
+</table>
+
+<!-- ================= 4 BOOKING ================= -->
+<h2 class="brk"><span class="n">4</span>Booking.com</h2>
+<p>Goal: the resort listed on Booking.com, with an extranet login and a Hotel ID.</p>
+<ol>
+  <li>Open <a href="https://join.booking.com/">join.booking.com</a> → <b>List your property</b> → create a partner account with the business email <span class="otp">OTP</span> (email).</li>
+  <li>Property type: <b>Hotel / Resort</b> → one property.</li>
+  <li>Enter name, address (pin the map), contact person and phone.</li>
+  <li>Add facilities, then each room type: count, beds, size, max guests.</li>
+  <li>Add rates (weekday / weekend), breakfast, check-in / check-out times and house rules.</li>
+  <li>Upload photos: property first, then each room type.</li>
+  <li>Set the cancellation policy from the client checklist.</li>
+  <li><b>Payments and invoicing:</b> legal name, PAN, GSTIN, billing address, bank account.</li>
+  <li>Accept the agreement in the name of the person the client named. Submit.</li>
+  <li>Booking.com may verify the property (for example a call or a code). Finish any verification it asks for <span class="otp">OTP</span>.</li>
+  <li>After approval, keep the property <b>closed for sale</b> until Ashish says it is connected to the channel manager.</li>
+</ol>
+<div class="note">Booking.com withholds 1% tax on payouts with a valid PAN and 5% without, so the PAN must be entered correctly.</div>
+<div class="out"><b>Hand over:</b> extranet username · Hotel ID · status (submitted / live) · date.</div>
+<table class="links">
+  <tr><th colspan="2">Official links</th></tr>
+  <tr><td>Registering your property</td><td><a href="https://partner.booking.com/en-us/help/working-booking/going-live/registering-your-property">partner.booking.com/…/registering-your-property</a></td></tr>
+  <tr><td>India tax (PAN) FAQ</td><td><a href="https://partner.booking.com/en-gb/help/commission-invoices-tax/local-taxes/tax-legislation-india-faqs">partner.booking.com/…/tax-legislation-india-faqs</a></td></tr>
+  <tr><th colspan="2">Videos</th></tr>
+  <tr><td><span class="lang hi">HI</span>Booking.com par hotel list karna</td><td><a href="https://www.youtube.com/watch?v=QcxpgVpkXl4">youtube.com/watch?v=QcxpgVpkXl4</a></td></tr>
+  <tr><td><span class="lang en">EN</span>Register hotel, full guide (2026)</td><td><a href="https://www.youtube.com/watch?v=WJL9LN2MU9Y">youtube.com/watch?v=WJL9LN2MU9Y</a></td></tr>
+  <tr><td><span class="lang en">EN</span>List your property (2026)</td><td><a href="https://www.youtube.com/watch?v=ZJOd8Qf22-w">youtube.com/watch?v=ZJOd8Qf22-w</a></td></tr>
+  <tr><td><span class="lang en">EN</span>Upload rooms (2026)</td><td><a href="https://www.youtube.com/watch?v=edzbZ_0YIqI">youtube.com/watch?v=edzbZ_0YIqI</a></td></tr>
+</table>
+
+<!-- ================= 5 MMT ================= -->
+<h2><span class="n">5</span>MakeMyTrip / Goibibo (InGo-MMT)</h2>
+<p>Goal: the resort listed on MakeMyTrip and Goibibo, with an extranet login and a Hotel code.</p>
+<ol>
+  <li>Open <a href="https://in.goibibo.com/">in.goibibo.com</a> (InGo-MMT partner site) → <b>Register / List your property</b> → sign up with the business mobile and email <span class="otp">OTP</span>.</li>
+  <li>Property type: <b>Hotel / Resort</b>. Enter name, address, map pin, star rating, contact.</li>
+  <li>Add rooms (types, count, beds, occupancy), rates and inclusions, facilities and policies (same data as Booking.com).</li>
+  <li>Upload photos.</li>
+  <li><b>Finance / KYC:</b> PAN, GSTIN and bank account. <b>All three must be in the same business name</b>; the GST state code must match.</li>
+  <li>Upload property proof (ownership / lease / electricity bill) if asked. Accept the agreement and submit.</li>
+  <li>MakeMyTrip's quality check reviews the details (PAN checks take up to 72 working hours). Answer any query fast.</li>
+</ol>
+<div class="out"><b>Hand over:</b> extranet username · Hotel code · status · date.</div>
+<table class="links">
+  <tr><th colspan="2">Official links</th></tr>
+  <tr><td>How to list your property</td><td><a href="https://ingommt.goibibo.com/support/solutions/articles/81000383761-how-can-i-list-my-property-with-goibibo-makemytrip-">ingommt.goibibo.com/…/81000383761</a></td></tr>
+  <tr><td>PAN details rules</td><td><a href="https://ingommt.freshdesk.com/support/solutions/articles/81000394816-how-can-i-update-change-my-pan-details-on-ingo-mmt-">ingommt.freshdesk.com/…/81000394816</a></td></tr>
+  <tr><td>GST details rules</td><td><a href="https://ingommt.goibibo.com/support/solutions/articles/81000396993-how-can-i-update-change-my-gstn-on-ingo-mmt-extranet-">ingommt.goibibo.com/…/81000396993</a></td></tr>
+  <tr><th colspan="2">Videos</th></tr>
+  <tr><td><span class="lang hi">HI</span>MMT / Goibibo extranet</td><td><a href="https://www.youtube.com/watch?v=tcqTIjkvzok">youtube.com/watch?v=tcqTIjkvzok</a></td></tr>
+  <tr><td><span class="lang en">EN</span>List your property with GO-MMT (official channel)</td><td><a href="https://www.youtube.com/watch?v=Lfkqx2DfuyQ">youtube.com/watch?v=Lfkqx2DfuyQ</a></td></tr>
+  <tr><td><span class="lang en">EN</span>Add my hotel on MakeMyTrip (2025)</td><td><a href="https://www.youtube.com/watch?v=czbSpdAJW5E">youtube.com/watch?v=czbSpdAJW5E</a></td></tr>
+</table>
+
+<!-- ================= 6 CHANNEL MANAGER ================= -->
+<h2 class="brk"><span class="n">6</span>Channel manager (connects the ERP to both OTAs)</h2>
+<p>Start only after Ashish tells you which channel manager the client approved. Booking.com and MakeMyTrip do not give API keys to hotels; the connection always goes through the channel manager.</p>
+<ol>
+  <li>Sign up with the chosen channel manager using the business email; finish their onboarding call and payment.</li>
+  <li><b>MakeMyTrip:</b> InGo-MMT extranet → <b>Property → Settings → Channel Manager</b> tab → pick the provider → copy the <b>access token</b>. Give the <b>Hotel code + token</b> to the channel manager. Done when the status shows <b>Active</b>.</li>
+  <li><b>Booking.com:</b> extranet → <b>Account → Connectivity provider</b> → search the provider → send the connection request and accept it.</li>
+  <li>Ask the channel manager's support for: <b>API documentation</b>, <b>sandbox (test) access</b>, <b>API key / secret</b>, <b>property ID</b> and <b>webhook signing secret</b>.</li>
+  <li>Do not change rates or open rooms for sale. The developers map rooms and rates first.</li>
+</ol>
+<div class="out"><b>Hand over:</b> channel manager name · login · property ID · API key/secret · webhook secret · sandbox URL · API docs link · support contact.</div>
+<table class="links">
+  <tr><th colspan="2">Official links</th></tr>
+  <tr><td>InGo-MMT: map a channel manager</td><td><a href="https://ingommt.goibibo.com/support/solutions/articles/81000197192-how-can-i-map-my-property-s-channel-manager-with-ingo-mmt-extranet-">ingommt.goibibo.com/…/81000197192</a></td></tr>
+  <tr><td>InGo-MMT: check the connection</td><td><a href="https://ingommt.goibibo.com/support/solutions/articles/81000197185-how-can-i-check-if-my-property-is-connected-to-the-channel-manager-on-the-ingo-mmt-extranet-or-not-">ingommt.goibibo.com/…/81000197185</a></td></tr>
+  <tr><td>Booking.com connectivity</td><td><a href="https://connect.booking.com/">connect.booking.com</a></td></tr>
+</table>
+
+<!-- ================= 7 RAZORPAY ================= -->
+<h2><span class="n">7</span>Razorpay (online payments)</h2>
+<p>Goal: an activated Razorpay account with live API keys and a webhook.</p>
+<ol>
+  <li>Open <a href="https://dashboard.razorpay.com/signup">dashboard.razorpay.com/signup</a> → sign up with the business email and mobile <span class="otp">OTP</span>.</li>
+  <li>Business type (from checklist Part 1) and category <b>Hotels / Resorts</b>.</li>
+  <li><b>KYC, fast route (CKYC):</b> business PAN + date of incorporation → OTP to the CKYC-linked mobile <span class="otp">OTP</span>.</li>
+  <li><b>If CKYC fails:</b> upload the business PAN, signatory PAN, GST or Udyam certificate and one more document (shop &amp; establishment licence etc.), then book the <b>video KYC</b> with the authorised person.</li>
+  <li><b>Website details:</b> enter the resort website. Check the site has About us, Contact us, Pricing, Terms, Privacy and Cancellation &amp; refund pages first, or activation is blocked.</li>
+  <li><b>Bank account:</b> enter the details; Razorpay sends ₹1 to check it. Ask the client to confirm it arrived.</li>
+  <li>Accept the terms and submit. Watch the status: under review → needs clarification → activated.</li>
+  <li><b>Test keys</b> (any time): switch to <b>Test mode → Account &amp; Settings → API Keys → Generate</b>. Download the file; the secret is shown only once.</li>
+  <li><b>Live keys</b> (after activation): switch to <b>Live mode</b> → same steps. Keys start with <code>rzp_live_</code>.</li>
+  <li><b>Webhook:</b> <b>Account &amp; Settings → Webhooks → Add new</b> → URL and events from Ashish → type a strong <b>webhook secret</b>.</li>
+  <li>Add Ashish as a team member if he asks (only Owner/Admin can see keys).</li>
+</ol>
+<div class="out"><b>Hand over:</b> Merchant ID · test Key ID + secret · live Key ID + secret · webhook secret · activation status · date.</div>
+<table class="links">
+  <tr><th colspan="2">Official links</th></tr>
+  <tr><td>Set up a Razorpay account</td><td><a href="https://razorpay.com/docs/payments/set-up?preferred-country=IN">razorpay.com/docs/payments/set-up</a></td></tr>
+  <tr><td>Activation checklist</td><td><a href="https://razorpay.com/blog/razorpay-merchant-activation-checklist/">razorpay.com/blog/razorpay-merchant-activation-checklist</a></td></tr>
+  <tr><td>Website details needed</td><td><a href="https://razorpay.com/docs/payments/dashboard/account-settings/business-website-details/">razorpay.com/docs/…/business-website-details</a></td></tr>
+  <tr><td>API keys</td><td><a href="https://razorpay.com/docs/payments/dashboard/account-settings/api-keys/">razorpay.com/docs/…/api-keys</a></td></tr>
+  <tr><th colspan="2">Videos</th></tr>
+  <tr><td><span class="lang hi">HI</span>Create account + approval + API keys</td><td><a href="https://www.youtube.com/watch?v=1MgyyOw3l4U">youtube.com/watch?v=1MgyyOw3l4U</a></td></tr>
+  <tr><td><span class="lang hi">HI</span>Create account + Key ID</td><td><a href="https://www.youtube.com/watch?v=1Q0pdteA1CY">youtube.com/watch?v=1Q0pdteA1CY</a></td></tr>
+  <tr><td><span class="lang en">EN</span>Generate API keys (2024)</td><td><a href="https://www.youtube.com/watch?v=Xe95JCvB0ZU">youtube.com/watch?v=Xe95JCvB0ZU</a></td></tr>
+  <tr><td><span class="lang en">EN</span>Get test API keys</td><td><a href="https://www.youtube.com/watch?v=ARbvmf4hB_A">youtube.com/watch?v=ARbvmf4hB_A</a></td></tr>
+</table>
+
+<!-- ================= TRACKER ================= -->
+<h2 class="brk">Status tracker</h2>
+<table>
+  <tr><th style="width:24%">Service</th><th>Started</th><th>Submitted</th><th>Approved / live</th><th>Handed over to Ashish</th><th>Done by</th></tr>
+  <tr><td>1 WhatsApp (Meta)</td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td>&nbsp;&nbsp;– Business verification</td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td>&nbsp;&nbsp;– OTP template</td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td>2 Auth0</td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td>3 Google sign-in</td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td>4 Booking.com</td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td>5 MakeMyTrip</td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td>6 Channel manager</td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td>7 Razorpay</td><td></td><td></td><td></td><td></td><td></td></tr>
+</table>
+
+<h3>If something goes wrong</h3>
+<ul>
+  <li><b>Rejected for name/address mismatch:</b> compare the form with the PAN/GST certificate letter by letter, fix, resubmit.</li>
+  <li><b>Asked for a document we do not have:</b> note exactly what is asked and tell Ashish; he asks the client.</li>
+  <li><b>OTP not received:</b> wait 2 minutes, then resend once. Do not request many codes; accounts get locked.</li>
+  <li><b>Payment or paid plan asked:</b> stop and ask Ashish before paying anything.</li>
+</ul>
+
+<footer>QuantumCLK Technologies · internal. Steps from each provider's official help pages (November 2026); screens can change. Videos are third-party, for reference only.</footer>
+</body>
+</html>

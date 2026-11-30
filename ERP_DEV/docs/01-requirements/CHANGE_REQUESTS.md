@@ -26,3 +26,24 @@ Items outside the signed SOW. Each one needs the client's approval before it is 
 - Why: the resort's accountant most likely keeps the books in Tally; today the ERP gives Excel/CSV only (C-10).
 - SOW reference: exclusions list "external accounting-software integration"; ERP-07 / ERP-08 reports and exports.
 - Impact: one export format + a ledger-mapping settings screen + tests against a sample Tally import; no live connection to Tally. See `03-phases/phase-2/2.5-billing-payments-folio-PLAN.md` §13 (D-262).
+
+## CR-004 — Restaurant POS depth for ERP-11 (Phase 3)
+- Raised: 2026-11-30 · Status: **Proposed. Needs client confirmation** of the ERP-11 add-on and this depth
+- What: six outlet cost centres, floor plan and table operations, captain POS with rounds and approvals, KOT numbering + printing, split bills, counter shifts and day-end, all-in-one room QR portal (7 tiles), meal-plan/voucher redemption at outlets, restaurant staffing.
+- Why: client SRS §3.1 and §9 ask for a full multi-outlet dining POS; teammate's proposal v1.0. Plan: `docs/03-phases/phase-3/PHASE-3-RESTAURANT-PLAN.md`.
+- SOW reference: ERP-11 (optional add-on) lists menu/QR, room-service and dine-in ordering, tracking, kitchen dashboard, availability, guest/room association, admin panel. §18: "Any full standalone POS … beyond the approved requirements shall be treated as additional scope".
+- Impact: about 64–82 developer-days (Phase 3 without 3.I); hardware by the client.
+
+## CR-005 — Restaurant inventory (Phase 3 stage 3.I)
+- Raised: 2026-11-30 · Status: **Proposed. Needs client confirmation** (Q-189)
+- What: raw materials, units, stores (Pure Veg store, bar in ml), purchases and receipts, versioned recipes with automatic deduction, wastage, transfers, counts, approved adjustments, low-stock alerts, variance reports.
+- Why: teammate's proposal §9.8; Ashish chose to include it gated by a CR (D-331). Not in the SOW or the client SRS.
+- SOW reference: none for restaurant stock; §30 exclusions do not forbid it.
+- Impact: 10–12 developer-days + client data (recipes, opening stock).
+
+## CR-006 — WhatsApp Business Platform used for sign-in OTPs
+- Raised: 2026-11-30 · Status: **Decided by Ashish (D-342). Client to confirm the WhatsApp cost** (Q-202)
+- What: one-time codes for member, guest and non-TOTP staff sign-in are sent over WhatsApp (Meta WhatsApp Business Platform) instead of email. Needs a Meta business portfolio, a verified business, a dedicated sender number and an approved authentication template.
+- Why: Ashish's instruction ("we are using whatsapp for sending the otps not email").
+- SOW reference: WhatsApp is the optional add-on **ERP-12** (Marketing/WhatsApp Automation). Using it for OTP makes part of it required for the core sign-in (§25.2 secure login).
+- Impact: Meta message charges paid by the resort; Meta verification lead time before go-live; 2.0 and 2.7a plans changed; marketing/lead WhatsApp messages stay under ERP-12 and need separate confirmation.
