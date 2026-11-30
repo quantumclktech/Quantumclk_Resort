@@ -36,3 +36,8 @@
 | R-024 | (2026-11-30, D-274) Web NFC works only in Chrome on Android; iPhones can't read cards in the browser | Medium / Low | Android devices at facilities (Q-167); member no. and rotating QR as fallbacks | Ashish |
 | R-025 | (2026-11-30, 2.11) A stolen/infected developer laptop becomes a door into production | Medium / High | Personal VPN keys, OTP on every tool, no permanent prod credentials, laptop rules, revoke within 1 h, monthly report (D-311, D-324) | Ashish |
 | R-026 | (2026-11-30, 2.11) Personal data leaks into logs, traces or error reports | Medium / High | One scrubbing component with leak tests, PII off in SDKs, short retention, masked views (D-313) | Ashish |
+| R-027 | (2026-11-30, Phase 3) Restaurant depends on many Phase 2 services; their delay delays it | Medium / High | §16.1 gate; 3.1–3.5 start against mocks | Ashish |
+| R-028 | (2026-11-30, Phase 3) Kitchen Wi-Fi/internet failure during service | Medium / High | Site survey, failover, printer fallback, downtime pack + late entry | Client + Ashish |
+| R-029 | (2026-11-30, Phase 3) Room-charge abuse from a room QR | Medium / Medium | Verification (D-333), credit limit, revocable tokens, audit | Ashish |
+| R-030 | (2026-11-30, Phase 3) SOW §18 treats a full POS beyond approved requirements as extra scope; client may expect it in price | Medium / High | CR-004 states POS depth; commercial terms before build | Ashish |
+| R-031 | (2026-11-30, Phase 3) Inventory accuracy depends on recipes and counts | High / Medium | Chef recipe sign-off, variance reports, start with high-value items (CR-005) | Client |

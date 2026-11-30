@@ -315,3 +315,34 @@ Earlier questions: `archive/hotel-draft:ERP_DEV/docs/logs/OPEN_QUESTIONS.md`.
 | Q-176 | Ashish: approve WireGuard, GlitchTip, OpenTelemetry agent + Grafana Tempo, Sentry SDKs | 2.11-R1 | Not added |
 | Q-177 | Client: Administrator email for break-glass notices and the monthly access report | 2.11 §6 | Owner/MD email |
 - Q-078 note (2026-11-30): the placeholder invoice format is now `GHR26-27/000123` (≤ 16 characters, D-251); the earlier `GHR/<FY>/000001` example is withdrawn.
+| Q-178 | Client: confirm six outlets, hours, service style; banquet tables vs buffet covers; 100-pax hall kitchen | Phase 3 §3 | SRS list, "to be confirmed" |
+| Q-179 | Client: bar licence hours, peg sizes, happy hours | Phase 3 §3 | Hours = config |
+| Q-180 | Client CA: restaurant GST rate/ITC, liquor VAT and invoice format, GSTIN, series per outlet, e-invoicing, service charge | Phase 3 §12 | Configurable; no service charge |
+| Q-181 | Client: room-charge rules, guest verification, credit limit | Phase 3 §6.5–6.6 | Stay code; ₹10,000 placeholder |
+| Q-182 | Client: approval value limits (F&B Manager vs GM), NC approver | Phase 3 D-339 | GM above ₹5,000 placeholder |
+| Q-183 | Client: meal-plan CP/MAP/AP inclusions and outlets; day-outing meals; voucher outlets | Phase 3 §6.7 | Breakfast at Banquet + Courtyard |
+| Q-184 | Client: QR ordering per outlet + captain confirmation; room-service kitchen and hours | Phase 3 §6.4–6.5 | Confirmation required |
+| Q-185 | Client: device/printer/terminal counts and models; paper KOT per outlet | Phase 3 §14 | Screens + paper at bar |
+| Q-186 | Client resource request: menus + prices, photos, table layouts, recipes, opening stock | Phase 3 3.3, 3.I | Labelled dev seed only |
+| Q-187 | Client: cash handling, day-end owner, float | Phase 3 §6.10 | D-160 rules |
+| Q-188 | Client: e-bill channel and consent; WhatsApp number (ERP-12) | Phase 3 3.10 | Email only |
+| Q-189 | Client: approve CR-005 restaurant inventory; stores, units, suppliers, count frequency | Phase 3 3.I | Not started |
+| Q-190 | Client: ERP-14 confirmed? F&B shift rules; biometric device; block off-shift staff? | Phase 3 §6.13 | Warning only |
+| Q-191 | Client: SRS mentions a "Resort Mobile App" for members; SOW has none — web portal enough? | Phase 3 §2 | Web portal only |
+| Q-192 | Client: feedback questions and routing | Phase 3 §6.5 | 3 ratings + comment |
+| Q-193 | Client: banquet per-plate rates, minimum guarantee, advance %, cancellation | Phase 3 §6.8 | Configurable |
+| Q-194 | Client: tray pickup / door-hanger breakfast orders wanted? | Phase 3 §6.5 | Not built |
+| Q-195 | Client: retention for orders, KOTs, guest requests | Phase 3 §15 | 8 y financial / 2 y operational |
+| Q-196 | Ashish: approve optional Metabase (read-only reporting_db, VPN only) | Phase 3 D-335 | Not deployed |
+| Q-197 | Client: guest portal languages | Phase 3 §9 | English |
+| Q-198 | Ashish: approve libraries ArchUnit, escpos-coffee (print agent), Testcontainers Kafka | Phase 3 §15 | Not added |
+
+### 2026-11-30 (WhatsApp OTP, D-342)
+
+| ID | Question | Blocks | Default until answered |
+|---|---|---|---|
+| Q-199 | How does Auth0 deliver the OTP over WhatsApp on the chosen plan: passwordless SMS/phone connection with a custom phone-message provider (Action calling the WhatsApp Cloud API), or our own OTP service? Check plan features and current pricing in the 2.0-I1 spike | 2.0-I1, 2.7a-M2 | No production use until confirmed |
+| Q-200 | If a user has no WhatsApp or the message fails: fallback (Google only / email OTP / staff help)? | 2.0, 2.7a §4 | Google sign-in or staff help; no email OTP |
+| Q-201 | Accounts are now keyed by mobile number: is the email still collected (invoices, Google linking)? Google is linked to a member only when its verified email matches the email on the member record | 2.0 account linking, 2.7a | Email kept as a profile field; link by verified email as D-167 |
+| Q-202 | Client: WhatsApp sender number, display name, Meta business verification documents, card for message charges (asked in the client checklist PDF Part 2) | 2.0-I1 | Mock sender in dev |
+| Q-145 | Note 2026-11-30: answered for OTP by D-342 (WhatsApp is required for sign-in codes). Marketing/lead WhatsApp messages (D-205) still need the client's ERP-12 confirmation | 2.6a | — |
