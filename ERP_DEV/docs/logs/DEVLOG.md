@@ -601,3 +601,107 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
 - Answers (AskUserQuestion): self-set password (D-189); OTP mixed by role (D-190); remember device 7 days, Admin every login + step-up (D-191); one login page (D-192). Weak-spot fixes recorded as D-193.
 - Files: `docs/03-phases/phase-2/2.0-identity-auth0-PLAN.md` (new §2A, §2B; status line, Q-095 answer, work-unit additions, verification 9–10); appended D-189…D-193, Q-095 answer, Q-139, Q-140, R-014.
 - No source code, schema or config changed. Not committed (waiting for approval).
+
+## 2026-11-28T19:24:37+05:30 — Phase 1 sub-phase 2 (Gold Membership) walkthrough + hardening plan 2.7a (docs only)
+- Request (Ashish): explain sub-phase 2; then "fix all, use email OTP and real payment confirmation #1 all credential and end points will be given and #8 email otp and google".
+- Explained the membership flow and 13 weak spots (screenshot payment, typed fee, no invoice, no refund, rupee decimals, CASH still accepted by the API, proofs on one disk, Auth0 breaks auto sign-in, booklet not tracked, validity conflict, no renewal, no DPDP consent, S7 live test not recorded).
+- Files: new `docs/03-phases/phase-2/2.7a-gold-membership-hardening-PLAN.md`; `2.0-identity-auth0-PLAN.md` member login changed to passwordless email + Google (tree, guest-service row, §5, §6 migration, risk row, verification 4); appended D-194…D-202, Q-141…Q-144, Q-140 note, R-015.
+- D-196 (auto-activation, no Manager step for provider-confirmed payments) is Claude's recommendation; flagged for Ashish's review.
+- No source code, schema or config changed. Not committed (waiting for approval).
+
+## 2026-11-30T07:54:54+05:30 — Phase 1 sub-phase 3 (inquiry → lead → claim) walkthrough + lead management plan 2.6a (docs only)
+- Request (Ashish): explain sub-phase 3; then "q1.a 2. erpbadge+whatsapp and all fix go into the plan".
+- Code check (read-only): lead-service has only GET list/detail/summary (ADMIN-only); **no `POST /api/v1/portal/inquiries` or `/inquiries/me`**, although the website and the gateway route call them, so real website inquiries fail today (R-017). Sales Performance in dev reads seed leads.
+- Told Ashish that WhatsApp is the ERP-12 add-on: planned behind a feature flag (off) until the client confirms (Rule 2).
+- Files: new `docs/03-phases/phase-2/2.6a-lead-management-PLAN.md`; appended D-203…D-211, Q-145…Q-151, R-016, R-017.
+- No source code, schema or config changed. Not committed (waiting for approval).
+
+## 2026-11-30T08:10:44+05:30 — Phase 2 sub-phase 2.1 (OTA + reservations) walkthrough + review fixes (docs only)
+- Request (Ashish): "move to next sub phase" (Phase 1 had none left, so Phase 2 2.1 explained; 2.0 was already reviewed); then "1# use kafka only and rest fixes are good".
+- Claude had recommended outbox polling first; Ashish chose Kafka from the start (D-212). Fixes accepted with recommended defaults: buffer 1 (D-213), derived rates (D-214), D-215…D-220.
+- Files: `2.1-ota-PLAN.md` (new §9; §1 diagram, §3 flow 5 struck through, A1 row), `ADR-004-data-and-platform.md` (events row + D-2 decided), `2.3-room-status-PLAN.md`, `2.9-reports-admin-cms-PLAN.md`, `2.10-nonfunctional-golive-PLAN.md` (Kafka wording); appended D-212…D-220, Q-137 answer, Q-152, Q-153, Q-041 note, R-018, R-019.
+- No source code, schema or config changed. Not committed (waiting for approval).
+
+## 2026-11-30T08:28:23+05:30 — Phase 2 sub-phase 2.2 (RBAC) walkthrough + review fixes (docs only)
+- Request (Ashish): "next sub phase" → 2.2 explained; then "add all" (all recommended options).
+- Found: ADMIN is used as Sales Admin in Phase 1 code (lead-service hasRole ADMIN, MeController, MembershipAdminController; D-137/D-138) but as Super Admin in 2.2 §3.
+- Files: `2.2-rbac-PLAN.md` (new §12); `CHANGE_REQUESTS.md` (CR-001 note: SALES_ADMIN); appended D-221…D-231, Q-154, Q-155, Q-029 note, R-020.
+- No source code, schema or config changed. Not committed (waiting for approval).
+
+## 2026-11-30T08:35:58+05:30 — Phase 2 sub-phase 2.3 (rooms + status engine) walkthrough + review fixes (docs only)
+- Request (Ashish): "next sub phase" → 2.3 explained (task priority/checklist/minibar noted as already in 2.4); then "add all" (all recommended options).
+- Biggest change: merge reservation + room + stays + housekeeping into one pms-service (D-232; answers Q-136; supersedes D-150, changes D-154/D-155).
+- Files: `2.3-room-status-PLAN.md` (status note + new §13); notes added under the status line of `2.1-ota-PLAN.md`, `2.4-frontoffice-housekeeping-PLAN.md`, `2.10-nonfunctional-golive-PLAN.md` (12 services); `ADR-004` D-1 decided; appended D-232…D-240, Q-136 answer, Q-156, Q-157, R-021.
+- `ARCHITECTURE.md` is updated when the pms-service ADR is written (unit M1), not now (it describes what is built).
+- No source code, schema or config changed. Not committed (waiting for approval).
+
+## 2026-11-30T08:42:35+05:30 — Phase 2 sub-phase 2.4 (front office + housekeeping) walkthrough + review fixes (docs only)
+- Request (Ashish): "next sub phase" → 2.4 explained; then "add all" (all recommended options).
+- Told Ashish that pre-arrival online check-in is the ERP-10 add-on → planned behind a flag, off until the client confirms (Rule 2).
+- Files: `2.4-frontoffice-housekeeping-PLAN.md` (status note + new §10); appended D-241…D-250, Q-158…Q-160, R-022.
+- No source code, schema or config changed. Not committed (waiting for approval).
+
+## 2026-11-30T08:49:46+05:30 — Phase 2 sub-phase 2.5 (billing) walkthrough + review fixes (docs only)
+- Request (Ashish): "next sub phase" → 2.5 explained; then "add all" (all recommended options).
+- Found: the plan's invoice example `GHR/2026-27/000123` is 18 characters, above the GST 16-character limit (fixed by D-251); GST on advances / receipt vouchers missing (D-252).
+- Files: `2.5-billing-payments-folio-PLAN.md` (status note, §3 example replaced, new §13); `CHANGE_REQUESTS.md` (new CR-003 Tally export); appended D-251…D-262, Q-161, Q-162, Q-073 note, R-023.
+- No source code, schema or config changed. Not committed (waiting for approval).
+
+## 2026-11-30T08:57:03+05:30 — Phase 2 sub-phase 2.6 (booking engine + CRM) walkthrough + review fixes (docs only)
+- Request (Ashish): "next sub phase" → 2.6 explained; then "add all" (all recommended options).
+- Also fixed stale references in the plan header: guest sign-in is email OTP + Google (D-194), reservation-service is a pms-service module (D-232).
+- Files: `2.6-booking-engine-crm-PLAN.md` (header note + new §9); appended D-263…D-272, Q-163, Q-164.
+- No source code, schema or config changed. Not committed (waiting for approval).
+
+## 2026-11-30T09:01:54+05:30 — Phase 2 sub-phase 2.7 (membership, loyalty, RFID) walkthrough + review fixes (docs only)
+- Request (Ashish): "next sub phase" → 2.7 explained; then "add all" (all recommended options).
+- Found stale parts (set-password link, Manager verification as the main path, reservation-service) → aligned via D-273. Proposed Web NFC phone verification (D-274) and USB-reader personalisation (D-275, changes D-174).
+- Files: `2.7-loyalty-rfid-PLAN.md` (header note + new §11); appended D-273…D-279, Q-165…Q-167, R-024.
+- No source code, schema or config changed. Not committed (waiting for approval).
+
+## 2026-11-30T09:06:59+05:30 — Phase 2 sub-phase 2.8 (maintenance, facilities, spa) walkthrough + review fixes (docs only)
+- Request (Ashish): "next sub phase" → 2.8 explained; then "add all" (all recommended options).
+- Fixed the stale "2.3 stock saga" reference (D-280). D-284 changes D-178 (light asset register in). In-room QR requests are behind the ERP-10 flag (Rule 2).
+- Files: `2.8-maintenance-facilities-spa-PLAN.md` (status note, §2.2 wording, new §10); appended D-280…D-289, Q-168…Q-170.
+- No source code, schema or config changed. Not committed (waiting for approval).
+
+## 2026-11-30T09:08:55+05:30 — Phase 2 sub-phase 2.9 (reports, admin, CMS) walkthrough + review fixes (docs only)
+- Request (Ashish): "next sub phase" → 2.9 explained; then "add all" (all recommended options).
+- Files: `2.9-reports-admin-cms-PLAN.md` (status note + new §9); appended D-290…D-298, Q-171, Q-172.
+- No source code, schema or config changed. Not committed (waiting for approval).
+
+## 2026-11-30T09:12:26+05:30 — Phase 2 sub-phase 2.10 (non-functional, go-live) walkthrough + review fixes (docs only)
+- Request (Ashish): "next sub phase" → 2.10 explained; then "add all" (all recommended options).
+- **Correction recorded:** Claude listed "no support model" and "no patching routine" as gaps; both were already in 2.10 §14. Told Ashish; §18 adds only the new parts (named on-call, Dependabot).
+- Files: `2.10-nonfunctional-golive-PLAN.md` (status note + new §18); `ADR-004` D-3 decided; appended D-299…D-310, Q-138 answer, Q-173, Q-125 note.
+- All Phase 2 sub-plans have now been reviewed with Ashish (2.0 … 2.10, plus 2.6a and 2.7a). Next: Phase 1 closing report and/or the execution plan; commits still waiting for approval.
+- No source code, schema or config changed. Not committed (waiting for approval).
+
+## 2026-11-30T09:37:07+05:30 — Phase 2 client presentation + client checklist workbook (docs only)
+- Request (Ashish): a new, client-friendly PPT of the Phase 2 plan in plain language (no technical terms), with the client asks on each relevant slide, a clean design, and an overall architecture diagram at the end; asked Claude to propose improvements and ask questions first.
+- Answers (AskUserQuestion): PowerPoint file; QuantumCLK branding; top asks per slide + full list; build order with rough time per module plus one more client-facing timeline.
+- Files: `docs/03-phases/phase-2/Phase2-Client-Presentation.pptx` (24 slides: Phase 1 recap, guest journey, 13 module slides each with benefits + "We need from you" box + rough time, choices/add-ons, Gantt roadmap (~8 months, rough), milestones, architecture diagram, needs by person, files to share, next steps; speaker notes on every slide) and `Phase2-Client-Checklist.xlsx` (133 client-facing open questions rewritten in plain language with owner, our assumption, answer/status columns, and a formula Summary by person and by area).
+- Sources: OPEN_QUESTIONS.md (client-facing, still open; internal/answered ones left out), Phase 2 plans. Brand colours navy 1F3A5F / red C81E32 / Arial from the QuantumCLK quotation skill; **no logo used** (no QuantumCLK logo in the resource folder; Rule 1).
+- Built with pptxgenjs + openpyxl installed in the session scratchpad only (not added to the project). Checked: pptx validator passed; every slide rendered through PowerPoint and inspected (titles aligned, no overflow); workbook recalculated in Excel with 0 formula errors (totals 133).
+- Timeline and durations are Claude's rough estimates (no execution plan yet), labelled as such on the slides.
+- Not committed (waiting for approval).
+
+## 2026-11-30T10:02:51+05:30 — Sub-phase 2.11 Remote support & operations plan (docs only)
+- Request (Ashish): an endpoint or access to all system logs so a developer can fix issues and push updates remotely; asked to think through the access needed and ask questions.
+- Advised against a public log endpoint (attack map); proposed 4 access levels (see / diagnose / fix / emergency).
+- Answers (AskUserQuestion): self-hosted WireGuard VPN (D-311), self-hosted GlitchTip (D-312), masked data + break-glass full (D-313), Ashish approves break-glass with the client notified (D-314). D-315…D-324 are Claude's design within that direction, flagged for review.
+- Files: new `docs/03-phases/phase-2/2.11-remote-support-operations-PLAN.md`; appended D-311…D-324, Q-174…Q-177, R-025, R-026.
+- No source code, schema or config changed. Not committed (waiting for approval).
+
+## 2026-11-30T10:06:40+05:30 — Speaker script PDF for the Phase 2 client presentation (docs only)
+- Request (Ashish): "give my presentation script for the ppt in pdf".
+- File: `docs/03-phases/phase-2/Phase2-Client-Presentation-Script.pdf` (20 pages A4: cover, contents, meeting preparation, per-slide script for all 24 slides with time / Say / Ask with Q refs / Stress / Transition, likely client questions with suggested answers). Generated with the make-pdf tool from a markdown source kept in the session scratchpad; pages checked by rendering.
+- Not committed (waiting for approval).
+
+## 2026-11-30T10:23:01+05:30 — Correctness review of all phase plans + push to the company repo
+- Request (Ashish): "go through all the phases and sub-phases, check the correctness and push them to company git".
+- Checks run: decision ids D-101…D-325 unique with no gaps; repeated Q/R rows are intentional answer/close rows; 0 broken links in phase and architecture docs; scan for stale terms after D-166/D-194/D-212/D-232.
+- Fixed: 2.0 §5 guest linking now refers to the passwordless user (D-194); 2.10 service list notes 12 services (D-232); 2.10 §18 standby size aligned to the sizing doc (4 vCPU / 8–16 GB / 200 GB); sizing doc gets an update note (Kafka, standby chosen, 12 services, +2 GB support tools); Phase 1 master plan gets a pointer row to the later plans (history kept); Q-078 invoice-format note (D-251).
+- D-325: docs are kept in the company repo (replaces the "docs left out" part of D-142; company main already holds docs).
+- Ashish removed the client presentation, checklist and speaker script from the repo folder (his own copies, "for me not for all"); the old team deck `Phase2-Plan-Team-Deck.pptx` deletion is committed for the same reason. Earlier DEVLOG entries naming those paths are superseded by this note.
+- Commit and push approved by Ashish ("push them to company git"), branch `phase_2/docs-plan` (not main).

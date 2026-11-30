@@ -12,6 +12,7 @@
 |---|---|---|
 | 1.0.0 | 2026-11-14 | Ashish's first draft: two-role sales CRM (Sales Executive, Sales Admin) with custom email-OTP login, an offline UPI-QR booking form and a payment-screenshot audit |
 | 2.0.0 | 2026-11-15 | Reworked after the audit and Ashish's decisions on 2026-11-15: **Keycloak** for all employee identity (ADR-002); follow the **Blueprint** scope, so no booking or payment in Phase 1; **Blueprint microservices** (ADR-001); fresh start with the old ERP archived (ADR-003); new features added in later increments. The removed v1.0 items are listed in §7 so nothing is silently dropped |
+| — | 2026-11-30 | **Pointer, not a rewrite (history kept):** later decisions changed parts of this plan. Guest/member login is now email OTP + Google on Auth0 (D-166, D-194), not the Keycloak pass-through of D-114. Increment 2 and the later increments are re-planned in `03-phases/phase-2/2.6a-lead-management-PLAN.md`; Gold Membership fixes in `2.7a-gold-membership-hardening-PLAN.md`; staff identity in `2.0-identity-auth0-PLAN.md` §2A/§2B |
 
 ## 1. Summary
 
