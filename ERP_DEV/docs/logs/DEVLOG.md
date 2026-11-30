@@ -765,3 +765,4 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
 - Docs: api.md §2.1, lead-service README, new 04-modules/leads.md, docs index, REQUIREMENTS (REQ-LEAD-008…011, 001 note), TRACEABILITY, .env.example, 2.6a plan §11; D-348…D-354; Q-203…Q-206.
 - Contract change D-348 flagged to Ashish. Not committed (waiting for approval).
 - 2026-11-30T20:30:10+05:30: Ashish (AskUserQuestion): **D-348 confirmed**; commit L0 as **one commit, no push**; Q-205 **delete the dead website files** (separate commit); Q-206 **re-point develop to main**, local and origin.
+- 2026-11-30T20:31:34+05:30: Q-205 done: removed unused `portal-forms.tsx`, `pre-opening-form.tsx`, `profile-stays.tsx` and the stay helpers in `guest-session.ts` only they used; website typecheck + build OK.
