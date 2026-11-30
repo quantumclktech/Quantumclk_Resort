@@ -10,34 +10,53 @@ export interface GuestUser {
   token: string;
 }
 
+/** What the sales desk needs for each kind of inquiry (lead-service 2.6a-L0, D-207). */
+export type InquiryType = "STAY" | "GROUP_EVENT" | "MEMBERSHIP" | "GENERAL";
+
+/** POST /api/v1/portal/inquiries. STAY needs dates, room and guests; GROUP_EVENT a date, headcount and eventType;
+ * MEMBERSHIP only contact details; GENERAL a message in notes. consent must be true. */
 export interface InquirySubmission {
+  type: InquiryType;
   name: string;
   email: string;
   phone: string;
-  checkinDate: string;
-  checkoutDate: string;
-  roomCategory: string;
-  guestCount: number;
+  checkinDate?: string;
+  checkoutDate?: string;
+  roomCategory?: string;
+  guestCount?: number;
+  eventType?: string;
   notes?: string;
+  consent: boolean;
+  /** Honeypot (inquiry-fields.tsx): always "" from a real visitor. */
+  website: string;
 }
 
+/** The reply to a submission (what the guest sent + the reference) and the items of GET …/inquiries/me. */
 export interface InquiryRecord {
-  id: string;
+  /** Only on GET …/me (the guest's own stored inquiries). */
+  id?: string;
   publicReference: string;
-  name: string;
-  email: string;
-  phone: string;
-  checkinDate: string;
-  checkoutDate: string;
-  roomCategory: string;
-  guestCount: number;
-  notes?: string;
+  type: InquiryType;
   status: string;
-  priority: string;
-  claimedBy?: string;
-  slaDeadline: string;
-  slaBreached: boolean;
+  name?: string;
+  email?: string;
+  phone?: string;
+  checkinDate?: string;
+  checkoutDate?: string;
+  roomCategory?: string;
+  guestCount?: number;
+  eventType?: string;
+  notes?: string;
   createdAt: string;
+  /** Not sent by the API yet (staff names come with lead claiming, 2.6a-L1). */
+  claimedBy?: string;
+}
+
+/** A refused inquiry: status 400 carries a message per wrong field; 429/503 mean "try later or call". */
+export class InquiryError extends Error {
+  constructor(public status: number, message: string, public fields: Record<string, string>) {
+    super(message);
+  }
 }
 
 export const PORTAL_API_BASE = process.env.NEXT_PUBLIC_LEAD_API_URL || "/api/v1/portal";
@@ -128,7 +147,7 @@ export const portalApi = {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || "Failed to submit inquiry. Please try again.");
+      throw new InquiryError(res.status, err.message || "Failed to submit inquiry. Please try again.", err.fields ?? {});
     }
 
     return await res.json();

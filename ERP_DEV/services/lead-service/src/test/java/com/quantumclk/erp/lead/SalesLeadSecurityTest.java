@@ -25,7 +25,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** D-137: executive lead performance is Sales Admin (ADMIN) only, even for roles holding leads.read_team. */
 @WebMvcTest(SalesLeadController.class)
 @Import(SecurityConfig.class)
-@TestPropertySource(properties = "erp.keycloak.issuer=http://localhost/realms/gh-staff")
+@TestPropertySource(properties = {"erp.keycloak.issuer=http://localhost/realms/gh-staff",
+        "erp.keycloak.guest-issuer=http://localhost/realms/gh-guests"})
 class SalesLeadSecurityTest {
 
     @Autowired MockMvc mvc;

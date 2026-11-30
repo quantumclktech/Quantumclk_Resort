@@ -34,13 +34,15 @@ function statusLabel(status: string) {
   return STATUS_COPY[status] ?? status.replace(/_/g, " ").toLowerCase();
 }
 
-function formatDate(iso: string) {
+function formatDate(iso: string | undefined) {
+  if (!iso) return "";
   const d = new Date(`${iso}T00:00:00`);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
-function nightsBetween(from: string, to: string) {
+function nightsBetween(from: string | undefined, to: string | undefined) {
+  if (!from || !to) return 0;
   const a = new Date(`${from}T00:00:00`);
   const b = new Date(`${to}T00:00:00`);
   const n = Math.round((b.getTime() - a.getTime()) / 86400000);
@@ -185,7 +187,12 @@ export default function PortalForms() {
 
     startTransition(async () => {
       try {
+        // NOT RENDERED ANYWHERE (plan-stay-portal.tsx replaced it). It has no consent box, so it sends
+        // consent: false and the API refuses it rather than recording consent nobody gave.
         const rec = await portalApi.submitInquiry({
+          type: "STAY",
+          consent: false,
+          website: "",
           name,
           email,
           phone,

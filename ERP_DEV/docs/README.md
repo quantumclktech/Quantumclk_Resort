@@ -10,6 +10,7 @@ Start here:
 4. [02-architecture/identity/AUTHENTICATION.md](02-architecture/identity/AUTHENTICATION.md): employee onboarding, login, logout, RBAC (Keycloak)
 5. [02-architecture/identity/MEMBER-LOGIN.md](02-architecture/identity/MEMBER-LOGIN.md): member website sign-in
 6. [04-modules/membership.md](04-modules/membership.md): Loyalty Membership
+7. [04-modules/leads.md](04-modules/leads.md): website inquiries and leads (2.6a)
 
 | Folder | Contents |
 |---|---|
