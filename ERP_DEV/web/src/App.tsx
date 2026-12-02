@@ -60,7 +60,7 @@ function getInitials(first?: string, last?: string) {
   return `${first?.[0] ?? ""}${last?.[0] ?? ""}`.toUpperCase() || "GH";
 }
 
-export function SignIn({ onSignIn }: { onSignIn: () => void }) {
+export function SignIn({ onSignIn, error }: { onSignIn: () => void; error?: string }) {
   return (
     <div className="signin">
       <div className="signin-art" aria-hidden="true">
@@ -75,6 +75,7 @@ export function SignIn({ onSignIn }: { onSignIn: () => void }) {
         <img src={BRAND + "logo-color.png"} alt="Golden Hills Resort" className="signin-logo" />
         <h1>Sign in to the staff console</h1>
         <p>Choose your workspace. Your account decides what opens.</p>
+        {error && <p className="signin-error" role="alert">{error}</p>}
         <div className="role-picker">
           {WORKSPACES.map((w) => (
             <button key={w.role} type="button" className="role-choice" onClick={onSignIn}>

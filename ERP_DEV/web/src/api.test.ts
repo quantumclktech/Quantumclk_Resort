@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createApi, ForbiddenError, SessionEndedError } from "./api";
+import { createApi, ForbiddenError, SessionEndedError, StepUpRequiredError } from "./api";
 import { config } from "./config";
 import type { Session } from "./auth";
 
@@ -9,6 +9,7 @@ function fakeSession(overrides: Partial<Session> = {}): Session {
     refresh: vi.fn().mockResolvedValue("t2"),
     login: vi.fn().mockResolvedValue(undefined),
     logout: vi.fn().mockResolvedValue(undefined),
+    stepUp: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
 }
@@ -29,6 +30,16 @@ describe("api request", () => {
     await expect(createApi(s, fetchFn)("/x")).resolves.toEqual({ ok: 1 });
     expect(s.refresh).toHaveBeenCalledTimes(1);
     expect(new Headers(fetchFn.mock.calls[1][1].headers).get("Authorization")).toBe("Bearer t2");
+  });
+
+  it("a risky action that needs a fresh OTP goes to the OTP sign-in, not to a token refresh (D-191)", async () => {
+    const fetchFn = vi.fn().mockResolvedValue(json(401, { code: "STEP_UP_REQUIRED", message: "Please confirm with your OTP to continue." }));
+    const s = fakeSession();
+    await expect(createApi(s, fetchFn)("/api/v1/admin/employees/1/status", { method: "PATCH" })).rejects.toBeInstanceOf(StepUpRequiredError);
+    expect(s.stepUp).toHaveBeenCalledTimes(1);
+    expect(s.refresh).not.toHaveBeenCalled();
+    expect(s.login).not.toHaveBeenCalled();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
   it("sends the user to sign-in after a second 401", async () => {

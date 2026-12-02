@@ -3,8 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Auth0 (2.0-I5): %VITE_AUTH0_DOMAIN% is filled in by Vite from web/.env; the SDK needs connect-src (token exchange),
+         frame-src (silent session check) and worker-src blob: (refresh-token worker). -->
     <meta http-equiv="Content-Security-Policy"
-          content="default-src 'self'; connect-src 'self' http://localhost:8081 http://localhost:8082; frame-src 'self' http://localhost:8081; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; base-uri 'self'; form-action 'self' http://localhost:8081" />
+          content="default-src 'self'; connect-src 'self' http://localhost:8082 https://%VITE_AUTH0_DOMAIN%; frame-src 'self' https://%VITE_AUTH0_DOMAIN%; worker-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; base-uri 'self'; form-action 'self'" />
     <title>Golden Hills ERP</title>
   </head>
   <body>

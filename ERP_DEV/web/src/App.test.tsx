@@ -11,6 +11,11 @@ const admin: Me = {
 };
 
 describe("SignIn", () => {
+  it("shows why the last sign-in was refused", () => {
+    render(<SignIn onSignIn={() => {}} error="The staff ERP only accepts staff accounts." />);
+    expect(screen.getByRole("alert").textContent).toContain("The staff ERP only accepts staff accounts.");
+  });
+
   it("offers only the two role cards, never a password field", () => {
     const { container } = render(<SignIn onSignIn={() => {}} />);
     expect(container.querySelector("input[type=password]")).toBeNull();

@@ -4,6 +4,8 @@ import type { Session } from "./auth";
 
 export class ForbiddenError extends Error {}
 export class SessionEndedError extends Error {}
+/** The action needs an OTP from the last 5 minutes; the page is on its way to the OTP sign-in (D-191). */
+export class StepUpRequiredError extends Error {}
 
 export interface ApiErrorBody {
   code: string;
@@ -35,6 +37,11 @@ export function createApi(session: Session, fetchFn: typeof fetch = fetch) {
       throw new SessionEndedError();
     }
     let res = await send(path, init, token);
+    if (res.status === 401 && (await res.clone().json().catch(() => null))?.code === "STEP_UP_REQUIRED") {
+      // Not an expired token: a refresh wouldn't add the OTP. Sign in again with it; the user repeats the action after.
+      await session.stepUp();
+      throw new StepUpRequiredError();
+    }
     if (res.status === 401) {
       // One refresh and retry; a second 401 means the session is over.
       try {

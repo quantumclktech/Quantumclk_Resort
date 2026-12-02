@@ -1,6 +1,6 @@
 # Employee Authentication & Account Management (Keycloak)
 
-> **Changing to Auth0 (sub-phase 2.0).** On the integration branch `feature/2.0-auth0` (D-368) the services already check **Auth0** tokens (2.0-I2): see [ADR-006](../adr/ADR-006-auth0-identity.md), [`infra/auth0`](../../../infra/auth0/README.md) and [api.md §1](../api.md). Sign-in itself still runs through Keycloak until the staff web and website switch (2.0-I5/I6). This document describes the Keycloak setup and is rewritten as AUTH0-SETUP in 2.0-I9.
+> **Changing to Auth0 (sub-phase 2.0).** On the integration branch `feature/2.0-auth0` (D-368) the services already check **Auth0** tokens (2.0-I2): see [ADR-006](../adr/ADR-006-auth0-identity.md), [`infra/auth0`](../../../infra/auth0/README.md) and [api.md §1](../api.md). Staff sign-in runs through Auth0 there since 2.0-I5 (invite email with a 72-hour link → password → authenticator app → ERP); the website still uses Keycloak until 2.0-I6. This document describes the Keycloak setup and is rewritten as AUTH0-SETUP in 2.0-I9.
 
 - Status: **Proposed. Waiting for Ashish's review** (Milestone 1, 2026-11-15). No code exists yet.
 - Decision record: [ADR-002](../adr/ADR-002-keycloak-employee-identity.md). Keycloak settings: [KEYCLOAK-SETUP.md](KEYCLOAK-SETUP.md).

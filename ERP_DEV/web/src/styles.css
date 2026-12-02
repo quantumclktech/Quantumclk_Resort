@@ -1033,3 +1033,14 @@ td.is-empty { color: var(--muted); }
   .perf-bar-col { display: block; min-width: 0; }
   .perf-row td.perf-rank::before { content: "#"; }
 }
+
+/* Why Auth0 refused the last sign-in (2.0-I5). */
+.signin-error {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, #c81e32 10%, transparent);
+  color: #a3172a;
+  font-size: 14px;
+}
+

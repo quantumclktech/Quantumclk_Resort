@@ -8,6 +8,7 @@
     "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
-    "auth0-deploy-cli": "9.3.0"
+    "auth0-deploy-cli": "9.3.0",
+    "js-yaml": "4.3.2"
   }
 }

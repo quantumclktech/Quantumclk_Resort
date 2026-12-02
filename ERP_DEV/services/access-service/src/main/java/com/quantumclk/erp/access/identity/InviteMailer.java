@@ -33,7 +33,7 @@ public class InviteMailer {
         m.setTo(email);
         m.setSubject("You've been added to the Golden Hills ERP");
         m.setText("Hi " + firstName + ",\n\n"
-                + "You've been added to the Golden Hills ERP as " + ROLE_NAMES.getOrDefault(jobRole, jobRole) + " by " + invitedBy + ".\n"
+                + "You've been added to the Golden Hills ERP as " + ROLE_NAMES.getOrDefault(jobRole, jobRole) + byWhom(invitedBy) + ".\n"
                 + "Set your password to get started:\n\n" + link + "\n\n"
                 + "This link works once and expires in 72 hours. If it has expired, ask your administrator to resend it.\n\n"
                 + "Golden Hills Resort\n");
@@ -42,5 +42,10 @@ public class InviteMailer {
         } catch (MailException e) {
             throw new IdentityAdmin.EmailFailed("The invite email could not be sent.", e);
         }
+    }
+
+    /** System jobs (SYSTEM_SYNC, SYSTEM_BOOTSTRAP) aren't people: the sentence then leaves out "by …". */
+    static String byWhom(String invitedBy) {
+        return invitedBy == null || invitedBy.startsWith("SYSTEM_") ? "" : " by " + invitedBy;
     }
 }
