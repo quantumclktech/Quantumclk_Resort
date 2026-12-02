@@ -289,6 +289,101 @@ connections:
         - email
         - profile
 
+# Look of Auth0's sign-in pages (2.0-I7a; plan §3 "Login page design": rebuild the Golden Hills sign-in design, D-141 /
+# commit 41a8428). Colours from web/src/styles.css: forest #104028, forest-deep #0b2d1c, brass #b88828, paper #f7f2ec,
+# chalk #fffaf3, ink #18241d. Logo, background photo and the General Sans/Inter fonts need public https links:
+# added when there is one (option 2 chosen by Ashish 2026-12-02; custom login domain Q-091 for full page templates).
+branding:
+  colors:
+    primary: "#104028"
+    page_background: "#104028"
+
+themes:
+  - displayName: Golden Hills
+    borders:
+      button_border_radius: 10
+      button_border_weight: 1
+      buttons_style: rounded
+      input_border_radius: 10
+      input_border_weight: 1
+      inputs_style: rounded
+      show_widget_shadow: true
+      widget_border_weight: 0
+      widget_corner_radius: 18
+    colors:
+      base_focus_color: "#104028"
+      base_hover_color: "#0b2d1c"
+      body_text: "#3b4a40"
+      error: "#8f2d1c"
+      header: "#18241d"
+      icons: "#596a5e"
+      input_background: "#fffaf3"
+      input_border: "#cfc6b8"
+      input_filled_text: "#18241d"
+      input_labels_placeholders: "#596a5e"
+      links_focused_components: "#104028"
+      primary_button: "#104028"
+      primary_button_label: "#fffaf3"
+      secondary_button_border: "#b88828"
+      secondary_button_label: "#18241d"
+      success: "#1d5a36"
+      widget_background: "#fffaf3"
+      widget_border: "#efe8de"
+    fonts:
+      font_url: ""
+      reference_text_size: 16
+      title:
+        bold: true
+        size: 150
+      subtitle:
+        bold: false
+        size: 87.5
+      body_text:
+        bold: false
+        size: 87.5
+      buttons_text:
+        bold: true
+        size: 100
+      input_labels:
+        bold: false
+        size: 100
+      links:
+        bold: true
+        size: 87.5
+      links_style: normal
+    page_background:
+      background_color: "#104028"
+      background_image_url: ""
+      page_layout: center
+    widget:
+      header_text_alignment: center
+      logo_height: 52
+      logo_position: none
+      logo_url: ""
+      social_buttons_layout: bottom
+
+# Our wording instead of Auth0's defaults (${companyName} = the tenant's friendly_name "Golden Hills Resort").
+prompts:
+  universal_login_experience: new
+  identifier_first: false
+  customText:
+    en:
+      login:
+        login:
+          title: Golden Hills staff console
+          description: Sign in with the email and password you set from your invite.
+      mfa-otp:
+        mfa-otp-enrollment-qr:
+          title: Protect your account
+          description: Scan this code with Google or Microsoft Authenticator, then enter the 6-digit code it shows.
+        mfa-otp-challenge:
+          title: Enter your 6-digit code
+          description: Open your authenticator app and enter the code for Golden Hills.
+      reset-password:
+        reset-password:
+          title: Set your password
+          description: Choose a password with at least 12 characters. You will use it to sign in to the Golden Hills ERP.
+
 # MFA (D-190): TOTP for ADMIN and MANAGER (enforced per role by the post-login Action in 2.0-I3). The phone factor
 # (WhatsApp OTP for other staff) is switched on with the custom phone provider in 2.0-I6.
 guardianFactors:

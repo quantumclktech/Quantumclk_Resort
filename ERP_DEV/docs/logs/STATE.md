@@ -1,7 +1,7 @@
 # Project State
-Updated: 2026-12-02T18:53:19+05:30
+Updated: 2026-12-02T19:24:35+05:30
 Phase: **2, Wave 1** (laptop only; Auth0 dev tenant `goldenhills-dev.us.auth0.com`, D-361). On develop: 2.6a-L0, 2.10-N1, 2.0-I1 (v0.2.0), 2.0-I3. Integration branch `feature/2.0-auth0` (D-368): I2, I4a merged; **I5 staff web on Auth0 done and proven live (staff sign-in end to end)**. Next: I6 members/website (needed before develop, D-368), I4b. **Read docs/logs/LESSONS.md and the plan before decisions.**
-Branch: `feature/2.0-auth0` (integration; I2, I4a, I5 merged at `c9c9cc0`). develop = Keycloak build (D-368: merge after I6). Start each session by reading docs/logs/LESSONS.md.
+Branch: `feature/2.0-I7a-auth0-branding` (from feature/2.0-auth0) → PR into the integration branch. develop = Keycloak build until I6 (D-368). Read docs/logs/LESSONS.md first.
 
 Done:
 1. S0 housekeeping: commits 9a58edb (mobile/HTTPS), 4dee064 (role cards + Employees UI), 4772b89 (landing page = Ritvik 2c164d9 + local map fix), f22f828 (logs). Hard delete reverted (D-125).
