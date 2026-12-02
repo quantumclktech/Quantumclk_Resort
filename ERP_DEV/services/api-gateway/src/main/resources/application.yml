@@ -67,6 +67,14 @@ erp:
     issuer: ${KEYCLOAK_URL:http://localhost:8081}/realms/${KEYCLOAK_REALM:gh-staff}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+  gateway:
+    # Proxies in front of the gateway that append to X-Forwarded-For (ngrok → Caddy = 2). Wrong value = wrong IP:
+    # too low → every visitor looks like the proxy; too high → a client can fake its address. Set per server.
+    trusted-proxy-hops: ${TRUSTED_PROXY_HOPS:2}
+    # Public website inquiries (POST /api/v1/portal/inquiries): at most this many per visitor IP per window (D-208).
+    inquiry-rate:
+      limit: ${INQUIRY_RATE_LIMIT:5}
+      window: ${INQUIRY_RATE_WINDOW:PT10M}
 
 management:
   endpoints:

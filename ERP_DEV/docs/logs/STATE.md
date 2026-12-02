@@ -1,7 +1,7 @@
 # Project State
-Updated: 2026-11-30T12:16:59+05:30
-Phase: **2 (final phase)** — planning stage: writing all sub-plans before an execution plan. Saved: **2.0 Identity: Keycloak → Auth0** (D-166…D-169; staff onboarding + OTP §2A/§2B added D-189…D-193; member login → WhatsApp OTP + Google (D-194, changed by D-342); awaiting review), **2.7a Gold Membership hardening** (D-194…D-202, draft for review), **2.6a Lead management** (D-203…D-211, draft for review; L0 intake fix is urgent, R-017), **2.1 OTA** (D-144, D-145; review 2026-11-30: Kafka D-212 + fixes D-213…D-220), **2.2 RBAC** (D-146…D-149; review 2026-11-30: D-221…D-231 incl. SALES_ADMIN split), **2.3 Room Management & Room Status Engine** (D-150…D-153; review 2026-11-30: pms-service merge D-232 + D-233…D-240), **2.4 Front Office + Housekeeping** (D-154…D-157; review 2026-11-30: D-241…D-250), **2.5 Billing, Payments & Folio** (D-158…D-161; review 2026-11-30: D-251…D-262, CR-003), **2.6 Booking Engine + CRM** (D-162…D-165; review 2026-11-30: D-263…D-272), **2.7 Membership, Loyalty & RFID** (D-170…D-175; review 2026-11-30: D-273…D-279), **2.8 Maintenance, Facilities & Spa** (D-176…D-180; review 2026-11-30: D-280…D-289), **2.9 Reports, Admin & CMS** (D-181…D-183; review 2026-11-30: D-290…D-298), **2.10 Non-functional & go-live** (D-184…D-187; review 2026-11-30: D-299…D-310), **2.11 Remote support & operations** (D-311…D-324, draft for review). **All sub-plans written.** Earlier Phase 1 work below.
-Branch: `phase_2/docs-plan` (docs; pushed to origin). Code work gets its own `feature/` branch from `develop`.
+Updated: 2026-11-30T20:28:13+05:30
+Phase: **2, execution started (Wave 0).** Unit **2.6a-L0 Inquiry intake built and verified locally, not committed** (waiting for Ashish's commit approval; contract change D-348 to confirm). All Phase 2 sub-plans approved; execution plan `03-phases/phase-2/PHASE-2-EXECUTION-PLAN.md` (D-347). Planning history below.
+Branch: `feature/2.6a-L0-inquiry-intake` (from origin/main `3633f1f`; `develop` is stale pre-fresh-start history, D-354 / Q-206). CI fix `fix/ci-green` merged (PR #14).
 
 Done:
 1. S0 housekeeping: commits 9a58edb (mobile/HTTPS), 4dee064 (role cards + Employees UI), 4772b89 (landing page = Ritvik 2c164d9 + local map fix), f22f828 (logs). Hard delete reverted (D-125).
@@ -53,6 +53,8 @@ Done:
 31. ADR-004 Data & Platform (Proposed; Part D open: Q-136…Q-138) + CMS content rules in 2.9 (D-188), docs only, uncommitted.
 
 Next action:
+000000. **2.6a-L0:** present to Ashish → commit on approval (lead-service, api-gateway, landing-page, docs); push + PR only when he says. Then W0 continues: **2.7a-M0** baseline live test, **2.7a-M1**, **2.10-N1** ADR. W0 exit gate needs L0 on staging (no staging server yet: W1 N2 / Dev VPS).
+   Open for Ashish: Q-203 consent text (client), Q-204 keycloak-extension CI log + enable Dependency graph, Q-205 dead website files, Q-206 re-point develop.
 00000. **Execution plan approved 2026-11-30** (`docs/03-phases/phase-2/PHASE-2-EXECUTION-PLAN.md`, D-347). Execution starts later, when Ashish says so: Wave 0 with `feature/2.6a-L0-inquiry-intake` from `develop`. Approved 2026-11-30: 2.6a, 2.7a, 2.11, ADR-004 Accepted, libraries (D-343, D-344).
 0000. **Client documents (docs/05-client, HTML sources; PDFs git-ignored, rebuild with Chrome headless print-to-pdf):** credentials checklist, registration-team guide, requirements questions. WhatsApp OTP replaces email OTP (D-342, CR-006, Q-199…Q-202). Next: send the checklists to the client.
 000. **Phase 3 is built by the second developer (D-345)**: we review his work, run it, report to Ashish, and integrate after Phase 2 W1/W3/W5 pieces exist. Original note: **Phase 3 Restaurant plan drafted** (`docs/03-phases/phase-3/PHASE-3-RESTAURANT-PLAN.md`, D-326…D-341, Q-178…Q-198, CR-004/005): waiting for Ashish's review and commit approval; client must confirm ERP-11 + CR-004 (+ CR-005 inventory) before build.
@@ -62,5 +64,6 @@ Next action:
 1. Present changes to Ashish and request commit approval (Rule 7).
 2. Live check on phone / browser via tunnel.
 
-Running locally: compose postgres (5433), keycloak (8081 with gh-guests + extension), redis, mailpit, proxy (:8088); guest-service :8092; access-service :8091; lead-service :8093; api-gateway :8082; web :5173; landing :3000; ngrok → 127.0.0.1:8088 (`https://weaponless-bertie-hyperorganically.ngrok-free.dev`).
+Running locally (2026-11-30 evening): lead-service :8093 (V2 applied), api-gateway :8082, landing :3000, compose stack; other services stopped.
+Earlier: compose postgres (5433), keycloak (8081 with gh-guests + extension), redis, mailpit, proxy (:8088); guest-service :8092; access-service :8091; lead-service :8093; api-gateway :8082; web :5173; landing :3000; ngrok → 127.0.0.1:8088 (`https://weaponless-bertie-hyperorganically.ngrok-free.dev`).
 Caveats: `skills-lock.json` is untracked on purpose.

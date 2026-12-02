@@ -4958,3 +4958,23 @@ section:focus, main:focus { outline: none; }
   #main-content .section-status { flex-basis: 100%; padding-left: 24px; }
   #main-content .section-status::before { content: none; }
 }
+
+/* Consent line on the public inquiry forms (inquiry-fields.tsx, 2.6a-L0). */
+.inquiry-consent {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 12px 0 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-muted, inherit);
+  text-align: left;
+  cursor: pointer;
+}
+.inquiry-consent input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: currentColor;
+}

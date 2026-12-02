@@ -16,6 +16,8 @@ import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.web.SecurityFilterChain;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -23,12 +25,51 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.*;
 
+/**
+ * Two token worlds (MEMBER-LOGIN.md §5):
+ * <ul>
+ *   <li>{@code /api/v1/portal/**}: website guests, tokens from realm <b>gh-guests</b> (aud {@code guest-api}).
+ *       {@code POST /api/v1/portal/inquiries} is also open without a token (anonymous inquiries, 2.6a-L0), but a token
+ *       that is sent must be valid: a staff or broken token there is 401.</li>
+ *   <li>everything else: staff tokens from realm <b>gh-staff</b> (aud {@code erp-api}).</li>
+ * </ul>
+ * A token from the wrong realm fails the issuer check of the other chain: 401.
+ */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
 
     public static final String STAFF_AUDIENCE = "erp-api";
+    public static final String GUEST_AUDIENCE = "guest-api";
     static final Duration CLOCK_SKEW = Duration.ofSeconds(60);
+
+    /** The gh-guests decoder, wrapped so it never competes with the staff JwtDecoder bean. */
+    public record PortalDecoder(JwtDecoder decoder) { }
+
+    @Bean
+    PortalDecoder portalDecoder(@Value("${erp.keycloak.guest-issuer}") String issuer) {
+        NimbusJwtDecoder d = NimbusJwtDecoder.withJwkSetUri(issuer + "/protocol/openid-connect/certs").build();
+        d.setJwtValidator(validator(issuer, GUEST_AUDIENCE));
+        return new PortalDecoder(d);
+    }
+
+    @Bean
+    @Order(1)
+    SecurityFilterChain portal(HttpSecurity http, JsonMapper json, PortalDecoder portal) throws Exception {
+        http.securityMatcher("/api/v1/portal/**")
+            .csrf(c -> c.disable())   // stateless bearer-token API, no cookies
+            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(a -> a
+                .requestMatchers(HttpMethod.POST, "/api/v1/portal/inquiries").permitAll()
+                .anyRequest().authenticated())
+            .oauth2ResourceServer(o -> o
+                .jwt(j -> j.decoder(portal.decoder()))
+                .authenticationEntryPoint((req, res, e) -> write(res, json, 401, "AUTH_REQUIRED", "Sign in again."))
+                .accessDeniedHandler((req, res, e) -> write(res, json, 403, "FORBIDDEN", "You do not have permission to do this.")))
+            .exceptionHandling(e -> e
+                .authenticationEntryPoint((req, res, ex) -> write(res, json, 401, "AUTH_REQUIRED", "Sign in again.")));
+        return http.build();
+    }
 
     @Bean
     JsonMapper jsonMapper() {
@@ -36,6 +77,7 @@ public class SecurityConfig {
     }
 
     @Bean
+    @Order(2)
     SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper json, JwtDecoder decoder) throws Exception {
         http.csrf(c -> c.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

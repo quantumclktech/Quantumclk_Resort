@@ -6,7 +6,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { portalApi, type InquiryRecord } from "./portal-client";
+import { portalApi, InquiryError, type InquiryRecord } from "./portal-client";
+import { InquiryConsent, Honeypot } from "./inquiry-fields";
 import { useSession } from "./guest-session";
 import { RESORT_DESK } from "./member-benefits";
 import { Check, Minus, Plus } from "./icons";
@@ -66,6 +67,10 @@ export default function BookingCard(props: Props) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<InquiryRecord | null>(null);
+  const [consent, setConsent] = useState(false);
+  const [honeypot, setHoneypot] = useState("");
+  // Signed-in accounts carry no phone number yet, so members are asked for it too.
+  const needsContact = !user || !user.phone;
 
   // On phones the bar would repeat the card's own button once the card is on
   // screen, so it steps aside while the card is visible.
@@ -109,11 +114,16 @@ export default function BookingCard(props: Props) {
   const datesOk = nights > 0 && (!today || checkin >= today);
 
   async function send() {
-    const guest = user ?? { name: name.trim(), email: email.trim(), phone: phone.trim(), token: undefined };
+    const guest = user
+      ? { ...user, phone: user.phone || phone.trim() }
+      : { name: name.trim(), email: email.trim(), phone: phone.trim(), token: undefined };
     setSending(true);
     setError(null);
     try {
       const record = await portalApi.submitInquiry({
+        type: "STAY",
+        consent,
+        website: honeypot,
         name: guest.name,
         email: guest.email,
         phone: guest.phone,
@@ -129,9 +139,11 @@ export default function BookingCard(props: Props) {
         ].join(". "),
       }, user?.token);
       setSent(record);
-    } catch {
-      // Online requests reach the sales desk only once the enquiry service is live (increment 2).
-      setError(`We couldn't send this online. Please call our desk on ${RESORT_DESK.display} to book.`);
+    } catch (err) {
+      // 400 = something the guest can fix; anything else: nothing was saved, so point to the desk (D-142).
+      setError(err instanceof InquiryError && err.status === 400 && Object.keys(err.fields).length > 0
+        ? Object.values(err.fields).join(" ")
+        : `We couldn't send this online right now. Please call our desk on ${RESORT_DESK.display} to book.`);
     } finally {
       setSending(false);
     }
@@ -140,7 +152,7 @@ export default function BookingCard(props: Props) {
   function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!datesOk || sending) return;
-    if (!user && !askContact) { setAskContact(true); return; }
+    if (needsContact && !askContact) { setAskContact(true); return; }
     void send();
   }
 
@@ -235,23 +247,26 @@ export default function BookingCard(props: Props) {
           )}
           {!datesOk && checkin && checkout && <p className="bk-error" role="alert">Checkout must be after check-in, and check-in from today.</p>}
 
-          {askContact && !user && (
+          {askContact && needsContact && (
             <div className="bk-contact">
               <p className="bk-contact-lead">Where should our sales desk reach you?</p>
-              <label className="bk-row"><span>Name</span>
-                <input type="text" required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /></label>
+              {!user && <label className="bk-row"><span>Name</span>
+                <input type="text" required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /></label>}
               <label className="bk-row"><span>Phone</span>
                 <input type="tel" required autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" /></label>
-              <label className="bk-row"><span>Email</span>
-                <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-              <Link className="bk-link" href="/plan-ahead?tab=inquiries">Have an account? Sign in</Link>
+              {!user && <label className="bk-row"><span>Email</span>
+                <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>}
+              {!user && <Link className="bk-link" href="/plan-ahead?tab=inquiries">Have an account? Sign in</Link>}
             </div>
           )}
+
+          {(askContact || !needsContact) && <InquiryConsent id="bk-consent" checked={consent} onChange={setConsent} />}
+          <Honeypot value={honeypot} onChange={setHoneypot} />
 
           {error && <p className="bk-error" role="alert">{error}</p>}
 
           <button type="submit" className="bk-cta" disabled={!datesOk || sending}>
-            {sending ? "Sending" : askContact && !user ? "Send request" : "Request to book"}
+            {sending ? "Sending" : askContact && needsContact ? "Send request" : "Request to book"}
           </button>
           <p className="bk-fine">You won&rsquo;t be charged. Our sales desk confirms availability and the final tariff.</p>
         </div>

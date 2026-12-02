@@ -10,6 +10,9 @@ import java.util.UUID;
 
 public interface LeadRepository extends JpaRepository<Lead, UUID> {
 
+    /** A signed-in guest's own inquiries (GET /api/v1/portal/inquiries/me), newest first. */
+    List<Lead> findByGuestAccountIdOrderByCreatedAtDesc(String guestAccountId);
+
     /** All leads created in [from, to), newest first. */
     @Query("SELECT l FROM Lead l WHERE l.createdAt >= :from AND l.createdAt < :to ORDER BY l.createdAt DESC")
     List<Lead> findCreatedBetween(@Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);

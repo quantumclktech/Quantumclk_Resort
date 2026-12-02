@@ -18,13 +18,17 @@ Design and test columns get filled in as increments are built. "TBD" means not b
 | REQ-IAM-012 | BP §17, SOW §25.1 | AUTHENTICATION §9, §11; KEYCLOAK-SETUP §7; Flyway V1 trigger | `AuditAppendOnlyTest` (append-only) ✅; `EmployeeOnboardingTest` audit sequence ✅; S5 live audit trail ✅ |
 | REQ-IAM-013 | AB | KEYCLOAK-SETUP §10 | `ProvisioningFailureTest` bootstrap (+ no duplicate on restart) ✅; S5 live bootstrap → email → ACTIVE ✅ |
 | REQ-IAM-014 | ASSUMED | AUTHENTICATION §7 | `ProvisioningFailureTest` (last admin, self) ✅; S6 live 15 ✅ |
-| REQ-LEAD-001 | AB, LP | api.md §2 | TBD (Inc 2) |
+| REQ-LEAD-001 | AB, LP | api.md §2 (inquiry part changed by 2.6a-L0, D-348); `landing-page/src/app/portal-client.ts` | Website typecheck + build ✅; 2026-11-30 live: membership form in Chrome via :8088 → GHR-L-000002 ✅ |
 | REQ-LEAD-002 | BP §6/§9/§12.2 | api.md §2 (D-114) | TBD (Inc 2) |
-| REQ-LEAD-003 | BP §9, SOW §4 | api.md §2 | TBD |
+| REQ-LEAD-003 | BP §9, SOW §4 | `InquiryValidator`, `InquiryService` (gap-free `lead_counter`), gateway `InquiryRateLimitFilter`; `V2__inquiry_intake.sql` CHECKs | `PortalInquiryIntakeTest` (types, dates, contact, parallel gap-free references) ✅; `InquiryRateLimitTest` ✅; live curl via Caddy (201/400/429) ✅ |
 | REQ-LEAD-004 | BP §5/§9 | ARCHITECTURE §5; api.md §5 | TBD |
 | REQ-LEAD-005 | BP §10.1 | api.md §4 | TBD |
 | REQ-LEAD-006 | BP §10.4 | api.md §4 | TBD |
-| REQ-LEAD-007 | BP §9 | api.md §2 | TBD |
+| REQ-LEAD-007 | BP §9 | `PortalDtos.InquiryReceipt` / `MyInquiry` (no staff fields); `/me` by token `sub` only | `signedInGuestSeesOnlyTheirOwnInquiries`, `repeatWithin24hJoinsTheOpenLeadAndRevealsNothingStored`, wrong-realm 401 tests ✅ |
+| REQ-LEAD-008 | 2.6a D-207 | `LeadType`; `InquiryValidator`; V2 CHECKs per type | `PortalInquiryIntakeTest` (stay, group event, membership, general) ✅ |
+| REQ-LEAD-009 | 2.6a D-208 | Gateway `InquiryRateLimitFilter` + `clientIpResolver` (TRUSTED_PROXY_HOPS); honeypot `website`; advisory lock + 24 h duplicate join (`lead_activity`) | `InquiryRateLimitTest`, `InquiryRateLimitFilterTest` (Redis down → 503), honeypot + duplicate tests ✅; live 429 via Caddy ✅ |
+| REQ-LEAD-010 | 2.6a §1 #11 | `lead_consent`; website `inquiry-fields.tsx` (placeholder text, Q-203) | `consentIsRequired`, consent row asserted ✅ |
+| REQ-LEAD-011 | 2.6a §3.1 | `InquiryAcknowledgement` (after commit, async, `ack_sent_at`) | `stayInquiryIsSaved…Acknowledgement`, `mailFailureNeverLosesTheLead` ✅; live email in Mailpit ✅ |
 | REQ-MEM-001 | SOW ERP-05; OD | `V2__gold_membership.sql`; `MembershipService.validate`; api.md §3a | `MembershipTest` (cardNeedsTransactionId, scanQrNeedsAProofImage, amountMustBePositive…, missingCustomerFields…) ✅ |
 | REQ-MEM-002 | SOW ERP-05; CS; D-117 | `membership_number_counter` (UPDATE … RETURNING in the registration transaction) | `MembershipTest` (numbersAreConsecutive…, parallelRegistrations…, nextNumberPreview…) ✅ |
 | REQ-MEM-003 | Rules §11 | `ProofStorage` (magic bytes, 5 MB, AES-256-GCM, SHA-256); gateway route limit 6 MB | `MembershipTest` (proofIsStoredEncrypted…, proofMustReallyBeAnImage, proofOver5MbIsRejected) ✅; `GatewayRoutingTest` (membershipRegistrationAllowsTheUploadLimitButNotMore) ✅ |

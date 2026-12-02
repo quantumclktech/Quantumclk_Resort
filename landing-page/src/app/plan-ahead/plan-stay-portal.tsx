@@ -23,7 +23,8 @@ import {
   Compass,
 } from "lucide-react";
 import { logoLight, getScene, impression } from "../resort-assets";
-import { portalApi, type GuestUser, type InquiryRecord, type InquirySubmission } from "../portal-client";
+import { portalApi, InquiryError, type GuestUser, type InquiryRecord, type InquirySubmission } from "../portal-client";
+import { InquiryConsent, Honeypot } from "../inquiry-fields";
 import { RESORT_DESK } from "../member-benefits";
 import { register as keycloakRegister, signIn } from "../guest-auth";
 import { signOut as endSession, useSession } from "../guest-session";
@@ -92,6 +93,8 @@ export default function PlanStayPortal() {
   const [roomCategory, setRoomCategory] = useState(ROOM_OPTIONS[0]);
   const [guestCount, setGuestCount] = useState(2);
   const [notes, setNotes] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [honeypot, setHoneypot] = useState("");
   const [reservationSuccess, setReservationSuccess] = useState<InquiryRecord | null>(null);
 
   // Guest Folio Inquiries
@@ -243,7 +246,8 @@ export default function PlanStayPortal() {
       setErrorMsg("Please provide a valid email.");
       return;
     }
-    if (!currentUser && phoneToUse.replace(/\D/g, "").length < 10) {
+    // Signed-in accounts carry no phone number yet, so members type it too (the ERP needs it to call back).
+    if (!currentUser?.phone && phoneToUse.replace(/\D/g, "").length < 10) {
       setErrorMsg("Please provide a 10-digit contact number so our desk can call you.");
       return;
     }
@@ -264,6 +268,9 @@ export default function PlanStayPortal() {
     setIsLoading(true);
     try {
       const payload: InquirySubmission = {
+        type: "STAY",
+        consent,
+        website: honeypot,
         name: nameToUse.trim(),
         email: emailToUse.trim(),
         phone: phoneToUse.trim(),
@@ -279,9 +286,13 @@ export default function PlanStayPortal() {
       setSuccessMsg(record.publicReference
         ? `Reservation inquiry #${record.publicReference} sent to our sales desk.`
         : "Reservation inquiry sent to our sales desk.");
-    } catch {
-      // Nothing is saved, so nothing is "confirmed": point the guest to the desk (D-142).
-      setErrorMsg(`We couldn't send this online yet. Please call our desk on ${RESORT_DESK.display} and we will book it for you.`);
+    } catch (err) {
+      // 400 = something the guest can fix (shown as is). Anything else: nothing is saved, so point to the desk (D-142).
+      if (err instanceof InquiryError && err.status === 400 && Object.keys(err.fields).length > 0) {
+        setErrorMsg(Object.values(err.fields).join(" "));
+      } else {
+        setErrorMsg(`We couldn't send this online right now. Please call our desk on ${RESORT_DESK.display} and we will book it for you.`);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -798,6 +809,9 @@ export default function PlanStayPortal() {
                             className="plan-textarea"
                           />
                         </div>
+
+                        <InquiryConsent id="inq-consent" checked={consent} onChange={setConsent} />
+                        <Honeypot value={honeypot} onChange={setHoneypot} />
 
                         <button
                           type="submit"

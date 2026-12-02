@@ -349,3 +349,14 @@ Earlier questions: `archive/hotel-draft:ERP_DEV/docs/logs/OPEN_QUESTIONS.md`.
 - Q-140 note (2026-11-30, D-342): read "email OTP" as **WhatsApp OTP through a custom phone provider**; confirm in I1 that the chosen Auth0 plan allows passwordless phone + custom phone provider + per-role phone MFA (see Q-199).
 
 **Answers 2026-11-30 (Ashish):** Q-139 Playwright **approved**; Q-152 spring-kafka + Kafka Docker image + Testcontainers Kafka **approved**; Q-155 ArchUnit **approved**; Q-176 WireGuard, GlitchTip, OpenTelemetry agent + Grafana Tempo, Sentry SDKs **approved**. Q-198: ArchUnit and Testcontainers Kafka covered by these answers; escpos-coffee still open (Phase 3). Each library is added only in the unit that needs it, with exact versions checked then.
+
+### 2026-11-30 (2.6a-L0 inquiry intake)
+
+| ID | Question | Blocks | Default until answered |
+|---|---|---|---|
+| Q-203 | Client: final wording of the consent line on the website inquiry forms, and a privacy notice page to link to (none exists on the site) | 2.6a-L0 go-live text | Placeholder "I agree that Golden Hills Resort may contact me about this inquiry and keep my details for that purpose." (notice version `inquiry-v0-placeholder`); no link |
+| Q-204 | Ashish: CI job `keycloak-extension` fails on GitHub (exit 1 after ~4 min) but passes locally; please paste the failing lines from the Actions log (needs sign-in to read). Also enable repo setting "Dependency graph" so `dependency-review` can run | Green CI | Extension is retired with Keycloak in Wave 1 |
+| Q-205 | Ashish: delete the unused website files `plan-ahead/portal-forms.tsx`, `plan-ahead/pre-opening-form.tsx`, `profile-stays.tsx`? | — | Kept (type fixes only) |
+| Q-206 | Ashish: re-point `develop` to `main` (local and origin; discards the old pre-fresh-start history on origin/develop, which is still kept in `archive/hotel-draft` and the personal repo)? | Git flow per git-workflow.md | Branch from origin/main (D-354) |
+
+**Answers 2026-11-30 (Ashish):** Q-205 delete the three unused website files (separate commit); Q-206 re-point `develop` to `main` (local + origin). D-348 contract change confirmed.

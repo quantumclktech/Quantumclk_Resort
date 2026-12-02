@@ -36,10 +36,34 @@ Source of truth: `landing-page/src/app/portal-client.ts`, base `NEXT_PUBLIC_LEAD
 |---|---|---|---|
 | `POST /api/v1/portal/auth/register` | none | `{ name, email, phone, password }` | `{ guestId, name, email, phone, token }` |
 | `POST /api/v1/portal/auth/login` | none | `{ email, password }` | `{ guestId, name, email, phone, token }` |
-| `POST /api/v1/portal/inquiries` | optional `Bearer <guest token>` | `{ name, email, phone, checkinDate, checkoutDate, roomCategory, guestCount, notes }` | `InquiryResponse` |
-| `GET /api/v1/portal/inquiries/me` | `Bearer <guest token>` | — | `InquiryResponse[]` |
+| `POST /api/v1/portal/inquiries` | none, or a valid `Bearer <gh-guests token>` | see §2.1 | `201 InquiryReceipt` |
+| `GET /api/v1/portal/inquiries/me` | `Bearer <gh-guests token>` | — | `MyInquiry[]` |
 
-`InquiryResponse` = `{ id, publicReference, name, email, phone, checkinDate, checkoutDate, roomCategory, guestCount, notes, status, priority, claimedBy, claimedAt, slaDeadline, slaBreached, createdAt }`.
+### 2.1 Inquiries (lead-service, built in 2.6a-L0 on 2026-11-30; D-348)
+
+**The inquiry part of this contract was changed on purpose** by the approved 2.6a plan (types D-207, consent, no staff data for guests); every website form was updated in the same change. The old `InquiryResponse` (with `priority`, `claimedBy`, `slaDeadline` …) is gone.
+
+Request: `{ type, name, email, phone, checkinDate, checkoutDate, roomCategory, guestCount, eventType, notes, consent, website }`
+- `type`: `STAY` (default when missing) · `GROUP_EVENT` · `MEMBERSHIP` · `GENERAL`. Required besides name, email, phone (7–15 digits), `consent: true`:
+
+| type | also required | ignored |
+|---|---|---|
+| STAY | `checkinDate` (not before today, Asia/Kolkata), `checkoutDate` (> check-in), `roomCategory`, `guestCount` 1–100 | `eventType` |
+| GROUP_EVENT | `checkinDate` (event date), `guestCount` 1–2000, `eventType`; `checkoutDate` optional (≥ start) | `roomCategory` |
+| MEMBERSHIP | — | dates, room, guests, event |
+| GENERAL | `notes` | dates, room, guests, event |
+
+- Dates are `yyyy-MM-dd`; `notes` ≤ 2000 characters.
+- `website` is a **honeypot** (hidden on the forms): if filled, the reply is a normal-looking 201 but nothing is stored.
+- **Same guest within 24 h** (same email in any case, or the same last 10 phone digits) with an open lead (NEW / IN_PROGRESS): no new lead; the submission is added to that lead as a `DUPLICATE_SUBMISSION` activity and the reply carries **that lead's reference**.
+
+`InquiryReceipt` = `{ publicReference, type, status: "NEW", name, email, phone, checkinDate, checkoutDate, roomCategory, guestCount, eventType, notes, createdAt }`: the reference plus **what was just sent**, never the stored lead (anyone can type anyone's email address). References: `GHR-L-000001`, gap-free.
+
+`MyInquiry` = `{ id, publicReference, type, status, checkinDate, checkoutDate, roomCategory, guestCount, eventType, notes, createdAt }`: only inquiries created while signed in with that account (token `sub`); a repeat submission never links an older anonymous lead to an account.
+
+Errors (shared `ApiError` shape): `400 VALIDATION_FAILED` with `fields: { <field>: <message for the guest> }`; `401 AUTH_REQUIRED` for a staff/expired/broken token (also on the POST); gateway `429 RATE_LIMITED` (default 5 POSTs per visitor IP per 10 min, `INQUIRY_RATE_LIMIT` / `INQUIRY_RATE_WINDOW`); gateway `503 SERVICE_UNAVAILABLE` when the limiter's Redis is down (fails closed). The website shows the 400 messages and, for anything else, the desk phone number.
+
+After the lead is saved, the guest gets an acknowledgement email with the reference (async, after commit; a mail failure never loses the lead; `lead.ack_sent_at` records success).
 
 **Decided (Q-003, D-114, 2026-11-15):** these two endpoints are served by `guest-service`, which passes them through to the Keycloak realm **`gh-guests`**:
 - `register` → Admin API creates the user (email verification per Q-007) and the guest profile is linked by `keycloak_sub`;
@@ -48,7 +72,7 @@ Source of truth: `landing-page/src/app/portal-client.ts`, base `NEXT_PUBLIC_LEAD
 
 The ERP never stores or logs the password. Moving the landing page to a Keycloak redirect (PKCE) is a later improvement. The Blueprint's guest paths (`/api/v1/guests/me`, `/api/v1/leads/me`) can be added beside this contract later; they don't replace it.
 
-Gateway routes: `/api/v1/portal/auth/**` → guest-service, `/api/v1/portal/inquiries/**` → lead-service. Both have rate limits (Blueprint §9: anonymous submissions are rate-limited more strictly).
+Gateway routes: `/api/v1/portal/auth/**` → guest-service, `/api/v1/portal/inquiries/**` → lead-service. Both have rate limits (Blueprint §9: anonymous submissions are rate-limited more strictly). The visitor IP for anonymous limits is read from `X-Forwarded-For` at `TRUSTED_PROXY_HOPS` from the right (default 2: tunnel → Caddy); without it every visitor behind the proxy would share one bucket.
 
 ## 3. Staff — access-service (increment 1)
 

@@ -27,13 +27,17 @@
 
 | ID | Requirement | Source | Pri | Inc | Acceptance criteria |
 |---|---|---|---|---|---|
-| REQ-LEAD-001 | The unchanged landing page keeps working: frozen `/api/v1/portal/**` contract | AB; LP | Must | 2 | Contract tests on field names; manual run of the landing page |
+| REQ-LEAD-001 | The unchanged landing page keeps working: frozen `/api/v1/portal/**` contract *(inquiry part changed on purpose by 2.6a-L0: `type` + required `consent`, staff fields removed from replies; D-348)* | AB; LP | Must | 2 | Contract tests on field names; manual run of the landing page |
 | REQ-LEAD-002 | A guest can register, log in and view own inquiries; guest credentials are held by Keycloak (`gh-guests`), never by an ERP service | BP §6, §9, §12.2 | Must | 2 | Register/login pass through to Keycloak `gh-guests` (D-114); no password column in guest_db |
 | REQ-LEAD-003 | Inquiry submission validates dates/numbers, is rate-limited, and returns a unique public reference without internal IDs | BP §9 Journey D; SOW §4 (inquiry forms) | Must | 2 | Invalid dates → 400; burst → 429; reference format documented |
 | REQ-LEAD-004 | Lead and `LeadCreated` outbox event commit in one transaction; a Kafka outage loses nothing | BP §5, §9 Journey E | Must | 2 | Kafka-down test |
 | REQ-LEAD-005 | Sales Executive sees the queue and their own leads only | BP §10.1 | Must | 2 | Scope tests |
 | REQ-LEAD-006 | Claiming is atomic: with concurrent claims, exactly one succeeds | BP §10.4 | Must | 2 | Parallel-claim test |
 | REQ-LEAD-007 | Guests never see staff-only data (notes, SLA, assignee details beyond the frozen contract) | BP §9 Journey C | Must | 2 | Guest A cannot read guest B's inquiry; response fields checked |
+| REQ-LEAD-008 | Inquiry types STAY, GROUP_EVENT, MEMBERSHIP, GENERAL, each with its own required fields | 2.6a D-207; SOW ERP-01 | Must | 2 | `PortalInquiryIntakeTest` per type |
+| REQ-LEAD-009 | Spam and duplicates: per-IP limit on the public form (fail closed), honeypot, same guest within 24 h joins the open lead; the reply never reveals a stored lead | 2.6a D-208 | Must | 2 | Intake + gateway tests |
+| REQ-LEAD-010 | Every inquiry records consent (notice version, method) (DPDP) | 2.6a §1 #11 | Must | 2 | Consent test |
+| REQ-LEAD-011 | The guest gets an acknowledgement email with the reference; a mail failure never loses the lead | 2.6a §3.1 | Must | 2 | Mail tests + Mailpit live check |
 
 ## Loyalty Membership (SOW ERP-05; increment "Loyalty Membership", D-116…D-125, plan `inc-membership-PLAN.md`)
 Source key addition: **OD** = Ashish's decisions of 2026-11-16 (DEVLOG, D-116…D-125); **CS** = client spreadsheets `LM Mem ID.xlsx` / `Golden_Hills_Resort_Loyalty_Voucher_Numbers_5000.xlsx`.
