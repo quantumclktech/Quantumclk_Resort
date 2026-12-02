@@ -848,3 +848,10 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
 - New: `docs/logs/LESSONS.md` (L-1…L-9). Memory note: read the plan before every decision.
 - Open: ERP_DEV/.env ERP_WEB_URL/ERP_WEB_ORIGIN still ngrok (asked Ashish); CSP blocks Google Fonts (Phase 1, cosmetic); I4b and I6 next; members can't sign in on the integration branch until I6.
 - 2026-12-02T19:00:08+05:30: commit `328153e` (I5, approved) pushed; PR #23 merged into feature/2.0-auth0 (`c9c9cc0`). Ashish asked to push today's work to develop; Claude pointed to D-368 (develop only after members sign in, I6) → Ashish: **follow D-368**; develop stays on Keycloak. End of day.
+
+## 2026-12-02T19:24:35+05:30 — 2.0-I7a Auth0 sign-in pages in the Golden Hills look (option 2)
+- Request (Ashish): the default Auth0 login/OTP page looks bad. Plan check first: 2.0 §3 "Login page design" + unit I7 (rebuild the Golden Hills sign-in design 41a8428/D-141; full templates need a custom domain, Q-091). Ashish chose option 2: colours + texts now, logo/photo/fonts later (they need public https links).
+- Interrupted test checked: nothing had changed on the tenant (no logo, no theme).
+- tenant.yaml: `branding`, `themes` (forest/chalk/ink palette, card 18 px, buttons/inputs 10 px = Auth0 maximum), `prompts.customText` (sign-in, OTP enrol + challenge, set password). Deploy: Import Successful; connections/plan check OK.
+- Verified live: screenshot of the real Auth0 sign-in page (Golden Hills look, our texts, no Google button); OTP and set-password texts read back from Auth0.
+- Lesson L-10 (Poppins) added. Not committed (waiting for approval).
