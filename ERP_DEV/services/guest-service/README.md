@@ -9,8 +9,8 @@
 
 | Path | Caller |
 |---|---|
-| `POST /internal/guests/provision`, `POST /internal/guests/{id}/resend` | access-service only: gh-staff token with `erp-api` permission `guests.provision`. Not routed by the gateway |
-| `GET /api/v1/portal/me` | signed-in guest: gh-guests token, aud `guest-api` |
+| `POST /internal/guests/provision`, `POST /internal/guests/{id}/resend` | access-service only: Auth0 machine token (aud `erp-api`, azp = `AUTH0_ACCESS_SVC_CLIENT_ID`, 2.0-I2/I4) with permission `guests.provision`. Not routed by the gateway |
+| `GET /api/v1/portal/me` | signed-in guest: Auth0 token, aud `guest-api`, azp = website app (2.0-I2) |
 
 ## Run
 

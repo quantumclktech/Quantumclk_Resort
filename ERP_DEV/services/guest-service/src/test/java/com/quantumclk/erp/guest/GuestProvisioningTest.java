@@ -28,8 +28,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * resend, own profile, and the two-realm security rules.
  */
 @SpringBootTest(properties = {
-        "erp.keycloak.staff-issuer=" + TestSupport.STAFF_ISSUER,
-        "erp.keycloak.guest-issuer=" + TestSupport.GUEST_ISSUER,
         "erp.landing.public-url=https://landing.example.test"})
 @AutoConfigureMockMvc
 @Import(TestSupport.class)
@@ -86,7 +84,7 @@ class GuestProvisioningTest {
         assertThat(jdbc.queryForList("SELECT action FROM audit_event WHERE entity_id = ? ORDER BY occurred_at", String.class, UUID.fromString(id)))
                 .containsExactly("GUEST_PROVISIONED", "GUEST_WELCOME_SENT");
         assertThat(jdbc.queryForObject("SELECT actor_label FROM audit_event WHERE entity_id = ? LIMIT 1", String.class, UUID.fromString(id)))
-                .isEqualTo("access-service/mohan.mgr");
+                .isEqualTo(TestSupport.ACCESS_SVC_APP + "/mohan.mgr");
     }
 
     @Test
@@ -149,6 +147,16 @@ class GuestProvisioningTest {
     }
 
     @Test
+    void auth0AppsAreToldApartByAzp() throws Exception {
+        // Same issuer for everyone (2.0-I2, D-369): a machine token from another app, or a guest-api token the staff ERP
+        // obtained, must not pass.
+        provision(TestSupport.staffFrom("some-other-app", List.of("guests.provision")), member(email())).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/portal/me").header("Authorization", "Bearer "
+                + TestSupport.guestFrom("erp-web-test", UUID.randomUUID(), "x@example.test", "s-1"))).andExpect(status().isUnauthorized());
+        assertThat(kc.sent).isEmpty();
+    }
+
+    @Test
     void portalMeReturnsOnlyTheCallersOwnProfile() throws Exception {
         String email = email();
         String id = json.readTree(provision(PROVISIONER, member(email)).andReturn().getResponse().getContentAsString()).get("guestUserId").asString();
@@ -189,7 +197,7 @@ class GuestProvisioningTest {
         assertThat(jdbc.queryForList("SELECT action FROM audit_event WHERE entity_id = ? AND action = 'GUEST_SIGNED_IN'", String.class, id))
                 .hasSize(2);
         assertThat(jdbc.queryForObject("SELECT actor_label FROM audit_event WHERE entity_id = ? AND action = 'GUEST_SIGNED_IN' LIMIT 1", String.class, id))
-                .isEqualTo("guest-web");
+                .isEqualTo(TestSupport.GUEST_APP);
     }
 
     @Test

@@ -31,12 +31,12 @@ spring:
       mail.smtp.writetimeout: 10000
 
 erp:
-  keycloak:
-    url: ${KEYCLOAK_URL:http://localhost:8081}
-    realm: ${KEYCLOAK_REALM:gh-staff}
-    issuer: ${erp.keycloak.url}/realms/${erp.keycloak.realm}
-    # Website guests and members (/api/v1/portal/**): realm gh-guests, aud guest-api.
-    guest-issuer: ${erp.keycloak.url}/realms/${KEYCLOAK_GUEST_REALM:gh-guests}
+  # Auth0 (2.0-I2, ADR-006). Issuer = https://<tenant domain>/ (trailing slash). Apps allowed per API by client id
+  # (azp, D-369): comma-separated; empty = nothing accepted. Values: ERP_DEV/.env (infra/auth0/README.md).
+  auth0:
+    issuer: https://${AUTH0_DOMAIN:goldenhills-dev.us.auth0.com}/
+    staff-clients: ${AUTH0_ERP_WEB_CLIENT_ID:}
+    guest-clients: ${AUTH0_GUEST_WEB_CLIENT_ID:}
   leads:
     zone: Asia/Kolkata
     # Which consent notice the website shows (stored with every inquiry). Placeholder until the client's text: Q-142.

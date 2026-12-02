@@ -26,7 +26,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** AUTHENTICATION §10 F1–F4 and the first-ADMIN bootstrap (KEYCLOAK-SETUP §10), with a fake Keycloak. */
 @SpringBootTest(properties = {
-        "erp.keycloak.issuer=" + TestSupport.ISSUER,
         "BOOTSTRAP_ADMIN_EMAIL=Owner@Example.test", "BOOTSTRAP_ADMIN_USERNAME=owner",
         "BOOTSTRAP_ADMIN_FIRST_NAME=Resort", "BOOTSTRAP_ADMIN_LAST_NAME=Owner", "BOOTSTRAP_ADMIN_MOBILE=+919800000010"})
 @AutoConfigureMockMvc

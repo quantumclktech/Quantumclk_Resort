@@ -23,6 +23,13 @@ spring:
       max-request-size: 6MB
 
 erp:
+  # Token checks: Auth0 (2.0-I2, ADR-006). Issuer = https://<tenant domain>/. Apps allowed per API by client id
+  # (azp, D-369), comma-separated; empty = nothing accepted. Values: ERP_DEV/.env.
+  auth0:
+    issuer: https://${AUTH0_DOMAIN:goldenhills-dev.us.auth0.com}/
+    staff-clients: ${AUTH0_ERP_WEB_CLIENT_ID:}
+    guest-clients: ${AUTH0_GUEST_WEB_CLIENT_ID:}
+  # Keycloak Admin API for employee accounts: replaced by the Auth0 Management API in 2.0-I4.
   keycloak:
     url: ${KEYCLOAK_URL:http://localhost:8081}          # public base: must match the token `iss` exactly
     # Where the Admin API is actually called. Defaults to `url`; set it to the internal address when `url`
@@ -31,8 +38,6 @@ erp:
     # dynamically (Testcontainers) also move the admin calls with it.
     admin-url: ${KEYCLOAK_ADMIN_URL:${erp.keycloak.url}}
     realm: ${KEYCLOAK_REALM:gh-staff}
-    issuer: ${erp.keycloak.url}/realms/${erp.keycloak.realm}
-    guest-issuer: ${erp.keycloak.url}/realms/gh-guests   # members on the landing page (/api/v1/portal/**)
     admin-client-id: access-service
     admin-client-secret: ${KC_ACCESS_SERVICE_CLIENT_SECRET}
   web:

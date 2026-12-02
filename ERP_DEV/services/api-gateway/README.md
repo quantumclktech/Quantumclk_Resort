@@ -26,7 +26,7 @@ curl -i localhost:8082/api/v1/me    # ✅ 401 + X-Correlation-Id
 | Variable | Default |
 |---|---|
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | `localhost` / `6379` / — (required) |
-| `KEYCLOAK_URL` / `KEYCLOAK_REALM` | `http://localhost:8081` / `gh-staff` |
+| `AUTH0_DOMAIN` / `AUTH0_ERP_WEB_CLIENT_ID` | `goldenhills-dev.us.auth0.com` / empty (= nothing accepted) | Auth0 token issuer and the app allowed to hold `erp-api` tokens (`azp`, D-369; 2.0-I2) |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://localhost:3000` |
 | `RATE_LIMIT_PER_SECOND` / `RATE_LIMIT_BURST` | `20` / `40` per caller |
 | `MAX_REQUEST_SIZE` | `1MB` |
@@ -34,3 +34,7 @@ curl -i localhost:8082/api/v1/me    # ✅ 401 + X-Correlation-Id
 Known limits:
 - If Redis is unreachable, Spring Cloud Gateway's rate limiter **lets requests through** (fail-open) and logs the error. That's acceptable for internal staff traffic; add a health alert in the ops increment (R-011).
 - Rate limiting by IP uses the direct peer address. Behind a load balancer, trusted proxy headers must be configured at deploy time.
+
+## Blocklist (2.0-I2, D-370)
+Every signed-in staff request is checked against Redis key `erp:blocklist:<auth0 user id>` (written by access-service when someone is deactivated, 2.0-I4). Present → 401 `ACCOUNT_DISABLED`; Redis unreachable → 503 `SERVICE_UNAVAILABLE` (fail closed). Website paths are not checked. Code: `StaffBlocklistFilter`.
+

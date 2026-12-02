@@ -23,11 +23,15 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** Real Redis, a stub downstream service that echoes what it received, and a local signing key. */
+/**
+ * Real Redis, a stub downstream service that echoes what it received, and a local key standing in for the Auth0
+ * tenant (2.0-I2): tokens carry the tenant issuer, aud and azp (the app that asked, D-369).
+ */
 @TestConfiguration(proxyBeanMethods = false)
 public class GatewayTestSupport {
 
-    static final String ISSUER = "http://test-keycloak/realms/gh-staff";
+    static final String ISSUER = "https://test-tenant.example/";
+    static final String STAFF_APP = "erp-web-test";
     static final RSAKey KEY = key();
     static final AtomicInteger DOWNSTREAM_HITS = new AtomicInteger();
     static final DisposableServer DOWNSTREAM = HttpServer.create().port(0)
@@ -51,14 +55,19 @@ public class GatewayTestSupport {
     @Primary
     ReactiveJwtDecoder testJwtDecoder() throws Exception {
         NimbusReactiveJwtDecoder d = NimbusReactiveJwtDecoder.withPublicKey(KEY.toRSAPublicKey()).build();
-        d.setJwtValidator(SecurityConfig.validator(ISSUER));
+        d.setJwtValidator(SecurityConfig.validator(ISSUER, SecurityConfig.AUDIENCE, List.of(STAFF_APP)));
         return d;
     }
 
     static String token(String audience) {
+        return token(audience, STAFF_APP, "auth0|" + UUID.randomUUID());
+    }
+
+    /** Any Auth0-shaped token: audience, the app that obtained it (azp) and the user (sub). */
+    static String token(String audience, String azp, String sub) {
         try {
             Instant now = Instant.now();
-            JWTClaimsSet c = new JWTClaimsSet.Builder().issuer(ISSUER).subject(UUID.randomUUID().toString())
+            JWTClaimsSet c = new JWTClaimsSet.Builder().issuer(ISSUER).subject(sub).claim("azp", azp)
                     .audience(List.of(audience)).issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300))).build();
             SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(KEY.getKeyID()).build(), c);
             jwt.sign(new RSASSASigner(KEY));

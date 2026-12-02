@@ -63,8 +63,11 @@ spring:
                     maxSize: ${MAX_REQUEST_SIZE:1MB}
 
 erp:
-  keycloak:
-    issuer: ${KEYCLOAK_URL:http://localhost:8081}/realms/${KEYCLOAK_REALM:gh-staff}
+  # Auth0 (2.0-I2, ADR-006): issuer = https://<tenant domain>/; erp-api tokens accepted only from the staff ERP app
+  # (azp, D-369), comma-separated client ids; empty = nothing accepted. Values: ERP_DEV/.env.
+  auth0:
+    issuer: https://${AUTH0_DOMAIN:goldenhills-dev.us.auth0.com}/
+    staff-clients: ${AUTH0_ERP_WEB_CLIENT_ID:}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
   gateway:

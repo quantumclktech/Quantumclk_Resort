@@ -30,7 +30,8 @@ curl -s localhost:8091/api/v1/me              # ✅ 401 {"code":"AUTH_REQUIRED",
 |---|---|
 | `ACCESS_DB_URL` | `jdbc:postgresql://localhost:5433/access_db` |
 | `ACCESS_DB_USER` / `ACCESS_DB_PASSWORD` | `access_svc` / — (required) |
-| `KEYCLOAK_URL` / `KEYCLOAK_REALM` | `http://localhost:8081` / `gh-staff` |
+| `AUTH0_DOMAIN`, `AUTH0_ERP_WEB_CLIENT_ID`, `AUTH0_GUEST_WEB_CLIENT_ID` | dev tenant / empty | Token checks (Auth0, 2.0-I2; `azp` allow-lists D-369) |
+| `KEYCLOAK_URL` / `KEYCLOAK_REALM` | `http://localhost:8081` / `gh-staff` | Keycloak Admin API for employee accounts, until 2.0-I4 |
 | `PORT` | `8091` |
 
 ## S5: employee onboarding (built)

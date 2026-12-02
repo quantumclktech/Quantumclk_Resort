@@ -31,7 +31,10 @@ import reactor.core.publisher.Mono;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.Optional;
 
 /**
@@ -80,21 +83,30 @@ public class SecurityConfig {
                 .build();
     }
 
-    /** Lazy JWKS fetch: the gateway starts even while Keycloak is still booting. */
+    /** Lazy JWKS fetch: the gateway starts without reaching Auth0. Auth0 (2.0-I2, ADR-006). */
     @Bean
-    ReactiveJwtDecoder jwtDecoder(@Value("${erp.keycloak.issuer}") String issuer) {
-        NimbusReactiveJwtDecoder d = NimbusReactiveJwtDecoder.withJwkSetUri(issuer + "/protocol/openid-connect/certs").build();
-        d.setJwtValidator(validator(issuer));
+    ReactiveJwtDecoder jwtDecoder(@Value("${erp.auth0.issuer}") String issuer,
+                                  @Value("${erp.auth0.staff-clients}") List<String> staffClients) {
+        NimbusReactiveJwtDecoder d = NimbusReactiveJwtDecoder.withJwkSetUri(issuer + ".well-known/jwks.json").build();
+        d.setJwtValidator(validator(issuer, AUDIENCE, staffClients));
         return d;
     }
 
-    public static OAuth2TokenValidator<Jwt> validator(String issuer) {
+    /**
+     * Expiry (60 s skew) + issuer + audience + azp in the allow-list (empty list = nothing accepted). Staff and guests
+     * share one Auth0 issuer and any first-party app may request any API, so azp is what keeps website tokens out (D-369).
+     */
+    public static OAuth2TokenValidator<Jwt> validator(String issuer, String audience, Collection<String> allowedClients) {
+        Set<String> clients = allowedClients.stream().map(String::trim).filter(c -> !c.isEmpty()).collect(Collectors.toSet());
         return new DelegatingOAuth2TokenValidator<>(
                 new JwtTimestampValidator(Duration.ofSeconds(60)),
                 new JwtIssuerValidator(issuer),
-                jwt -> jwt.getAudience() != null && jwt.getAudience().contains(AUDIENCE)
+                jwt -> jwt.getAudience() != null && jwt.getAudience().contains(audience)
                         ? OAuth2TokenValidatorResult.success()
-                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "aud must contain " + AUDIENCE, null)));
+                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "aud must contain " + audience, null)),
+                jwt -> clients.contains(jwt.getClaimAsString("azp"))
+                        ? OAuth2TokenValidatorResult.success()
+                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "token was not issued to an allowed app", null)));
     }
 
     /** Only the two browser apps may call the API from a browser (ARCHITECTURE §2). */

@@ -6,7 +6,7 @@
 ## 1. Common rules
 
 - JSON, UTF-8. Dates `YYYY-MM-DD`; timestamps ISO-8601 UTC (`2026-11-15T05:30:00Z`); IDs are UUIDs.
-- Staff endpoints need `Authorization: Bearer <access token from realm gh-staff>` ([AUTHENTICATION §5](identity/AUTHENTICATION.md)).
+- Staff endpoints need `Authorization: Bearer <access token>` ([AUTHENTICATION §5](identity/AUTHENTICATION.md)). **From 2.0-I2 (branch `feature/2.0-auth0`, D-368): Auth0 tokens** ([ADR-006](adr/ADR-006-auth0-identity.md)): issuer `https://<tenant>/`, aud `erp-api` (staff) or `guest-api` (website), **`azp` must be an allowed app** (staff ERP for `erp-api`, website for `guest-api`, access-service's machine app for guest-service `/internal`; D-369); job roles in `https://goldenhills/roles` → `ROLE_x`, permissions in `permissions` → `PERM_x`. A deactivated employee's id on the gateway blocklist (`erp:blocklist:<user id>` in Redis) is refused at once.
 - `X-Correlation-Id` is optional on requests; the gateway generates one if it's missing, and it is always echoed back.
 - `Idempotency-Key` (UUID) is **required** on create operations marked ⓘ. The same key with the same body returns the first response; the same key with a different body → 422.
 - Lists: `?page=0&size=20&sort=createdAt,desc`, with `size` at most 100. The response is `{ "items": [...], "page": 0, "size": 20, "total": 57 }`.
@@ -20,7 +20,10 @@
 | Status | `code` | When |
 |---|---|---|
 | 400 | `VALIDATION_FAILED` | Bad input; `fields` lists the problems |
-| 401 | `AUTH_REQUIRED` | No, expired, wrong-issuer or wrong-audience token |
+| 401 | `AUTH_REQUIRED` | No, expired, wrong-issuer, wrong-audience or wrong-app (`azp`) token |
+| 401 | `ACCOUNT_DISABLED` | Gateway: the employee was deactivated (blocklist; 2.0-I2) |
+| 401 | `STEP_UP_REQUIRED` | Risky action without an OTP from the last 5 minutes (D-191; applied in 2.0-I4) |
+| 503 | `SERVICE_UNAVAILABLE` | Gateway: the blocklist or a fail-closed rate limit can't reach Redis |
 | 403 | `FORBIDDEN` | Valid token, missing permission |
 | 404 | `NOT_FOUND` | Missing **or out of the caller's scope** (existence not revealed) |
 | 409 | `CONFLICT` | Duplicate, optimistic-lock clash, lead already claimed, invalid transition |

@@ -18,17 +18,21 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
-/** Real PostgreSQL 18 + local signing keys; the decoders use the production validator rules. */
+/**
+ * Real PostgreSQL 18 + a local signing key standing in for the Auth0 tenant. Tokens have Auth0's shape: one issuer for
+ * everyone, audience erp-api or guest-api, azp = the app that asked, permissions in "permissions", job roles in
+ * "https://goldenhills/roles". The decoders use the production validator rules.
+ */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestSupport {
 
-    public static final String STAFF_ISSUER = "http://test-keycloak/realms/gh-staff";
-    public static final String GUEST_ISSUER = "http://test-keycloak/realms/gh-guests";
-    static final RSAKey STAFF_KEY = generate();
-    static final RSAKey GUEST_KEY = generate();
+    public static final String ISSUER = "https://test-tenant.example/";
+    public static final String STAFF_APP = "erp-web-test";
+    public static final String GUEST_APP = "guest-web-test";
+    static final RSAKey KEY = generate();
+    static final RSAKey OTHER_KEY = generate();
 
     @Bean
     @ServiceConnection
@@ -39,34 +43,36 @@ public class TestSupport {
     @Bean
     @Primary
     JwtDecoder testStaffDecoder() throws Exception {
-        NimbusJwtDecoder d = NimbusJwtDecoder.withPublicKey(STAFF_KEY.toRSAPublicKey()).build();
-        d.setJwtValidator(SecurityConfig.validator(STAFF_ISSUER, SecurityConfig.STAFF_AUDIENCE));
+        NimbusJwtDecoder d = NimbusJwtDecoder.withPublicKey(KEY.toRSAPublicKey()).build();
+        d.setJwtValidator(SecurityConfig.validator(ISSUER, SecurityConfig.STAFF_AUDIENCE, List.of(STAFF_APP)));
         return d;
     }
 
     @Bean
     @Primary
     SecurityConfig.PortalDecoder testPortalDecoder() throws Exception {
-        NimbusJwtDecoder d = NimbusJwtDecoder.withPublicKey(GUEST_KEY.toRSAPublicKey()).build();
-        d.setJwtValidator(SecurityConfig.validator(GUEST_ISSUER, SecurityConfig.GUEST_AUDIENCE));
+        NimbusJwtDecoder d = NimbusJwtDecoder.withPublicKey(KEY.toRSAPublicKey()).build();
+        d.setJwtValidator(SecurityConfig.validator(ISSUER, SecurityConfig.GUEST_AUDIENCE, List.of(GUEST_APP)));
         return new SecurityConfig.PortalDecoder(d);
     }
 
-    /** A signed-in guest as the landing page sends it (gh-guests, aud guest-api). */
+    /** A signed-in website guest (guest-web, aud guest-api). Auth0 subjects look like "sms|…" or "google-oauth2|…". */
     public static String guest(String sub) {
-        Instant now = Instant.now();
-        return sign(new JWTClaimsSet.Builder().issuer(GUEST_ISSUER).subject(sub).audience(SecurityConfig.GUEST_AUDIENCE)
-                .claim("azp", "guest-web").claim("email_verified", true)
-                .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300))).build(), GUEST_KEY);
+        return sign(claims(sub, SecurityConfig.GUEST_AUDIENCE, GUEST_APP).build(), KEY);
     }
 
-    /** A staff token (gh-staff, aud erp-api) with one job role. */
-    public static String staff(String role) {
+    /** A staff token from the ERP (erp-web, aud erp-api) with one job role and its permissions. */
+    public static String staff(String role, String... permissions) {
+        return sign(claims("auth0|" + UUID.randomUUID(), SecurityConfig.STAFF_AUDIENCE, STAFF_APP)
+                .claim(SecurityConfig.ROLES_CLAIM, List.of(role))
+                .claim("permissions", List.of(permissions)).build(), KEY);
+    }
+
+    /** Any token shape, for negative tests (wrong app, wrong audience, wrong issuer). */
+    public static JWTClaimsSet.Builder claims(String sub, String audience, String azp) {
         Instant now = Instant.now();
-        return sign(new JWTClaimsSet.Builder().issuer(STAFF_ISSUER).subject(UUID.randomUUID().toString())
-                .audience(SecurityConfig.STAFF_AUDIENCE)
-                .claim("realm_access", Map.of("roles", List.of(role)))
-                .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300))).build(), STAFF_KEY);
+        return new JWTClaimsSet.Builder().issuer(ISSUER).subject(sub).audience(audience).claim("azp", azp)
+                .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300)));
     }
 
     static String sign(JWTClaimsSet claims, RSAKey key) {

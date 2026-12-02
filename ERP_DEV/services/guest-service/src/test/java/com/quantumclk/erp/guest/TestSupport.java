@@ -20,20 +20,20 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 /**
- * Real PostgreSQL (Testcontainers), a fake Keycloak, and tokens signed with local keys but checked with the
- * production rules (issuer, audience, expiry). Each realm has its own key, as in Keycloak.
+ * Real PostgreSQL (Testcontainers), a fake guest identity provider, and Auth0-shaped tokens signed with a local key
+ * but checked with the production rules (issuer, audience, azp, expiry). One tenant issuer for everyone (2.0-I2).
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestSupport {
 
-    public static final String STAFF_ISSUER = "http://test-keycloak/realms/gh-staff";
-    public static final String GUEST_ISSUER = "http://test-keycloak/realms/gh-guests";
-    static final RSAKey STAFF_KEY = generate();
-    static final RSAKey GUEST_KEY = generate();
+    public static final String ISSUER = "https://test-tenant.example/";
+    /** Client ids allowed per path (test values, src/test/resources/application.properties). */
+    public static final String ACCESS_SVC_APP = "access-svc-test";
+    public static final String GUEST_APP = "guest-web-test";
+    static final RSAKey KEY = generate();
     public static final FakeGuestIdentity KC = new FakeGuestIdentity();
 
     @Bean
@@ -46,10 +46,10 @@ public class TestSupport {
     @Bean
     @Primary
     SecurityConfig.IssuerDecoders testIssuerDecoders() throws JOSEException {
-        NimbusJwtDecoder staff = NimbusJwtDecoder.withPublicKey(STAFF_KEY.toRSAPublicKey()).build();
-        staff.setJwtValidator(SecurityConfig.validator(STAFF_ISSUER, SecurityConfig.STAFF_AUDIENCE));
-        NimbusJwtDecoder guest = NimbusJwtDecoder.withPublicKey(GUEST_KEY.toRSAPublicKey()).build();
-        guest.setJwtValidator(SecurityConfig.validator(GUEST_ISSUER, SecurityConfig.GUEST_AUDIENCE));
+        NimbusJwtDecoder staff = NimbusJwtDecoder.withPublicKey(KEY.toRSAPublicKey()).build();
+        staff.setJwtValidator(SecurityConfig.validator(ISSUER, SecurityConfig.STAFF_AUDIENCE, List.of(ACCESS_SVC_APP)));
+        NimbusJwtDecoder guest = NimbusJwtDecoder.withPublicKey(KEY.toRSAPublicKey()).build();
+        guest.setJwtValidator(SecurityConfig.validator(ISSUER, SecurityConfig.GUEST_AUDIENCE, List.of(GUEST_APP)));
         return new SecurityConfig.IssuerDecoders(staff, guest);
     }
 
@@ -59,26 +59,36 @@ public class TestSupport {
         return KC;
     }
 
-    /** access-service's client-credentials token from gh-staff. */
+    /** access-service's machine-to-machine token from Auth0 (client credentials, aud erp-api). */
     public static String staff(List<String> permissions) {
-        Instant now = Instant.now();
-        return sign(new JWTClaimsSet.Builder().issuer(STAFF_ISSUER).subject(UUID.randomUUID().toString())
-                .audience(List.of("erp-api", "realm-management")).claim("azp", "access-service")
-                .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300)))
-                .claim("resource_access", Map.of("erp-api", Map.of("roles", permissions))).build(), STAFF_KEY);
+        return staffFrom(ACCESS_SVC_APP, permissions);
     }
 
-    /** A signed-in guest from gh-guests (landing page). */
+    /** A machine token obtained by another app (negative tests). */
+    public static String staffFrom(String azp, List<String> permissions) {
+        Instant now = Instant.now();
+        return sign(new JWTClaimsSet.Builder().issuer(ISSUER).subject(azp + "@clients")
+                .audience("erp-api").claim("azp", azp).claim("gty", "client-credentials")
+                .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300)))
+                .claim("permissions", permissions).build(), KEY);
+    }
+
+    /** A signed-in guest from the website app (aud guest-api). The sub stays UUID-shaped until the I6 key migration. */
     public static String guest(UUID sub, String email) {
         return guest(sub, email, "session-1");
     }
 
-    /** sid: the Keycloak session the token belongs to (one sign-in). */
+    /** sid: the session the token belongs to (one sign-in). */
     public static String guest(UUID sub, String email, String sid) {
+        return guestFrom(GUEST_APP, sub, email, sid);
+    }
+
+    /** A guest-api token obtained by some app (negative tests). */
+    public static String guestFrom(String azp, UUID sub, String email, String sid) {
         Instant now = Instant.now();
-        return sign(new JWTClaimsSet.Builder().issuer(GUEST_ISSUER).subject(sub.toString()).audience("guest-api")
-                .claim("azp", "guest-web").claim("sid", sid).claim("email", email).claim("given_name", "Rohan").claim("family_name", "Sharma")
-                .claim("email_verified", true).issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300))).build(), GUEST_KEY);
+        return sign(new JWTClaimsSet.Builder().issuer(ISSUER).subject(sub.toString()).audience("guest-api")
+                .claim("azp", azp).claim("sid", sid).claim("email", email).claim("given_name", "Rohan").claim("family_name", "Sharma")
+                .claim("email_verified", true).issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300))).build(), KEY);
     }
 
     static String sign(JWTClaimsSet claims, RSAKey key) {

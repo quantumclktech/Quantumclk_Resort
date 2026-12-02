@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** REQ-IAM-007 at the gateway; routing, CORS, correlation ids, size limit (ARCHITECTURE §2–3). */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "erp.keycloak.issuer=" + GatewayTestSupport.ISSUER,
+        "erp.auth0.issuer=" + GatewayTestSupport.ISSUER, "erp.auth0.staff-clients=" + GatewayTestSupport.STAFF_APP,
         "spring.data.redis.password=",
         "MAX_REQUEST_SIZE=1KB",
         "MAX_UPLOAD_SIZE=8KB"})
@@ -42,6 +42,14 @@ class GatewayRoutingTest {
                 .expectStatus().isUnauthorized()
                 .expectHeader().exists("X-Correlation-Id")
                 .expectBody().jsonPath("$.code").isEqualTo("AUTH_REQUIRED");
+        assertThat(GatewayTestSupport.DOWNSTREAM_HITS.get()).isZero();
+    }
+
+    @Test
+    void erpApiTokenObtainedByTheWebsiteAppIs401() {
+        // Auth0 lets any first-party app request any API; only the staff ERP app may hold erp-api tokens (D-369).
+        web.get().uri("/api/v1/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + GatewayTestSupport.token("erp-api", "guest-web-test", "google-oauth2|1"))
+                .exchange().expectStatus().isUnauthorized();
         assertThat(GatewayTestSupport.DOWNSTREAM_HITS.get()).isZero();
     }
 

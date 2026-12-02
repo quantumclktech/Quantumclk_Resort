@@ -40,6 +40,22 @@ jobs:
       # Lint is not run: 4 errors already exist and the landing page is frozen in Phase 1 (OPEN_QUESTIONS Q-004).
       - run: npm run build
 
+  auth0-config:
+    # Tests for the Auth0 post-login Action (ERP_DEV/infra/auth0, 2.0-I3). Pure Node tests: no tenant access, no secrets.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ERP_DEV/infra/auth0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ERP_DEV/infra/auth0/package-lock.json
+      - run: npm ci
+      - run: npm test
+
   realm-check:
     # Guards the security settings of the staff realm (docs/02-architecture/identity/KEYCLOAK-SETUP.md).
     runs-on: ubuntu-latest

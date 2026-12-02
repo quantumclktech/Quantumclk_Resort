@@ -24,8 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** REQ-IAM-007/008: token rules (AUTHENTICATION §5 step 4) and /api/v1/me (api.md §3). */
-@SpringBootTest(properties = {
-        "erp.keycloak.issuer=" + TestSupport.ISSUER})
+@SpringBootTest(properties = {})
 @AutoConfigureMockMvc
 @Import(TestSupport.class)
 class MeEndpointTest {
@@ -105,9 +104,17 @@ class MeEndpointTest {
     }
 
     @Test
-    void tokenFromAnotherRealmIs401() throws Exception {   // e.g. a guest token (gh-guests)
+    void tokenFromAnotherIssuerIs401() throws Exception {
         String t = TestSupport.sign(TestSupport.claims(ADMIN_SUB, List.of("ADMIN"), List.of())
-                .issuer("http://test-keycloak/realms/gh-guests").build());
+                .issuer("https://someone-else.example/").build());
+        me(t).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void erpApiTokenObtainedByTheWebsiteAppIs401() throws Exception {
+        // Auth0 lets any first-party app request any API; only the ERP app may hold erp-api tokens (D-369).
+        String t = TestSupport.sign(TestSupport.claims(ADMIN_SUB, List.of("ADMIN"), List.of("employees.read"))
+                .claim("azp", TestSupport.GUEST_APP).build());
         me(t).andExpect(status().isUnauthorized());
     }
 
