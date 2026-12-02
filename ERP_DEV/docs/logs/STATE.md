@@ -1,7 +1,7 @@
 # Project State
-Updated: 2026-11-30T20:28:13+05:30
-Phase: **2, execution started (Wave 0).** Unit **2.6a-L0 Inquiry intake built and verified locally, not committed** (waiting for Ashish's commit approval; contract change D-348 to confirm). All Phase 2 sub-plans approved; execution plan `03-phases/phase-2/PHASE-2-EXECUTION-PLAN.md` (D-347). Planning history below.
-Branch: `feature/2.6a-L0-inquiry-intake` (from origin/main `3633f1f`; `develop` is stale pre-fresh-start history, D-354 / Q-206). CI fix `fix/ci-green` merged (PR #14).
+Updated: 2026-11-30T22:20:14+05:30
+Phase: **2, Wave 0.** 2.6a-L0 committed (`8f07441`, `6a86449`, not pushed). 2.7a-M0 **skipped by Ashish for now** (M1 waits for it, D-202). **2.10-N1 done: ADR-005 Accepted and committed** on `docs/2.10-N1-hosting-adr`. Execution plan `03-phases/phase-2/PHASE-2-EXECUTION-PLAN.md`.
+Branch: `docs/2.10-N1-hosting-adr` (stacked on `feature/2.6a-L0-inquiry-intake`, which is 2 commits ahead of `develop` = `main` = `3633f1f`, D-355).
 
 Done:
 1. S0 housekeeping: commits 9a58edb (mobile/HTTPS), 4dee064 (role cards + Employees UI), 4772b89 (landing page = Ritvik 2c164d9 + local map fix), f22f828 (logs). Hard delete reverted (D-125).
@@ -53,8 +53,8 @@ Done:
 31. ADR-004 Data & Platform (Proposed; Part D open: Q-136…Q-138) + CMS content rules in 2.9 (D-188), docs only, uncommitted.
 
 Next action:
-000000. **2.6a-L0:** present to Ashish → commit on approval (lead-service, api-gateway, landing-page, docs); push + PR only when he says. Then W0 continues: **2.7a-M0** baseline live test, **2.7a-M1**, **2.10-N1** ADR. W0 exit gate needs L0 on staging (no staging server yet: W1 N2 / Dev VPS).
-   Open for Ashish: Q-203 consent text (client), Q-204 keycloak-extension CI log + enable Dependency graph, Q-205 dead website files, Q-206 re-point develop.
+000000. Push L0 + N1 when he says. W0 exit gate still needs: L0 on staging (needs the 8 GB VPS + N2/N3), M0 results. Next after W0: Wave 1 (2.10-N2 containers; dev infra on the VPS early; 2.0-I1 Auth0 tenant + WhatsApp OTP spike).
+   Open: Q-203 consent text (client), Q-204 keycloak-extension CI log + "Dependency graph" (Ashish), Q-207 repo private (Ashish), VPS details (provider, OS, region, SSH key login).
 00000. **Execution plan approved 2026-11-30** (`docs/03-phases/phase-2/PHASE-2-EXECUTION-PLAN.md`, D-347). Execution starts later, when Ashish says so: Wave 0 with `feature/2.6a-L0-inquiry-intake` from `develop`. Approved 2026-11-30: 2.6a, 2.7a, 2.11, ADR-004 Accepted, libraries (D-343, D-344).
 0000. **Client documents (docs/05-client, HTML sources; PDFs git-ignored, rebuild with Chrome headless print-to-pdf):** credentials checklist, registration-team guide, requirements questions. WhatsApp OTP replaces email OTP (D-342, CR-006, Q-199…Q-202). Next: send the checklists to the client.
 000. **Phase 3 is built by the second developer (D-345)**: we review his work, run it, report to Ashish, and integrate after Phase 2 W1/W3/W5 pieces exist. Original note: **Phase 3 Restaurant plan drafted** (`docs/03-phases/phase-3/PHASE-3-RESTAURANT-PLAN.md`, D-326…D-341, Q-178…Q-198, CR-004/005): waiting for Ashish's review and commit approval; client must confirm ERP-11 + CR-004 (+ CR-005 inventory) before build.

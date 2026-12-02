@@ -360,3 +360,4 @@ Earlier questions: `archive/hotel-draft:ERP_DEV/docs/logs/OPEN_QUESTIONS.md`.
 | Q-206 | Ashish: re-point `develop` to `main` (local and origin; discards the old pre-fresh-start history on origin/develop, which is still kept in `archive/hotel-draft` and the personal repo)? | Git flow per git-workflow.md | Branch from origin/main (D-354) |
 
 **Answers 2026-11-30 (Ashish):** Q-205 delete the three unused website files (separate commit); Q-206 re-point `develop` to `main` (local + origin). D-348 contract change confirmed.
+| Q-207 | Ashish: confirm when `quantumclktech/Quantumclk_Resort` is private (D-360); also check whether forks or clones exist from the public period (GitHub shows 0 forks on 2026-11-30) | 2.10-N4 (private images), confidentiality | Treat the repo as public until confirmed |
