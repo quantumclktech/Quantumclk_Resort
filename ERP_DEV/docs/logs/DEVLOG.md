@@ -792,3 +792,11 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
 - Not done: delete Auth0's auto-created 'Default App' and 'Username-Password-Authentication' (deletes off; asking Ashish); dev 'google-oauth2' (Auth0 shared keys) left until I6.
 - Docs: ADR-006 (Proposed, supersedes ADR-002), ADR-002 pointer, ADR index, 2.0 plan I1 row, .env.example (AUTH0_*), D-363…D-365, Q-199/Q-090 notes, R-033. No service code changed. Not committed (waiting for approval).
 - 2026-12-02T12:12:57+05:30: Ashish approved deleting Auth0 defaults on dev: one deploy with AUTH0_ALLOW_DELETE=true → deleted 'Default App' and 'Username-Password-Authentication' (self sign-up), Import Successful. Verified apps = deploy-cli, erp-web, guest-web.
+- 2026-12-02T12:13:24+05:30: commit `361e179` on `feature/2.0-I1-auth0-tenant` (Ashish: commit only, no push).
+- 2026-12-02T12:35:04+05:30: pushed `feature/2.0-I1-auth0-tenant` (361e179) to origin (Ashish: "push").
+- 2026-12-02T12:46:06+05:30: gh 2.106.0 installed (winget, approved); Ashish logged in (scopes repo, read:org, gist, workflow → clears D-309 token part). PRs #15 (L0), #16 (N1), #17 (I1) into develop. Ashish: merge into develop, then **release/0.2.0 → main, tag v0.2.0, back-merge**; merge allowed when only the known red checks (keycloak-extension, dependency-review; Q-204) fail. Repo still PUBLIC (Q-207).
+- 2026-12-02T13:10:43+05:30: PR #15 CI: lead-service failed once (`honeypotIsSilentlyAcceptedButNotStored`: an async acknowledgement mail from the previous test landed in the no-mail window; passed in the push run). Fix `a033a9f` (mail assertions match the recipient), 27/27 three times locally (Docker Desktop restarted), approved by Ashish, pushed.
+- 2026-12-02T13:10:43+05:30: Merged into develop via GitHub (merge commits, gate = all checks green except the known keycloak-extension and dependency-review): **#15 `70ccd25`**, **#16 `deffd61`**, **#17 `c6a554c`**. Branches kept (deleting needs Ashish's OK).
+
+## 2026-12-02T13:10:43+05:30 — Release 0.2.0
+- `release/0.2.0` from develop `c6a554c`; first `CHANGELOG.md` (Keep a Changelog). Next: PR into main → merge → annotated tag `v0.2.0` → back-merge into develop (approved by Ashish).
