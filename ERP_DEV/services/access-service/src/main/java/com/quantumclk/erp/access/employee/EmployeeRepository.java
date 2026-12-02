@@ -15,11 +15,11 @@ import java.util.UUID;
 
 public interface EmployeeRepository extends JpaRepository<Employee, UUID>, JpaSpecificationExecutor<Employee> {
 
-    Optional<Employee> findByKeycloakUserId(UUID keycloakUserId);
+    Optional<Employee> findByIdpSubject(String idpSubject);
 
     boolean existsByJobRoleAndStatusNot(String jobRole, String status);
 
-    boolean existsByKeycloakUserId(UUID keycloakUserId);
+    boolean existsByIdpSubject(String idpSubject);
 
     /** Row lock that skips rows another instance is already working on (no double provisioning). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

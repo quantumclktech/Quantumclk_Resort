@@ -127,6 +127,39 @@ clients:
       token_lifetime: 2592000
       idle_token_lifetime: 2588400
 
+  # access-service (machine to machine, 2.0-I4): staff accounts through the Management API, and calls to
+  # guest-service /internal with permission guests.provision. Secret: ERP_DEV/.env AUTH0_ACCESS_SVC_CLIENT_SECRET.
+  - name: access-service
+    app_type: non_interactive
+    description: Golden Hills access-service (employee accounts, member provisioning)
+    token_endpoint_auth_method: client_secret_post
+    grant_types:
+      - client_credentials
+    is_first_party: true
+    oidc_conformant: true
+    jwt_configuration:
+      alg: RS256
+      lifetime_in_seconds: 36000
+
+clientGrants:
+  # Candidate minimum for access-service; proven by the 2.0-I4 spike (an "insufficient scope" error names anything missing).
+  - client_id: access-service
+    audience: https://##AUTH0_DOMAIN##/api/v2/
+    scope:
+      - read:users
+      - create:users
+      - update:users
+      - update:users_app_metadata
+      - read:roles
+      - create:role_members
+      - delete:role_members
+      - create:user_tickets
+      - delete:sessions
+      - delete:refresh_tokens
+  - client_id: access-service
+    audience: erp-api
+    scope:
+      - guests.provision
 
 # ERP job roles (2.0 §4): the same codes and permission bundles as Keycloak gh-staff today. 2.2 RBAC adds roles here.
 # MANAGER may not manage employees (D-113). Users get roles through access-service (Management API, 2.0-I4).
@@ -225,6 +258,8 @@ databases:
     strategy: auth0
     enabled_clients:
       - erp-web
+      # access-service creates employee accounts here (Management API); a machine app can't sign anyone in.
+      - access-service
     options:
       disable_signup: true
       requires_username: false

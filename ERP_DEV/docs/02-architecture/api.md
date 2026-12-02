@@ -86,8 +86,8 @@ Gateway routes: `/api/v1/portal/auth/**` → guest-service, `/api/v1/portal/inqu
 | `GET /api/v1/admin/employees/{id}` | `employees.read` | Detail |
 | `POST /api/v1/admin/employees` ⓘ | `employees.manage` | Create + provision in Keycloak + send invite → `201 {…, status:"INVITED"}` or `202 {…, status:"PENDING_PROVISIONING"}`. `jobRole` is optional and may only be `SALES_EXECUTIVE`; anything else → 400 `fields.jobRole` (D-138). `pan` is required: normalised (upper case, no spaces/hyphens), must be an individual's PAN (`[A-Z]{3}P[A-Z][0-9]{4}[A-Z]`) else 400 `fields.pan`; a PAN already used → 409 "An employee with this PAN already exists.". Responses carry only `panMasked` (`XXXXXX234F`) (D-139) |
 | `PATCH /api/v1/admin/employees/{id}` | `employees.manage` | Edit name, mobile, WhatsApp preference; email change triggers re-verification. Needs the `If-Match: <version>` header |
-| `PUT /api/v1/admin/employees/{id}/role` | `roles.assign` | `{ role, reason }`; only `SALES_EXECUTIVE` is accepted, `MANAGER`/`ADMIN` → 403 `ROLE_NOT_ALLOWED` (D-138) |
-| `PATCH /api/v1/admin/employees/{id}/status` | `employees.manage` | `{ active: false|true, reason }` → disable/enable in Keycloak, then revoke sessions |
+| `PUT /api/v1/admin/employees/{id}/role` | `roles.assign` | `{ role, reason }`; only `SALES_EXECUTIVE` is accepted, `MANAGER`/`ADMIN` → 403 `ROLE_NOT_ALLOWED` (D-138). **Needs an OTP from the last 5 min** (401 `STEP_UP_REQUIRED`, 2.0-I4) |
+| `PATCH /api/v1/admin/employees/{id}/status` | `employees.manage` | `{ active: false|true, reason }` → block/unblock in the identity provider, revoke sessions, gateway blocklist (2.0-I4). **Needs an OTP from the last 5 min** (401 `STEP_UP_REQUIRED`, D-191) |
 | `POST /api/v1/admin/employees/{id}/resend-invite` | `employees.manage` | Re-send the Keycloak action email (3 per hour) |
 | `POST /api/v1/admin/employees/{id}/retry-provisioning` | `employees.manage` | Retry failed Keycloak steps |
 | `GET /api/v1/admin/audit?entityId=&actorId=&from=&to=` | `audit.read` | Account audit trail |

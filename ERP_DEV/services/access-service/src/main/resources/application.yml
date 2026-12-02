@@ -5,6 +5,25 @@ server:
 spring:
   application:
     name: access-service
+  # Employee invite email (2.0-I4). Own host/port names like lead-service (D-351): the shared SMTP_HOST in .env is for
+  # Keycloak in Docker; dev mail goes to Mailpit on localhost:1025. Real SMTP for staging/prod: Q-024 / Q-093.
+  mail:
+    host: ${ACCESS_SMTP_HOST:localhost}
+    port: ${ACCESS_SMTP_PORT:1025}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+  # Gateway blocklist (D-370): the same Redis as the gateway.
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
   datasource:
     url: ${ACCESS_DB_URL:jdbc:postgresql://localhost:5433/access_db}
     username: ${ACCESS_DB_USER:access_svc}
@@ -29,17 +48,12 @@ erp:
     issuer: https://${AUTH0_DOMAIN:goldenhills-dev.us.auth0.com}/
     staff-clients: ${AUTH0_ERP_WEB_CLIENT_ID:}
     guest-clients: ${AUTH0_GUEST_WEB_CLIENT_ID:}
-  # Keycloak Admin API for employee accounts: replaced by the Auth0 Management API in 2.0-I4.
-  keycloak:
-    url: ${KEYCLOAK_URL:http://localhost:8081}          # public base: must match the token `iss` exactly
-    # Where the Admin API is actually called. Defaults to `url`; set it to the internal address when `url`
-    # is a public hostname, so provisioning does not depend on the tunnel being up (KEYCLOAK-SETUP §9).
-    # NOTE: the fallback references `erp.keycloak.url`, not `KEYCLOAK_URL`, so tests that override the URL
-    # dynamically (Testcontainers) also move the admin calls with it.
-    admin-url: ${KEYCLOAK_ADMIN_URL:${erp.keycloak.url}}
-    realm: ${KEYCLOAK_REALM:gh-staff}
-    admin-client-id: access-service
-    admin-client-secret: ${KC_ACCESS_SERVICE_CLIENT_SECRET}
+    # Machine app "access-service" (infra/auth0): employee accounts through the Management API, and the token for
+    # guest-service /internal calls. Written to ERP_DEV/.env by script on the dev tenant (D-371).
+    access-client-id: ${AUTH0_ACCESS_SVC_CLIENT_ID:}
+    access-client-secret: ${AUTH0_ACCESS_SVC_CLIENT_SECRET:}
+  mail:
+    from: ${SMTP_FROM:no-reply@goldenhills.local}
   web:
     origin: ${ERP_WEB_ORIGIN:http://localhost:5173}   # the ERP's origin (scheme + host), no path
     url: ${ERP_WEB_URL:http://localhost:5173/erp/}    # where the setup email's link returns to: origin + /erp/ (D-124)
@@ -65,6 +79,12 @@ erp:
     mobile: ${BOOTSTRAP_ADMIN_MOBILE:}
 
 management:
+  health:
+    # Neither may mark access-service DOWN: the blocklist write is best effort and a failed invite has its own status + Resend.
+    mail:
+      enabled: false
+    redis:
+      enabled: false
   endpoints:
     web:
       exposure:

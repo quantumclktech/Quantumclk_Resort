@@ -34,7 +34,7 @@ class MembershipPortalTest {
         UUID exec = UUID.randomUUID(), member = UUID.randomUUID(), guest = UUID.randomUUID();
         String n = UUID.randomUUID().toString().substring(0, 6);
         jdbc.update("""
-                INSERT INTO employee (id, keycloak_user_id, first_name, last_name, email, username, mobile_e164, job_role,
+                INSERT INTO employee (id, idp_subject, first_name, last_name, email, username, mobile_e164, job_role,
                                       whatsapp_opt_in, status, created_by, updated_by, created_at, updated_at)
                 VALUES (?, ?, 'Sam', 'One', ?, ?, ?, 'SALES_EXECUTIVE', ?, 'ACTIVE', ?, ?, now(), now())""",
                 exec, UUID.randomUUID(), "sam" + n + "@example.test", "sam." + n,

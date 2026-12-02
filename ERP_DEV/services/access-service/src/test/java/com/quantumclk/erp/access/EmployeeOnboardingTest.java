@@ -1,31 +1,8 @@
 package com.quantumclk.erp.access;
 
-import com.quantumclk.erp.access.employee.AccountJobs;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.Network;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.utility.MountableFile;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
-import java.net.URI;
-import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
-import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
@@ -39,7 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Workflow 1 against a real Keycloak 26.8.2 importing infra/keycloak/gh-staff-realm.json, real Mailpit and real
  * PostgreSQL (REQ-IAM-002…005, 011, 012; D-113).
  */
-class EmployeeOnboardingTest extends KeycloakStack {
+class EmployeeOnboardingTest extends IdentityStack {
 
     private ResultActions create(String body, String key, String token) throws Exception {
         return mvc.perform(post("/api/v1/admin/employees").header("Authorization", token)
@@ -65,19 +42,17 @@ class EmployeeOnboardingTest extends KeycloakStack {
                 .andReturn().getResponse().getContentAsString();
         String id = JSON.readTree(response).get("id").asString();
 
-        // Keycloak really has the user, with the required actions and the role (REQ-IAM-003)
-        UUID kcId = jdbc.queryForObject("SELECT keycloak_user_id FROM employee WHERE id = ?::uuid", UUID.class, id);
-        JsonNode user = admin("GET", "/users/" + kcId, null);
-        assertThat(user.get("username").asString()).isEqualTo("ravi.kumar");
-        assertThat(user.get("emailVerified").asBoolean()).isFalse();
-        assertThat(JSON.convertValue(user.get("requiredActions"), List.class)).containsExactlyInAnyOrder("VERIFY_EMAIL", "UPDATE_PASSWORD");
-        JsonNode roles = admin("GET", "/users/" + kcId + "/role-mappings/realm", null);
-        assertThat(roles.findValuesAsString("name")).contains("SALES_EXECUTIVE");
+        // The identity provider has the account (not yet verified) and the role (REQ-IAM-003)
+        String sub = idpSubject(id);
+        assertThat(sub).startsWith("auth0|");
+        assertThat(IDP.users.get(sub).email()).isEqualTo("ravi.kumar@example.test");
+        assertThat(IDP.users.get(sub).emailVerified()).isFalse();
+        assertThat(IDP.roles.get(sub)).containsExactly("SALES_EXECUTIVE");
 
-        // Keycloak's own setup email went out through SMTP (REQ-IAM-004)
-        JsonNode mail = JSON.readTree(send(HttpRequest.newBuilder(URI.create(mailpit() + "/api/v1/search?query="
-                + URLEncoder.encode("to:ravi.kumar@example.test", StandardCharsets.UTF_8))).build()));
-        assertThat(mail.get("messages_count").asInt()).isEqualTo(1);
+        // Our invite email: role, who added them, the one-time setup link, 72 h (REQ-IAM-004, 2.0 plan §2A)
+        assertThat(MAIL.to("ravi.kumar@example.test")).hasSize(1);
+        String text = MAIL.to("ravi.kumar@example.test").getFirst().getText();
+        assertThat(text).contains("Hi Ravi", "as Sales Executive", "https://tenant.example/lo/reset?ticket=" + sub, "72 hours");
 
         // Same Idempotency-Key + same body → the same answer, still one employee
         create(body("Ravi.Kumar", "Ravi.Kumar@Example.test", "+91 98765 43210"), key, ADMIN_TOKEN)
@@ -86,12 +61,12 @@ class EmployeeOnboardingTest extends KeycloakStack {
         // Same key, different body → 422
         create(body("other.name", "other@example.test", "+919876500000"), key, ADMIN_TOKEN).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("IDEMPOTENCY_MISMATCH"));
-        // New key, same email → 409, and nothing created in Keycloak
+        // New key, same email → 409, and nothing created in the identity provider
         create(body("ravi.k2", "ravi.kumar@example.test", "+919876500001"), UUID.randomUUID().toString(), ADMIN_TOKEN)
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("An employee with this email already exists."));
 
-        // Employee finishes the Keycloak actions → status sync turns INVITED into ACTIVE (REQ-IAM-005)
-        admin("PUT", "/users/" + kcId, "{\"emailVerified\":true,\"requiredActions\":[]}");
+        // The employee sets the password and signs in (with the OTP) → status sync turns INVITED into ACTIVE (REQ-IAM-005)
+        IDP.signIn(sub);
         jobs.sync();
         mvc.perform(get("/api/v1/admin/employees/" + id).header("Authorization", ADMIN_TOKEN)).andExpect(jsonPath("$.status").value("ACTIVE"));
 

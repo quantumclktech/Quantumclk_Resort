@@ -27,15 +27,14 @@ public class MeController {
         }
     }
 
-    /** employee is null when a Keycloak user has no ERP record yet (e.g. created outside the ERP). */
+    /** employee is null when a signed-in user has no ERP record yet (e.g. created outside the ERP). */
     public record Me(Profile employee, List<String> roles, List<String> permissions, List<String> modules) { }
 
     @GetMapping("/api/v1/me")
     Me me(JwtAuthenticationToken auth) {
         List<String> roles = strip(auth, "ROLE_");
         List<String> permissions = strip(auth, "PERM_");
-        Profile profile = parseUuid(auth.getToken().getSubject())
-                .flatMap(employees::findByKeycloakUserId).map(Profile::of).orElse(null);
+        Profile profile = employees.findByIdpSubject(auth.getToken().getSubject()).map(Profile::of).orElse(null);
         return new Me(profile, roles, permissions, modules(roles, permissions));
     }
 
@@ -60,11 +59,4 @@ public class MeController {
                 .filter(a -> a.startsWith(prefix)).map(a -> a.substring(prefix.length())).sorted().toList();
     }
 
-    private static java.util.Optional<UUID> parseUuid(String s) {
-        try {
-            return java.util.Optional.of(UUID.fromString(s));
-        } catch (IllegalArgumentException | NullPointerException e) {
-            return java.util.Optional.empty();
-        }
-    }
 }
