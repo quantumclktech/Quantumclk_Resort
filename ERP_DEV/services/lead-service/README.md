@@ -20,7 +20,8 @@ Needs the compose stack (`infra/docker-compose.yml`: Postgres on 5433, Keycloak 
 |---|---|---|
 | `LEAD_DB_URL` / `LEAD_DB_USER` / `LEAD_DB_PASSWORD` | `jdbc:postgresql://localhost:5433/lead_db` / `lead_svc` / — | Database |
 | `LEAD_FLYWAY_LOCATIONS` | `classpath:db/migration` | Add `classpath:db/dev-seed` for sample leads (dev only, D-142; the run script does this) |
-| `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_GUEST_REALM` | `http://localhost:8081`, `gh-staff`, `gh-guests` | Token issuers: staff (`/api/v1/sales/**`) and guests (`/api/v1/portal/**`) |
+| `AUTH0_DOMAIN` | `goldenhills-dev.us.auth0.com` | Token issuer `https://<domain>/` (Auth0, 2.0-I2) |
+| `AUTH0_ERP_WEB_CLIENT_ID`, `AUTH0_GUEST_WEB_CLIENT_ID` | empty (= nothing accepted) | Apps allowed to call `/api/v1/sales/**` (aud `erp-api`) and `/api/v1/portal/**` (aud `guest-api`); checked against the token's `azp` (D-369) |
 | `LEAD_SMTP_HOST` / `LEAD_SMTP_PORT` | `localhost` / `1025` | Mail server for the acknowledgement email (Mailpit in dev; real SMTP = Q-024). Not `SMTP_HOST`: that one is `mailpit`, a name only Docker resolves |
 | `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS`, `SMTP_FROM`, `SMTP_REPLY_TO` | empty / `false` / `no-reply@goldenhills.local` | Shared SMTP settings |
 | `LEAD_ACK_EMAIL_ENABLED` | `true` | Turn the acknowledgement email off |

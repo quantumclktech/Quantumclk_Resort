@@ -19,34 +19,36 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
-/** Real PostgreSQL 18 + a local signing key; the decoder uses the production validator rules. */
+/**
+ * Real PostgreSQL 18 + a local signing key standing in for the Auth0 tenant (2.0-I2). One issuer for staff and guests;
+ * apps told apart by audience + azp (D-369). The decoders use the production validator rules.
+ */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestSupport {
 
-    public static final String ISSUER = "http://test-keycloak/realms/gh-staff";
+    public static final String ISSUER = "https://test-tenant.example/";
+    /** Client ids allowed per API (test values, src/test/resources/application.properties). */
+    public static final String STAFF_APP = "erp-web-test";
+    public static final String GUEST_APP = "guest-web-test";
     static final RSAKey KEY = generate();
     static final RSAKey OTHER_KEY = generate();
-    /** Realm gh-guests (members on the landing page): its own issuer and key, as in Keycloak. */
-    public static final String GUEST_ISSUER = "http://test-keycloak/realms/gh-guests";
-    static final RSAKey GUEST_KEY = generate();
 
     @Bean
     @Primary
     SecurityConfig.PortalDecoder testPortalDecoder() throws Exception {
-        NimbusJwtDecoder d = NimbusJwtDecoder.withPublicKey(GUEST_KEY.toRSAPublicKey()).build();
-        d.setJwtValidator(SecurityConfig.validator(GUEST_ISSUER, SecurityConfig.GUEST_AUDIENCE));
+        NimbusJwtDecoder d = NimbusJwtDecoder.withPublicKey(KEY.toRSAPublicKey()).build();
+        d.setJwtValidator(SecurityConfig.validator(ISSUER, SecurityConfig.GUEST_AUDIENCE, List.of(GUEST_APP)));
         return new SecurityConfig.PortalDecoder(d);
     }
 
-    /** A signed-in member as the landing page would send it (gh-guests, aud guest-api). */
+    /** A signed-in member as the website sends it (aud guest-api). The sub stays UUID-shaped until the I6 key migration. */
     public static String guest(UUID sub) {
         Instant now = Instant.now();
-        return sign(new JWTClaimsSet.Builder().issuer(GUEST_ISSUER).subject(sub.toString()).audience("guest-api")
-                .claim("azp", "guest-web").claim("email_verified", true)
-                .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300))).build(), GUEST_KEY);
+        return sign(new JWTClaimsSet.Builder().issuer(ISSUER).subject(sub.toString()).audience("guest-api")
+                .claim("azp", GUEST_APP).claim("email_verified", true)
+                .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300))).build(), KEY);
     }
 
     @Bean
@@ -59,7 +61,7 @@ public class TestSupport {
     @Primary
     JwtDecoder testJwtDecoder() throws Exception {
         NimbusJwtDecoder d = NimbusJwtDecoder.withPublicKey(KEY.toRSAPublicKey()).build();
-        d.setJwtValidator(SecurityConfig.validator(ISSUER));
+        d.setJwtValidator(SecurityConfig.validator(ISSUER, SecurityConfig.AUDIENCE, List.of(STAFF_APP)));
         return d;
     }
 
@@ -69,14 +71,18 @@ public class TestSupport {
         return "ABCP" + (char) ('A' + n / 10_000 % 26) + String.format("%04d", n % 10_000) + (char) ('A' + n / 260_000 % 26);
     }
 
-    /** A token as Keycloak would issue it; override any claim with the builder. */
-    public static JWTClaimsSet.Builder claims(UUID sub, List<String> realmRoles, List<String> permissions) {
+    /**
+     * A staff token as Auth0 issues it for the ERP (aud erp-api, azp = the ERP app, job roles in
+     * https://goldenhills/roles, permissions in "permissions"); override any claim with the builder. The sub stays
+     * UUID-shaped until the I4 employee id migration.
+     */
+    public static JWTClaimsSet.Builder claims(UUID sub, List<String> roles, List<String> permissions) {
         Instant now = Instant.now();
         return new JWTClaimsSet.Builder()
-                .issuer(ISSUER).subject(sub.toString()).audience("erp-api")
+                .issuer(ISSUER).subject(sub.toString()).audience("erp-api").claim("azp", STAFF_APP)
                 .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300)))
-                .claim("realm_access", Map.of("roles", realmRoles))
-                .claim("resource_access", Map.of("erp-api", Map.of("roles", permissions)));
+                .claim(SecurityConfig.ROLES_CLAIM, roles)
+                .claim("permissions", permissions);
     }
 
     public static String sign(JWTClaimsSet claims) {

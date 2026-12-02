@@ -24,16 +24,18 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
- * Two token worlds (MEMBER-LOGIN.md §5):
+ * Auth0 tokens (2.0-I2, ADR-006). One tenant issuer for everyone; the two worlds are told apart by audience <b>and</b>
+ * by {@code azp}, the app that obtained the token (D-369: Auth0 lets any first-party app request any API):
  * <ul>
- *   <li>{@code /api/v1/portal/**}: website guests, tokens from realm <b>gh-guests</b> (aud {@code guest-api}).
+ *   <li>{@code /api/v1/portal/**}: website guests, aud {@code guest-api}, azp = the website app.
  *       {@code POST /api/v1/portal/inquiries} is also open without a token (anonymous inquiries, 2.6a-L0), but a token
  *       that is sent must be valid: a staff or broken token there is 401.</li>
- *   <li>everything else: staff tokens from realm <b>gh-staff</b> (aud {@code erp-api}).</li>
+ *   <li>everything else: staff, aud {@code erp-api}, azp = the staff ERP app.</li>
  * </ul>
- * A token from the wrong realm fails the issuer check of the other chain: 401.
+ * Claims: job roles in {@code https://goldenhills/roles} → ROLE_x; permissions in {@code permissions} → PERM_x.
  */
 @Configuration
 @EnableMethodSecurity
@@ -41,16 +43,17 @@ public class SecurityConfig {
 
     public static final String STAFF_AUDIENCE = "erp-api";
     public static final String GUEST_AUDIENCE = "guest-api";
+    /** Namespaced claim added by the Auth0 post-login Action staff-login (infra/auth0). */
+    public static final String ROLES_CLAIM = "https://goldenhills/roles";
     static final Duration CLOCK_SKEW = Duration.ofSeconds(60);
 
     /** The gh-guests decoder, wrapped so it never competes with the staff JwtDecoder bean. */
     public record PortalDecoder(JwtDecoder decoder) { }
 
     @Bean
-    PortalDecoder portalDecoder(@Value("${erp.keycloak.guest-issuer}") String issuer) {
-        NimbusJwtDecoder d = NimbusJwtDecoder.withJwkSetUri(issuer + "/protocol/openid-connect/certs").build();
-        d.setJwtValidator(validator(issuer, GUEST_AUDIENCE));
-        return new PortalDecoder(d);
+    PortalDecoder portalDecoder(@Value("${erp.auth0.issuer}") String issuer,
+                                @Value("${erp.auth0.guest-clients}") List<String> guestClients) {
+        return new PortalDecoder(decoder(issuer, GUEST_AUDIENCE, guestClients));
     }
 
     @Bean
@@ -98,33 +101,47 @@ public class SecurityConfig {
     }
 
     @Bean
-    JwtDecoder jwtDecoder(@Value("${erp.keycloak.issuer}") String issuer) {
-        NimbusJwtDecoder d = NimbusJwtDecoder.withJwkSetUri(issuer + "/protocol/openid-connect/certs").build();
-        d.setJwtValidator(validator(issuer, STAFF_AUDIENCE));
+    JwtDecoder jwtDecoder(@Value("${erp.auth0.issuer}") String issuer,
+                          @Value("${erp.auth0.staff-clients}") List<String> staffClients) {
+        return decoder(issuer, STAFF_AUDIENCE, staffClients);
+    }
+
+    /** Keys are fetched lazily from the tenant's JWKS, so the service starts without internet. */
+    private static NimbusJwtDecoder decoder(String issuer, String audience, List<String> clients) {
+        NimbusJwtDecoder d = NimbusJwtDecoder.withJwkSetUri(issuer + ".well-known/jwks.json").build();
+        d.setJwtValidator(validator(issuer, audience, clients));
         return d;
     }
 
-    public static OAuth2TokenValidator<Jwt> validator(String issuer, String audience) {
+    /**
+     * Expiry (60 s skew) + issuer (Auth0's has a trailing slash) + audience + azp in the allow-list. An empty allow-list
+     * accepts nothing (a missing setting must not open the API). Shared with the tests so they check the real rules.
+     */
+    public static OAuth2TokenValidator<Jwt> validator(String issuer, String audience, Collection<String> allowedClients) {
+        Set<String> clients = allowedClients.stream().map(String::trim).filter(c -> !c.isEmpty()).collect(Collectors.toSet());
         return new DelegatingOAuth2TokenValidator<>(
                 new JwtTimestampValidator(CLOCK_SKEW),
                 new JwtIssuerValidator(issuer),
                 jwt -> jwt.getAudience() != null && jwt.getAudience().contains(audience)
                         ? OAuth2TokenValidatorResult.success()
-                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "aud must contain " + audience, null)));
+                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "aud must contain " + audience, null)),
+                jwt -> clients.contains(jwt.getClaimAsString("azp"))
+                        ? OAuth2TokenValidatorResult.success()
+                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "token was not issued to an allowed app", null)));
     }
 
     public static JwtAuthenticationConverter authenticationConverter() {
         JwtAuthenticationConverter c = new JwtAuthenticationConverter();
         c.setJwtGrantedAuthoritiesConverter(jwt -> {
             Collection<GrantedAuthority> out = new ArrayList<>();
-            // realm_access.roles → ROLE_x (job roles), resource_access.erp-api.roles → PERM_x, as in access-service.
-            Map<String, Object> realm = jwt.getClaimAsMap("realm_access");
-            if (realm != null && realm.get("roles") instanceof List<?> rl) {
-                rl.forEach(r -> out.add(new SimpleGrantedAuthority("ROLE_" + r)));
+            // Auth0: job roles from the post-login Action → ROLE_x; API permissions (RBAC on erp-api) → PERM_x.
+            List<String> roles = jwt.getClaimAsStringList(ROLES_CLAIM);
+            if (roles != null) {
+                roles.forEach(r -> out.add(new SimpleGrantedAuthority("ROLE_" + r)));
             }
-            Map<String, Object> resources = jwt.getClaimAsMap("resource_access");
-            if (resources != null && resources.get(STAFF_AUDIENCE) instanceof Map<?, ?> api && api.get("roles") instanceof List<?> l) {
-                l.forEach(p -> out.add(new SimpleGrantedAuthority("PERM_" + p)));
+            List<String> permissions = jwt.getClaimAsStringList("permissions");
+            if (permissions != null) {
+                permissions.forEach(p -> out.add(new SimpleGrantedAuthority("PERM_" + p)));
             }
             return out;
         });

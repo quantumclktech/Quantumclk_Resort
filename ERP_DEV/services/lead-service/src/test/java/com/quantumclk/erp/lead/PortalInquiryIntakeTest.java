@@ -376,4 +376,37 @@ class PortalInquiryIntakeTest {
         mvc.perform(get("/api/v1/sales/leads").header("Authorization", "Bearer " + TestSupport.guest("g-1")))
                 .andExpect(status().isUnauthorized());
     }
+
+    // ---------- Auth0: one issuer for everyone, apps told apart by audience + azp (2.0-I2, D-369) ----------
+
+    @Test
+    void aStaffTokenFromTheErpReachesTheSalesApi() throws Exception {
+        mvc.perform(get("/api/v1/sales/leads").header("Authorization", "Bearer " + TestSupport.staff("ADMIN", "leads.read_team")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void anErpApiTokenObtainedByTheWebsiteIsRefused() throws Exception {
+        // Auth0 lets any first-party app ask for any API: the website could request aud erp-api. azp stops it.
+        String t = TestSupport.sign(TestSupport.claims("google-oauth2|1", SecurityConfig.STAFF_AUDIENCE, TestSupport.GUEST_APP)
+                .claim(SecurityConfig.ROLES_CLAIM, List.of("ADMIN")).build(), TestSupport.KEY);
+        mvc.perform(get("/api/v1/sales/leads").header("Authorization", "Bearer " + t)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aGuestApiTokenObtainedByTheErpIsRefusedOnThePortal() throws Exception {
+        String t = TestSupport.sign(TestSupport.claims("auth0|1", SecurityConfig.GUEST_AUDIENCE, TestSupport.STAFF_APP).build(), TestSupport.KEY);
+        mvc.perform(get(URL + "/me").header("Authorization", "Bearer " + t)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aTokenFromAnotherIssuerOrKeyIsRefused() throws Exception {
+        String otherIssuer = TestSupport.sign(TestSupport.claims("auth0|1", SecurityConfig.STAFF_AUDIENCE, TestSupport.STAFF_APP)
+                .issuer("https://someone-else.example/").claim(SecurityConfig.ROLES_CLAIM, List.of("ADMIN")).build(), TestSupport.KEY);
+        String otherKey = TestSupport.sign(TestSupport.claims("auth0|1", SecurityConfig.STAFF_AUDIENCE, TestSupport.STAFF_APP)
+                .claim(SecurityConfig.ROLES_CLAIM, List.of("ADMIN")).build(), TestSupport.OTHER_KEY);
+        for (String t : List.of(otherIssuer, otherKey)) {
+            mvc.perform(get("/api/v1/sales/leads").header("Authorization", "Bearer " + t)).andExpect(status().isUnauthorized());
+        }
+    }
 }

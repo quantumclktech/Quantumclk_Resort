@@ -12,8 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** REQ-IAM-012: the audit trail can be appended to but never changed or deleted. */
-@SpringBootTest(properties = {
-        "erp.keycloak.issuer=" + TestSupport.ISSUER})
+@SpringBootTest(properties = {})
 @Import(TestSupport.class)
 class AuditAppendOnlyTest {
 

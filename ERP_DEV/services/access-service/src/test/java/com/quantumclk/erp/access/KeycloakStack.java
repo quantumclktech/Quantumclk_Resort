@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Real Keycloak 26.8.2 (importing infra/keycloak/gh-staff-realm.json), Mailpit and PostgreSQL, shared by the IT-style tests. */
-@SpringBootTest(properties = "erp.keycloak.issuer=" + TestSupport.ISSUER)
+@SpringBootTest(properties = {})
 @AutoConfigureMockMvc
 @Import(TestSupport.class)
 abstract class KeycloakStack {

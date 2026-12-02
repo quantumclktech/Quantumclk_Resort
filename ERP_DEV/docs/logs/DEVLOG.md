@@ -811,3 +811,17 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
 - Drift baseline = tenant.yaml (the nightly comparison job is 2.2-R5).
 - D-366 (SE no OTP until I6, flagged), D-367. No service code changed. Not committed (waiting for approval).
 - 2026-12-02T13:30:32+05:30: Ashish chose **TOTP for Sales Executives until I6** (D-366 updated). Test changed first (red 10/1), Action changed (11/11), deployed, live code = tested file (version 2).
+- 2026-12-02T13:40:49+05:30: PR #20 (I3) merged into develop (`48a5af6`) after the CI gate. Gap noticed: CI does not run `infra/auth0` npm test yet (add a job).
+
+## 2026-12-02T13:40:49+05:30 — Auth0 integration branch (D-368)
+- Ashish chose an **integration branch `feature/2.0-auth0`** for I2, I4, I5, I6 (each its own PR into it); it merges into develop when staff and members can sign in end to end. develop/main stay on Keycloak meanwhile. D-168 kept (no dual-issuer code).
+
+## 2026-12-02T14:09:18+05:30 — 2.0-I2 Services check Auth0 tokens (on feature/2.0-auth0)
+- Branch `feature/2.0-I2-auth0-tokens` from `feature/2.0-auth0` (D-368).
+- All four services: issuer `https://${AUTH0_DOMAIN}/`, JWKS `.well-known/jwks.json`, audience, **azp allow-list** (D-369; empty = nothing accepted), roles claim `https://goldenhills/roles` → ROLE_x, `permissions` → PERM_x. Keycloak Admin API code untouched (I4/I6).
+- Tests first per service (Auth0-shaped test tokens: one issuer/key, aud, azp). New cases: website-obtained erp-api token 401, ERP-obtained guest-api token 401, foreign issuer/key 401, machine token from another app 401. Results: **lead 31/31**, **guest 13/13** (audit now records the app's client id instead of Keycloak names: expectation updated; readable names could come from an id→name map in I4), **access 77/77** (+ StepUp 4/4; ProvisioningFailureTest ~10 min because of the real Keycloak container), **gateway 26/26**.
+- Gateway: `StaffBlocklistFilter` (Redis `erp:blocklist:<sub>`, 401 ACCOUNT_DISABLED, Redis down → 503) (D-370). access-service: `StepUp` helper (amr mfa + auth_time ≤ 5 min, 401 STEP_UP_REQUIRED), used from I4.
+- Config: `AUTH0_ERP_WEB_CLIENT_ID`, `AUTH0_GUEST_WEB_CLIENT_ID` read from the tenant into ERP_DEV/.env (not secret); `.env.example` names incl. `AUTH0_ACCESS_SVC_CLIENT_ID` (I4).
+- Expected on the integration branch until I4–I6: staff/member sign-in still Keycloak → their tokens are now refused; access-service → guest-service internal call refused (Keycloak service token); /me lookups by UUID subject wait for the I4 id migration.
+- CI: new job `auth0-config` (npm ci + npm test in ERP_DEV/infra/auth0).
+- Docs: api.md §1 (Auth0 token rules, ACCOUNT_DISABLED, STEP_UP_REQUIRED, 503), AUTHENTICATION.md banner, 4 service READMEs, 2.0 plan I2 row, D-369, D-370. Not committed (waiting for approval).

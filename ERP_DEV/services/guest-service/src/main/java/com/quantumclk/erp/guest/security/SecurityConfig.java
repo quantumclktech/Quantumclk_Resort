@@ -31,17 +31,18 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
- * Two kinds of caller from two Keycloak realms, never mixed:
+ * Two kinds of caller, never mixed (Auth0, 2.0-I2; one tenant issuer, told apart by audience + azp, D-369):
  * <ul>
- *   <li>{@code /internal/**}: access-service's service account. Token from <b>gh-staff</b>, aud {@code erp-api},
- *       permission {@code guests.provision}. The gateway does not expose these paths.</li>
- *   <li>{@code /api/v1/portal/**}: a signed-in guest or member. Token from <b>gh-guests</b>, aud {@code guest-api}
+ *   <li>{@code /internal/**}: access-service's machine-to-machine app. Aud {@code erp-api}, azp in
+ *       {@code erp.auth0.internal-clients}, permission {@code guests.provision}. The gateway does not expose these paths.</li>
+ *   <li>{@code /api/v1/portal/**}: a signed-in guest or member. Aud {@code guest-api}, azp = the website app
  *       (landing page now; the mobile and customer apps later, D-119).</li>
  * </ul>
- * A token from the other realm fails the issuer check: 401. Everything else is denied.
+ * A token for the other path fails the audience or azp check: 401. Everything else is denied.
  */
 @Configuration
 @EnableMethodSecurity
@@ -93,36 +94,44 @@ public class SecurityConfig {
     }
 
     @Bean
-    IssuerDecoders issuerDecoders(@Value("${erp.keycloak.staff-issuer}") String staffIssuer,
-                                  @Value("${erp.keycloak.guest-issuer}") String guestIssuer) {
-        return new IssuerDecoders(decoder(staffIssuer, STAFF_AUDIENCE), decoder(guestIssuer, GUEST_AUDIENCE));
+    IssuerDecoders issuerDecoders(@Value("${erp.auth0.issuer}") String issuer,
+                                  @Value("${erp.auth0.internal-clients}") List<String> internalClients,
+                                  @Value("${erp.auth0.guest-clients}") List<String> guestClients) {
+        return new IssuerDecoders(decoder(issuer, STAFF_AUDIENCE, internalClients), decoder(issuer, GUEST_AUDIENCE, guestClients));
     }
 
-    /** Keys are fetched lazily from the realm's JWKS endpoint, so startup doesn't depend on Keycloak being up. */
-    private static JwtDecoder decoder(String issuer, String audience) {
-        NimbusJwtDecoder d = NimbusJwtDecoder.withJwkSetUri(issuer + "/protocol/openid-connect/certs").build();
-        d.setJwtValidator(validator(issuer, audience));
+    /** Keys are fetched lazily from the tenant's JWKS, so startup doesn't depend on Auth0 being reachable. */
+    private static JwtDecoder decoder(String issuer, String audience, List<String> clients) {
+        NimbusJwtDecoder d = NimbusJwtDecoder.withJwkSetUri(issuer + ".well-known/jwks.json").build();
+        d.setJwtValidator(validator(issuer, audience, clients));
         return d;
     }
 
-    /** Issuer + expiry/not-before (60 s skew) + audience. Shared with the tests so they check the real rules. */
-    public static OAuth2TokenValidator<Jwt> validator(String issuer, String audience) {
+    /**
+     * Expiry (60 s skew) + issuer + audience + azp in the allow-list (empty list = nothing accepted). Shared with the
+     * tests so they check the real rules.
+     */
+    public static OAuth2TokenValidator<Jwt> validator(String issuer, String audience, Collection<String> allowedClients) {
+        Set<String> clients = allowedClients.stream().map(String::trim).filter(c -> !c.isEmpty()).collect(Collectors.toSet());
         return new DelegatingOAuth2TokenValidator<>(
                 new JwtTimestampValidator(CLOCK_SKEW),
                 new JwtIssuerValidator(issuer),
                 jwt -> jwt.getAudience() != null && jwt.getAudience().contains(audience)
                         ? OAuth2TokenValidatorResult.success()
-                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "aud must contain " + audience, null)));
+                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "aud must contain " + audience, null)),
+                jwt -> clients.contains(jwt.getClaimAsString("azp"))
+                        ? OAuth2TokenValidatorResult.success()
+                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "token was not issued to an allowed app", null)));
     }
 
-    /** resource_access.erp-api.roles → PERM_x (only staff tokens carry them). */
+    /** Auth0 {@code permissions} → PERM_x (only erp-api tokens carry them). */
     public static JwtAuthenticationConverter authenticationConverter() {
         JwtAuthenticationConverter c = new JwtAuthenticationConverter();
         c.setJwtGrantedAuthoritiesConverter(jwt -> {
             Collection<GrantedAuthority> out = new ArrayList<>();
-            Map<String, Object> resources = jwt.getClaimAsMap("resource_access");
-            if (resources != null && resources.get(STAFF_AUDIENCE) instanceof Map<?, ?> api && api.get("roles") instanceof List<?> l) {
-                l.forEach(p -> out.add(new SimpleGrantedAuthority("PERM_" + p)));
+            List<String> permissions = jwt.getClaimAsStringList("permissions");
+            if (permissions != null) {
+                permissions.forEach(p -> out.add(new SimpleGrantedAuthority("PERM_" + p)));
             }
             return out;
         });

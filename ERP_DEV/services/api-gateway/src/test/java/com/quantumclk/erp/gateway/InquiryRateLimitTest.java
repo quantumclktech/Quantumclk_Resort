@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * at the trusted proxy hop. Here: 3 per 10 minutes, 2 trusted hops (tunnel → Caddy → gateway, as in dev/staging).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "erp.keycloak.issuer=" + GatewayTestSupport.ISSUER,
+        "erp.auth0.issuer=" + GatewayTestSupport.ISSUER, "erp.auth0.staff-clients=" + GatewayTestSupport.STAFF_APP,
         "spring.data.redis.password=",
         "INQUIRY_RATE_LIMIT=3", "INQUIRY_RATE_WINDOW=PT10M", "TRUSTED_PROXY_HOPS=2"})
 @AutoConfigureWebTestClient

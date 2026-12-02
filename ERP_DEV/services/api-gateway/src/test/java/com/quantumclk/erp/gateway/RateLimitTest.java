@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** Gateway rate limit (Blueprint §12.1), with a tiny bucket so the test is fast. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "erp.keycloak.issuer=" + GatewayTestSupport.ISSUER,
+        "erp.auth0.issuer=" + GatewayTestSupport.ISSUER, "erp.auth0.staff-clients=" + GatewayTestSupport.STAFF_APP,
         "spring.data.redis.password=",
         "RATE_LIMIT_PER_SECOND=1", "RATE_LIMIT_BURST=3"})
 @AutoConfigureWebTestClient

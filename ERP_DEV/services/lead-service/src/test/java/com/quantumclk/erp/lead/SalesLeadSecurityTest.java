@@ -13,7 +13,6 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -22,21 +21,22 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** D-137: executive lead performance is Sales Admin (ADMIN) only, even for roles holding leads.read_team. */
+/** D-137: executive lead performance is Sales Admin (ADMIN) only, even for roles holding leads.read_team. Auth0 tokens (2.0-I2). */
 @WebMvcTest(SalesLeadController.class)
 @Import(SecurityConfig.class)
-@TestPropertySource(properties = {"erp.keycloak.issuer=http://localhost/realms/gh-staff",
-        "erp.keycloak.guest-issuer=http://localhost/realms/gh-guests"})
+@TestPropertySource(properties = {"erp.auth0.issuer=https://test-tenant.example/",
+        "erp.auth0.staff-clients=erp-web-test", "erp.auth0.guest-clients=guest-web-test"})
 class SalesLeadSecurityTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean LeadRepository leads;
     @MockitoBean JwtDecoder decoder;
 
+    /** Auth0 shape: job roles in https://goldenhills/roles, permissions in "permissions" (2.0 §2). */
     private static Jwt token(String role, String... permissions) {
-        return Jwt.withTokenValue("t").header("alg", "none").subject("u").issuedAt(Instant.now())
-                .claim("realm_access", Map.of("roles", List.of(role)))
-                .claim("resource_access", Map.of(SecurityConfig.STAFF_AUDIENCE, Map.of("roles", List.of(permissions))))
+        return Jwt.withTokenValue("t").header("alg", "none").subject("auth0|u").issuedAt(Instant.now())
+                .claim(SecurityConfig.ROLES_CLAIM, List.of(role))
+                .claim("permissions", List.of(permissions))
                 .build();
     }
 
@@ -46,7 +46,7 @@ class SalesLeadSecurityTest {
     }
 
     @Test
-    void realmRolesAndPermissionsAreMapped() {
+    void auth0RolesAndPermissionsAreMapped() {
         assertThat(authorities(token("ADMIN", "leads.read_team"))).contains("ROLE_ADMIN", "PERM_leads.read_team");
     }
 
