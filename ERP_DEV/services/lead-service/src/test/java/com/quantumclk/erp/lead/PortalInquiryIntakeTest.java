@@ -22,6 +22,7 @@ import tools.jackson.databind.node.ObjectNode;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -31,6 +32,7 @@ import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -90,6 +92,22 @@ class PortalInquiryIntakeTest {
         return jdbc.queryForObject("SELECT count(*) FROM lead", Long.class);
     }
 
+    /**
+     * Acknowledgement emails go out after commit on another thread, so a mail from the previous test can still arrive
+     * during this one. Every mail assertion therefore names the recipient.
+     */
+    static boolean isTo(SimpleMailMessage m, String email) {
+        return m != null && m.getTo() != null && Arrays.asList(m.getTo()).contains(email);
+    }
+
+    /** Waits up to 5 s for the acknowledgement to {@code email} and returns it. */
+    SimpleMailMessage awaitMailTo(String email) {
+        verify(mail, timeout(5000).atLeastOnce()).send(argThat((SimpleMailMessage m) -> isTo(m, email)));
+        ArgumentCaptor<SimpleMailMessage> sent = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mail, atLeastOnce()).send(sent.capture());
+        return sent.getAllValues().stream().filter(m -> isTo(m, email)).findFirst().orElseThrow();
+    }
+
     // ---------- happy path ----------
 
     @Test
@@ -109,13 +127,11 @@ class PortalInquiryIntakeTest {
                 SELECT c.notice_version || '/' || c.method FROM lead_consent c JOIN lead l ON l.id = c.lead_id
                  WHERE l.public_reference = ?""", String.class, ref)).isEqualTo("inquiry-v0-placeholder/WEB");
 
-        ArgumentCaptor<SimpleMailMessage> sent = ArgumentCaptor.forClass(SimpleMailMessage.class);
-        verify(mail, timeout(5000)).send(sent.capture());
-        assertThat(sent.getValue().getTo()).containsExactly("asha@example.com");
-        assertThat(sent.getValue().getSubject()).contains(ref);
-        assertThat(sent.getValue().getText()).contains(ref).contains("Asha");
+        SimpleMailMessage ack = awaitMailTo("asha@example.com");
+        assertThat(ack.getTo()).containsExactly("asha@example.com");
+        assertThat(ack.getSubject()).contains(ref);
+        assertThat(ack.getText()).contains(ref).contains("Asha");
         // ack_sent_at is written after the mail went out
-        verify(mail, timeout(5000)).send(any(SimpleMailMessage.class));
         for (int i = 0; i < 50 && jdbc.queryForObject("SELECT count(*) FROM lead WHERE ack_sent_at IS NOT NULL", Long.class) == 0; i++) {
             Thread.sleep(100);
         }
@@ -133,7 +149,7 @@ class PortalInquiryIntakeTest {
     void mailFailureNeverLosesTheLead() throws Exception {
         doThrow(new org.springframework.mail.MailSendException("SMTP down")).when(mail).send(any(SimpleMailMessage.class));
         mvc.perform(submit(stay("nomail@example.com"))).andExpect(status().isCreated());
-        verify(mail, timeout(5000)).send(any(SimpleMailMessage.class));
+        verify(mail, timeout(5000)).send(argThat((SimpleMailMessage m) -> isTo(m, "nomail@example.com")));
         assertThat(leads()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM lead WHERE ack_sent_at IS NULL", Long.class)).isEqualTo(1);
     }
@@ -249,7 +265,7 @@ class PortalInquiryIntakeTest {
         mvc.perform(submit(b)).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.publicReference").exists());
         assertThat(leads()).isZero();
-        verify(mail, after(500).never()).send(any(SimpleMailMessage.class));
+        verify(mail, after(500).never()).send(argThat((SimpleMailMessage m) -> isTo(m, "bot@example.com")));
     }
 
     @Test
