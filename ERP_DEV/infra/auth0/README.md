@@ -24,6 +24,7 @@ cd ERP_DEV\infra\auth0
 npm ci              # once
 npm run deploy      # apply tenant/tenant.yaml to the tenant in ERP_DEV/.env
 npm run export      # write the live tenant to ./export/ (git-ignored) to compare or learn the format
+npm test            # tests for the post-login Action (Node's built-in runner, no extra packages)
 ```
 
 Expected end of `npm run deploy`: `Import Successful`. It also warns that `AUTH0_EXCLUDED_CLIENTS` is deprecated: kept on purpose (see below).
@@ -44,6 +45,9 @@ Expected end of `npm run deploy`: `Import Successful`. It also warns that `AUTH0
 
 ## What is managed (2.0-I1) and what comes later
 
-Managed now: tenant session settings, APIs `erp-api` / `guest-api`, apps `erp-web` / `guest-web`, database `staff-db`, MFA factors and remember-device, attack protection. Later: roles, permissions and the post-login Action (I3); guest WhatsApp OTP (custom phone provider + passwordless connection) and Google (I6); branding and emails (I7).
+Managed now: tenant session settings, APIs `erp-api` (15 permissions) / `guest-api`, apps `erp-web` / `guest-web`, database `staff-db`, MFA factors and remember-device, attack protection (I1); **roles ADMIN, MANAGER, SALES_EXECUTIVE** with the same permissions as Keycloak today and the **post-login Action `staff-login`** (I3). Later: guest WhatsApp OTP (custom phone provider + passwordless connection) and Google (I6); branding and emails (I7); new roles from 2.2.
+
+### The post-login Action `staff-login` ([code](tenant/actions/staff-login/code.js), [tests](test/staff-login.test.mjs))
+Only for the staff app `erp-web`: staff connection only; refuses accounts with `app_metadata.erp_status = DISABLED` (set by access-service, 2.0-I4) and accounts without an ERP role; adds `https://goldenhills/roles` to the access and ID tokens (permissions come in the standard `permissions` claim); OTP: ADMIN every login; MANAGER and SALES_EXECUTIVE on a new device or after 7 days, all with the authenticator app until the WhatsApp phone factor exists for Sales Executives (D-366). Website and machine logins pass through untouched. After a deploy, check that the live code equals the file (sha256), as done on 2026-12-02.
 
 Plan limits found on the dev tenant: password history, dictionary and "no personal info" need `password-advanced-options` (commented in `tenant.yaml`; production plan Q-090).

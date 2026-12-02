@@ -800,3 +800,14 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
 
 ## 2026-12-02T13:10:43+05:30 — Release 0.2.0
 - `release/0.2.0` from develop `c6a554c`; first `CHANGELOG.md` (Keep a Changelog). Next: PR into main → merge → annotated tag `v0.2.0` → back-merge into develop (approved by Ashish).
+- 2026-12-02T13:16:48+05:30: PR #18 release/0.2.0 → main merged (`88061e8`), annotated tag `v0.2.0` pushed; PR #19 back-merge into develop merged (`ad9e4ac`). Local checkout now on develop; temporary worktree removed.
+
+## 2026-12-02T13:28:25+05:30 — 2.0-I3 Auth0 roles, permissions and post-login Action
+- Branch `feature/2.0-I3-auth0-rbac` from develop `ad9e4ac`.
+- Tests first: `infra/auth0/test/staff-login.test.mjs` (11 cases: roles claim, no role, unknown roles, disabled employee, wrong connection, ADMIN/MANAGER/strictest OTP, SE no OTP, website and M2M untouched). First red run was invalid (`node --test test/` treats the folder as a file on Node 24) → script uses `test/*.test.mjs`; mutation check (disabled check removed, ADMIN remember on) → 3 failures; restored → **11/11**.
+- tenant.yaml: erp-api 15 permissions, roles ADMIN/MANAGER/SALES_EXECUTIVE (13/11/5, = Keycloak gh-staff), Action `staff-login` (node22) bound to post-login v3. YAML error (colon in a description) fixed by quoting. **Import Successful**; verified via Management API: roles 13/11/5 permissions, binding present, deployed code sha256 = local file.
+- Tried Auth0's Action test endpoint: payload format unclear (harness errors on missing request/transaction) → not used; behaviour proven by local tests + identical deployed code; a real login is tested in I5.
+- Token size: 13 permission names (~250 bytes) + roles claim; well under typical header limits; measured on a real token in I5.
+- Drift baseline = tenant.yaml (the nightly comparison job is 2.2-R5).
+- D-366 (SE no OTP until I6, flagged), D-367. No service code changed. Not committed (waiting for approval).
+- 2026-12-02T13:30:32+05:30: Ashish chose **TOTP for Sales Executives until I6** (D-366 updated). Test changed first (red 10/1), Action changed (11/11), deployed, live code = tested file (version 2).

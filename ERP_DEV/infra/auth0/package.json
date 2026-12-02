@@ -4,7 +4,8 @@
   "description": "Auth0 tenant configuration as code (2.0-I1). Applied with the Auth0 Deploy CLI; see README.md.",
   "scripts": {
     "export": "node scripts/run.mjs export",
-    "deploy": "node scripts/run.mjs import"
+    "deploy": "node scripts/run.mjs import",
+    "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
     "auth0-deploy-cli": "9.3.0"
