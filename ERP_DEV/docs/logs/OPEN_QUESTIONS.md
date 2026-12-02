@@ -361,3 +361,5 @@ Earlier questions: `archive/hotel-draft:ERP_DEV/docs/logs/OPEN_QUESTIONS.md`.
 
 **Answers 2026-11-30 (Ashish):** Q-205 delete the three unused website files (separate commit); Q-206 re-point `develop` to `main` (local + origin). D-348 contract change confirmed.
 | Q-207 | Ashish: confirm when `quantumclktech/Quantumclk_Resort` is private (D-360); also check whether forks or clones exist from the public period (GitHub shows 0 forks on 2026-11-30) | 2.10-N4 (private images), confidentiality | Treat the repo as public until confirmed |
+
+**Notes 2026-12-02 (2.0-I1 spike, ADR-006):** Q-199 partly answered: WhatsApp OTP can be delivered through a tenant **custom phone provider** backed by a `custom-phone-provider` Action (proven with a stub on the dev tenant); the passwordless phone connection needs that provider. Still needs the client's WhatsApp sender (Q-202). Q-090 gets a new input: the production plan should include `password-advanced-options` (password history, dictionary, no personal info; Keycloak has history + not-username/email today), or Ashish accepts the gap.

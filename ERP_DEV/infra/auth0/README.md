@@ -1,0 +1,49 @@
+# infra/auth0: Auth0 tenant configuration as code
+
+Everything in an Auth0 tenant for this ERP is defined in [`tenant/tenant.yaml`](tenant/tenant.yaml) and applied with the Auth0 Deploy CLI (9.3.0, pinned). Do **not** change settings in the Auth0 dashboard: the next deploy overwrites them, and the next tenant would not have them. Why: [ADR-006](../../docs/02-architecture/adr/ADR-006-auth0-identity.md).
+
+| Tenant | Domain | Use |
+|---|---|---|
+| dev | `goldenhills-dev.us.auth0.com` | development (free/trial plan, D-361); fake data only |
+| staging, prod | not created yet | from the same files (Q-090 plan, Q-094 region) |
+
+## One-time setup per tenant
+
+1. In the Auth0 dashboard: **Applications → Create Application**, name `deploy-cli`, type **Machine to Machine**, API **Auth0 Management API**, permissions: all (dev tenant) or the minimal list (production, to be written).
+2. Put three values into `ERP_DEV/.env` (never in chat, docs or code):
+   ```
+   AUTH0_DOMAIN=goldenhills-dev.us.auth0.com
+   AUTH0_DEPLOY_CLIENT_ID=...
+   AUTH0_DEPLOY_CLIENT_SECRET=...
+   ```
+
+## Use
+
+```powershell
+cd ERP_DEV\infra\auth0
+npm ci              # once
+npm run deploy      # apply tenant/tenant.yaml to the tenant in ERP_DEV/.env
+npm run export      # write the live tenant to ./export/ (git-ignored) to compare or learn the format
+```
+
+Expected end of `npm run deploy`: `Import Successful`. It also warns that `AUTH0_EXCLUDED_CLIENTS` is deprecated: kept on purpose (see below).
+
+## How the runner works (`scripts/run.mjs`)
+
+- Reads `ERP_DEV/.env`, passes the credentials to the CLI as environment variables only (never written or printed).
+- **Never touches `deploy-cli`** (`AUTH0_EXCLUDED_CLIENTS`), so a bad file can't lock us out. This per-app exclusion is marked deprecated by Auth0; its replacement only excludes whole resource types, which would stop us managing apps. Pinned CLI version, so it keeps working; revisit when upgrading.
+- **Deletes are off.** Objects in the tenant that are not in the file are only reported. To remove them on purpose (dev only): `$env:AUTH0_ALLOW_DELETE="true"; npm run deploy; Remove-Item Env:AUTH0_ALLOW_DELETE`.
+- Per-tenant lists in `tenant.yaml` are `@@KEYWORDS@@`, filled from `.env` (comma-separated) or dev defaults:
+
+  | Keyword | `.env` name | Dev default |
+  |---|---|---|
+  | `@@ERP_WEB_URLS@@` | `AUTH0_ERP_WEB_URLS` | `http://localhost:5173/erp/,http://localhost:8088/erp/` |
+  | `@@ERP_WEB_ORIGINS@@` | `AUTH0_ERP_WEB_ORIGINS` | `http://localhost:5173,http://localhost:8088` |
+  | `@@GUEST_WEB_URLS@@` | `AUTH0_GUEST_WEB_URLS` | `http://localhost:3000/,http://localhost:8088/` |
+  | `@@GUEST_WEB_ORIGINS@@` | `AUTH0_GUEST_WEB_ORIGINS` | `http://localhost:3000,http://localhost:8088` |
+
+## What is managed (2.0-I1) and what comes later
+
+Managed now: tenant session settings, APIs `erp-api` / `guest-api`, apps `erp-web` / `guest-web`, database `staff-db`, MFA factors and remember-device, attack protection. Later: roles, permissions and the post-login Action (I3); guest WhatsApp OTP (custom phone provider + passwordless connection) and Google (I6); branding and emails (I7).
+
+Plan limits found on the dev tenant: password history, dictionary and "no personal info" need `password-advanced-options` (commented in `tenant.yaml`; production plan Q-090).
