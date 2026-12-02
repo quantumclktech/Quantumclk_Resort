@@ -5,11 +5,11 @@ server:
 spring:
   application:
     name: access-service
-  # Employee invite email (2.0-I4). Own host/port names like lead-service (D-351): the shared SMTP_HOST in .env is for
-  # Keycloak in Docker; dev mail goes to Mailpit on localhost:1025. Real SMTP for staging/prod: Q-024 / Q-093.
+  # Employee invite email (2.0 plan §2A step 2): through the resort's SMTP, which is Gmail SMTP for now (ERP_DEV/.env
+  # SMTP_*; resort domain later, Q-093). Same settings the Keycloak emails used.
   mail:
-    host: ${ACCESS_SMTP_HOST:localhost}
-    port: ${ACCESS_SMTP_PORT:1025}
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
     username: ${SMTP_USER:}
     password: ${SMTP_PASSWORD:}
     properties:

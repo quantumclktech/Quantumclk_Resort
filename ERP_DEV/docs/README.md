@@ -20,5 +20,5 @@ Start here:
 | `04-modules/` | Module behaviour (membership) |
 
 Dev repository only (not part of production releases): `01-requirements/source-extracts/` (text extracts of client documents),
-`03-phases/` (phase and increment plans and reports) and `logs/` (STATE, DEVLOG, DECISIONS, OPEN_QUESTIONS, RISKS, RESOURCES_LOG).
+`03-phases/` (phase and increment plans and reports) and `logs/` (STATE, DEVLOG, DECISIONS, OPEN_QUESTIONS, RISKS, RESOURCES_LOG, **LESSONS**: mistakes made and the rules that prevent them; read it before decisions).
 Decision numbers such as D-131 refer to `logs/DECISIONS.md` there.

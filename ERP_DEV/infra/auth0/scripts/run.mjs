@@ -50,7 +50,22 @@ const args = mode === "export"
   ? [cli, "export", "--format=yaml", "--output_folder", join(root, "export")]
   : [cli, "import", "--input_file", join(root, "tenant", "tenant.yaml")];
 const r = spawnSync(process.execPath, args, { env: cliEnv, stdio: "inherit", cwd: root });
-process.exit(r.status ?? 1);
+if (r.status !== 0 || mode !== "import") process.exit(r.status ?? 1);
+
+// After a deploy: make app ↔ connection match tenant.yaml (the Deploy CLI doesn't switch apps off) and check the plan.
+const { enforce } = await import("./connections.mjs");
+const tokenRes = await fetch(`https://${env.AUTH0_DOMAIN}/oauth/token`, {
+  method: "POST", headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ grant_type: "client_credentials", client_id: env.AUTH0_DEPLOY_CLIENT_ID,
+    client_secret: env.AUTH0_DEPLOY_CLIENT_SECRET, audience: `https://${env.AUTH0_DOMAIN}/api/v2/` }),
+});
+if (!tokenRes.ok) { console.error("Could not get a Management API token for the connection check"); process.exit(1); }
+try {
+  await enforce({ domain: env.AUTH0_DOMAIN, token: (await tokenRes.json()).access_token, tenantFile: join(root, "tenant", "tenant.yaml") });
+} catch (e) {
+  console.error(String(e.message ?? e));
+  process.exit(1);
+}
 
 /** Values that differ per tenant (dev / staging / prod), written as @@NAME@@ (lists) in tenant.yaml. Comma-separated in .env. */
 function keywords(e) {

@@ -275,6 +275,20 @@ databases:
       password_complexity_options:
         min_length: 12
 
+connections:
+  # Auth0's default Google login (shared dev keys) is switched on for every new app by Auth0 itself. Staff must never
+  # use it (D-167): enabled for no app here; the website (guest-web) gets Google with the resort's own keys in 2.0-I6.
+  # Found in the I5 live test: a Google sign-in on the staff page (refused by the staff-login Action).
+  - name: google-oauth2
+    strategy: google-oauth2
+    enabled_clients: []
+    options:
+      email: true
+      profile: true
+      scope:
+        - email
+        - profile
+
 # MFA (D-190): TOTP for ADMIN and MANAGER (enforced per role by the post-login Action in 2.0-I3). The phone factor
 # (WhatsApp OTP for other staff) is switched on with the custom phone provider in 2.0-I6.
 guardianFactors:

@@ -1,8 +1,8 @@
 # web — Staff ERP (React + TypeScript + Vite)
 
-- **Responsibility:** employee sign-in (ERP sign-in page → Keycloak hosted login, code flow + PKCE via `keycloak-js`), session handling (tokens in memory, refresh before expiry, one retry after a 401, sign-in again on a second 401, 403 → "no access"), dashboard built from `GET /api/v1/me`, sign-out (ends the Keycloak session). Menus are visibility only; the backend enforces access.
-- **Port (dev):** 5173 (fixed; it's the only origin the Keycloak client accepts in dev).
-- **Stack:** React 19.3.1, TypeScript 7.0.2, Vite 8.3.8, Vitest 5.1.0 + Testing Library + jsdom, oxlint, keycloak-js 26.2.5 (D-115).
+- **Responsibility:** employee sign-in (ERP sign-in page → **Auth0** hosted login since 2.0-I5, code flow + PKCE via `@auth0/auth0-spa-js`, OTP per role; refusal reason shown on the sign-in page; risky actions → OTP sign-in on 401 `STEP_UP_REQUIRED`), session handling (tokens in memory, refresh before expiry, one retry after a 401, sign-in again on a second 401, 403 → "no access"), dashboard built from `GET /api/v1/me`, sign-out (ends the Auth0 session). Menus are visibility only; the backend enforces access.
+- **Port (dev):** 5173 (fixed; an allowed origin of the Auth0 erp-web app in dev, with http://localhost:8088 through Caddy). Start with `npx vite --host 127.0.0.1` so Caddy can reach it.
+- **Stack:** React 19.3.1, TypeScript 7.0.2, Vite 8.3.8, Vitest 5.1.0 + Testing Library + jsdom, oxlint, @auth0/auth0-spa-js 2.30.0 (D-362; keycloak-js removed in 2.0-I5).
 - **Design:** `docs/02-architecture/identity/AUTHENTICATION.md` §5–6.
 
 ## Status (increment 1)
@@ -21,6 +21,6 @@ npm test         # ✅ 18 tests
 npm run build    # ✅ tsc -b + vite build
 npm run dev      # http://localhost:5173/erp/ (needs the infra stack, access-service and api-gateway running)
 ```
-Settings (not secrets; copy `.env.example` to `.env.local` only to change them): `VITE_API_URL` (gateway, default `http://localhost:8082`), `VITE_KEYCLOAK_URL`, `VITE_KEYCLOAK_REALM`, `VITE_KEYCLOAK_CLIENT_ID`.
+Settings (not secrets; copy `.env.example` to `.env.local` only to change them): `VITE_API_URL` (**leave empty**: same origin), `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID` (erp-web's Client ID).
 
-`index.html` sets a Content-Security-Policy that only allows the app itself, the gateway and Keycloak. Update it together with the URLs for staging/production.
+`index.html` sets a Content-Security-Policy that allows the app itself, the gateway and the Auth0 tenant (`%VITE_AUTH0_DOMAIN%`, filled in by Vite) plus `worker-src blob:` for the SDK (D-376); `src/csp.test.ts` guards it.

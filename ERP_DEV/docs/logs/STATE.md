@@ -1,7 +1,7 @@
 # Project State
-Updated: 2026-12-02T16:48:16+05:30
-Phase: **2, Wave 1** (laptop only; Auth0 dev tenant, D-361). Merged into develop: 2.6a-L0, 2.10-N1, 2.0-I1 (v0.2.0), 2.0-I3. Integration branch `feature/2.0-auth0` (D-368): 2.0-I2 merged; **2.0-I4a built and tested (this branch)**. 2.7a-M0 skipped for now.
-Branch: `feature/2.0-I4-access-auth0` → PR into `feature/2.0-auth0`. D: drive was unstable on 2026-12-02 (memory note).
+Updated: 2026-12-02T18:53:19+05:30
+Phase: **2, Wave 1** (laptop only; Auth0 dev tenant `goldenhills-dev.us.auth0.com`, D-361). On develop: 2.6a-L0, 2.10-N1, 2.0-I1 (v0.2.0), 2.0-I3. Integration branch `feature/2.0-auth0` (D-368): I2, I4a merged; **I5 staff web on Auth0 done and proven live (staff sign-in end to end)**. Next: I6 members/website (needed before develop, D-368), I4b. **Read docs/logs/LESSONS.md and the plan before decisions.**
+Branch: `feature/2.0-I5-web-auth0` → PR into `feature/2.0-auth0`. Running locally: compose (postgres, redis, mailpit, keycloak, caddy), access-service, api-gateway, lead-service, staff web (vite --host 127.0.0.1).
 
 Done:
 1. S0 housekeeping: commits 9a58edb (mobile/HTTPS), 4dee064 (role cards + Employees UI), 4772b89 (landing page = Ritvik 2c164d9 + local map fix), f22f828 (logs). Hard delete reverted (D-125).
@@ -53,7 +53,7 @@ Done:
 31. ADR-004 Data & Platform (Proposed; Part D open: Q-136…Q-138) + CMS content rules in 2.9 (D-188), docs only, uncommitted.
 
 Next action:
-000000. Next on `feature/2.0-auth0`: **2.0-I4b** (PATCH edit employee, Reset OTP, PASSWORD_SET/INVITE_EXPIRED, readable audit app names), then **I5** staff web on @auth0/auth0-spa-js, **I6** website + guests (Google first; WhatsApp OTP when Q-202 arrives). Token format: issuer `https://goldenhills-dev.us.auth0.com/`, aud `erp-api`/`guest-api`, azp allow-lists (D-369), roles `https://goldenhills/roles`, `permissions`.
+000000. Next on `feature/2.0-auth0`: **2.0-I6** website + members on Auth0 (Google with resort keys first; WhatsApp OTP when Q-202 arrives) → then the integration branch can merge into develop (D-368); **2.0-I4b** (PATCH edit, Reset OTP, PASSWORD_SET/INVITE_EXPIRED, audit app names). Ask Ashish: ERP_WEB_URL/ERP_WEB_ORIGIN in ERP_DEV/.env still ngrok; Google Fonts CSP.
    Open: Q-203 consent text (client), Q-204 keycloak-extension CI log + "Dependency graph", Q-207 repo private, Q-090 Auth0 paid plan (needs password-advanced-options), trial end date (R-033), VPS details.
 00000. **Execution plan approved 2026-11-30** (`docs/03-phases/phase-2/PHASE-2-EXECUTION-PLAN.md`, D-347). Execution starts later, when Ashish says so: Wave 0 with `feature/2.6a-L0-inquiry-intake` from `develop`. Approved 2026-11-30: 2.6a, 2.7a, 2.11, ADR-004 Accepted, libraries (D-343, D-344).
 0000. **Client documents (docs/05-client, HTML sources; PDFs git-ignored, rebuild with Chrome headless print-to-pdf):** credentials checklist, registration-team guide, requirements questions. WhatsApp OTP replaces email OTP (D-342, CR-006, Q-199…Q-202). Next: send the checklists to the client.
