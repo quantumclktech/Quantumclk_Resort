@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to the Golden Hills Resort ERP. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow semantic versioning (`0.x` until production go-live, `1.0.0` at go-live). Details per change are in `ERP_DEV/docs/logs/DEVLOG.md` and `DECISIONS.md`.
+
+## [0.2.0] - 2026-12-02
+
+First tagged release. Phase 1 (staff sign-in, employees, Loyalty Membership, Sales Performance) is the baseline and is described in `ERP_DEV/docs/03-phases/phase-1/`.
+
+### Added
+- **Website inquiry intake** (2.6a-L0, SOW ERP-01/ERP-04): `POST /api/v1/portal/inquiries` and `GET /api/v1/portal/inquiries/me` in lead-service; inquiry types STAY, GROUP_EVENT, MEMBERSHIP, GENERAL; required consent; honeypot; a repeat from the same guest within 24 hours joins the open lead; gap-free references `GHR-L-000001`; acknowledgement email to the guest.
+- Gateway: visitor IP from `X-Forwarded-For` at `TRUSTED_PROXY_HOPS`; limit of 5 inquiries per visitor IP per 10 minutes, refused if Redis is down.
+- Website: consent line and honeypot on the stay form, the room booking card and the membership form; signed-in members are asked for a phone number.
+- Auth0 development tenant as code (2.0-I1): `ERP_DEV/infra/auth0/` (Deploy CLI 9.3.0) with APIs, apps, staff connection, MFA and attack protection. Not yet used by the services (Keycloak stays until 2.0-I8).
+- Decision records ADR-005 (hosting, backups, monitoring, CI/CD) and ADR-006 (Auth0, supersedes ADR-002); module doc `docs/04-modules/leads.md`.
+
+### Changed
+- **Public inquiry API** (D-348): `consent: true` is required and `type` was added; replies no longer contain staff fields (`priority`, `claimedBy`, `slaDeadline` …).
+- The membership page form now sends a real inquiry (it only simulated one before); email is required there.
+- `develop` re-pointed to `main` (D-355).
+
+### Fixed
+- CI: Maven wrappers executable on Linux runners; web Blob test on Node 22; flaky acknowledgement-mail test.
+
+### Removed
+- Unused website components `portal-forms.tsx`, `pre-opening-form.tsx`, `profile-stays.tsx`.
+
+### Upgrade notes
+- `lead_db` migrates to **V2** automatically when lead-service starts (additive; dates and room become optional with per-type checks).
+- Optional new settings: `LEAD_SMTP_HOST`, `LEAD_SMTP_PORT`, `LEAD_CONSENT_NOTICE_VERSION`, `LEAD_ACK_EMAIL_ENABLED`, `TRUSTED_PROXY_HOPS` (2 behind ngrok → Caddy, 1 with Caddy only), `INQUIRY_RATE_LIMIT`, `INQUIRY_RATE_WINDOW`; Auth0 tooling `AUTH0_DOMAIN`, `AUTH0_DEPLOY_CLIENT_ID`, `AUTH0_DEPLOY_CLIENT_SECRET`.
+
+[0.2.0]: https://github.com/quantumclktech/Quantumclk_Resort/releases/tag/v0.2.0

@@ -1,7 +1,7 @@
 # Project State
-Updated: 2026-11-30T22:20:14+05:30
-Phase: **2, Wave 0.** 2.6a-L0 committed (`8f07441`, `6a86449`, not pushed). 2.7a-M0 **skipped by Ashish for now** (M1 waits for it, D-202). **2.10-N1 done: ADR-005 Accepted and committed** on `docs/2.10-N1-hosting-adr`. Execution plan `03-phases/phase-2/PHASE-2-EXECUTION-PLAN.md`.
-Branch: `docs/2.10-N1-hosting-adr` (stacked on `feature/2.6a-L0-inquiry-intake`, which is 2 commits ahead of `develop` = `main` = `3633f1f`, D-355).
+Updated: 2026-12-02T13:10:43+05:30
+Phase: **2, Wave 1 in progress** (laptop only until the VPS arrives; Auth0 dev tenant `goldenhills-dev.us.auth0.com`, D-361). Done and merged into develop: 2.6a-L0, 2.10-N1, 2.0-I1. **Release v0.2.0** (develop → main). 2.7a-M0 skipped for now (M1 waits).
+Branch: `release/0.2.0` → PR into `main`, tag `v0.2.0`, back-merge into `develop`. New work branches start from `develop`.
 
 Done:
 1. S0 housekeeping: commits 9a58edb (mobile/HTTPS), 4dee064 (role cards + Employees UI), 4772b89 (landing page = Ritvik 2c164d9 + local map fix), f22f828 (logs). Hard delete reverted (D-125).
