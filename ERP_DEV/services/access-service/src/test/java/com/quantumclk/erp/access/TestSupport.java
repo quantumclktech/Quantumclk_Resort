@@ -12,6 +12,11 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.mail.javamail.JavaMailSender;
+import com.quantumclk.erp.access.identity.IdentityAdmin;
+import org.mockito.Mockito;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -34,6 +39,32 @@ public class TestSupport {
     public static final String GUEST_APP = "guest-web-test";
     static final RSAKey KEY = generate();
     static final RSAKey OTHER_KEY = generate();
+    /** Shared fakes: no test ever calls Auth0, a mail server or Redis (2.0-I4). */
+    public static final FakeIdentity IDENTITY = new FakeIdentity();
+    public static final RecordingMail MAIL = new RecordingMail();
+    @SuppressWarnings("unchecked")
+    public static final ValueOperations<String, String> REDIS = Mockito.mock(ValueOperations.class);
+
+    @Bean
+    @Primary
+    IdentityAdmin fakeIdentity() {
+        return IDENTITY;
+    }
+
+    @Bean
+    @Primary
+    JavaMailSender recordingMail() {
+        return MAIL;
+    }
+
+    /** Named like Boot's own bean so the real Redis template isn't created; blocklist writes land in {@link #REDIS}. */
+    @Bean
+    @Primary
+    StringRedisTemplate stringRedisTemplate() {
+        StringRedisTemplate t = Mockito.mock(StringRedisTemplate.class);
+        Mockito.when(t.opsForValue()).thenReturn(REDIS);
+        return t;
+    }
 
     @Bean
     @Primary
@@ -77,9 +108,18 @@ public class TestSupport {
      * UUID-shaped until the I4 employee id migration.
      */
     public static JWTClaimsSet.Builder claims(UUID sub, List<String> roles, List<String> permissions) {
+        return claims(sub.toString(), roles, permissions);
+    }
+
+    /**
+     * By default the sign-in includes a fresh OTP ({@code amr} mfa, {@code auth_time} now), so risky actions pass the
+     * step-up check (D-191); override both to test the refusal.
+     */
+    public static JWTClaimsSet.Builder claims(String sub, List<String> roles, List<String> permissions) {
         Instant now = Instant.now();
         return new JWTClaimsSet.Builder()
-                .issuer(ISSUER).subject(sub.toString()).audience("erp-api").claim("azp", STAFF_APP)
+                .issuer(ISSUER).subject(sub).audience("erp-api").claim("azp", STAFF_APP)
+                .claim("amr", List.of("pwd", "mfa")).claim("auth_time", now.getEpochSecond())
                 .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300)))
                 .claim(SecurityConfig.ROLES_CLAIM, roles)
                 .claim("permissions", permissions);

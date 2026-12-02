@@ -14,7 +14,8 @@ import java.util.UUID;
 @Table(name = "employee")
 public class Employee {
     @Id private UUID id;
-    @Column(name = "keycloak_user_id") private UUID keycloakUserId;
+    /** Identity-provider subject (Auth0 "auth0|…", 2.0-I4). The old keycloak_user_id column stays unmapped until I8. */
+    @Column(name = "idp_subject") private String idpSubject;
     @Column(name = "first_name") private String firstName;
     @Column(name = "last_name") private String lastName;
     private String email;
@@ -43,7 +44,7 @@ public class Employee {
         this.status = "PENDING_PROVISIONING"; this.createdBy = actor; this.updatedBy = actor; this.createdAt = now; this.updatedAt = now;
     }
 
-    public void linkKeycloak(UUID keycloakUserId) { this.keycloakUserId = keycloakUserId; }
+    public void linkIdentity(String idpSubject) { this.idpSubject = idpSubject; }
 
     public void setJobRole(String jobRole, UUID actor, Instant now) {
         this.jobRole = jobRole; this.updatedBy = actor; this.updatedAt = now;
@@ -54,7 +55,7 @@ public class Employee {
     }
 
     public UUID getId() { return id; }
-    public UUID getKeycloakUserId() { return keycloakUserId; }
+    public String getIdpSubject() { return idpSubject; }
     public String getFirstName() { return firstName; }
     public String getLastName() { return lastName; }
     public String getEmail() { return email; }

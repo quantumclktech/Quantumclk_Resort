@@ -5,7 +5,6 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -16,9 +15,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Calls guest-service's internal API ({@code /internal/guests/**}, not exposed by the gateway) with access-service's
- * own gh-staff service-account token. That token carries the erp-api permission {@code guests.provision}
- * (KEYCLOAK-SETUP §5.5). Any failure becomes {@link Unavailable}: the membership stays ACTIVE and the account
+ * Calls guest-service's internal API ({@code /internal/guests/**}, not exposed by the gateway) with an Auth0
+ * machine-to-machine token of the access-service app (aud {@code erp-api}, permission {@code guests.provision};
+ * infra/auth0 clientGrants, 2.0-I4). Any failure becomes {@link Unavailable}: the membership stays ACTIVE and the account
  * status shows INVITE_FAILED, with "Resend welcome" as the way out.
  */
 @Component
@@ -35,16 +34,15 @@ public class GuestServiceClient implements GuestAccounts {
     private Instant tokenExpires = Instant.EPOCH;
 
     public GuestServiceClient(@Value("${erp.guest-service.url}") String base,
-                              @Value("${erp.keycloak.admin-url:${erp.keycloak.url}}") String keycloak,
-                              @Value("${erp.keycloak.realm}") String realm,
-                              @Value("${erp.keycloak.admin-client-id}") String clientId,
-                              @Value("${erp.keycloak.admin-client-secret}") String clientSecret) {
+                              @Value("${erp.auth0.issuer}") String issuer,
+                              @Value("${erp.auth0.access-client-id}") String clientId,
+                              @Value("${erp.auth0.access-client-secret}") String clientSecret) {
         SimpleClientHttpRequestFactory f = new SimpleClientHttpRequestFactory();
         f.setConnectTimeout(Duration.ofSeconds(3));
-        f.setReadTimeout(Duration.ofSeconds(30));   // guest-service waits for Keycloak to send the email
+        f.setReadTimeout(Duration.ofSeconds(30));   // guest-service waits for the welcome email to be sent
         this.http = RestClient.builder().requestFactory(f).build();
         this.base = base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
-        this.tokenUrl = keycloak + "/realms/" + realm + "/protocol/openid-connect/token";
+        this.tokenUrl = issuer + "oauth/token";
         this.clientId = clientId;
         this.clientSecret = clientSecret;
     }
@@ -84,11 +82,8 @@ public class GuestServiceClient implements GuestAccounts {
 
     private synchronized String token() {
         if (Instant.now().isBefore(tokenExpires)) return token;
-        var form = new LinkedMultiValueMap<String, String>();
-        form.add("grant_type", "client_credentials");
-        form.add("client_id", clientId);
-        form.add("client_secret", clientSecret);
-        Map<String, Object> t = http.post().uri(tokenUrl).contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form)
+        Map<String, Object> t = http.post().uri(tokenUrl).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("grant_type", "client_credentials", "client_id", clientId, "client_secret", clientSecret, "audience", "erp-api"))
                 .retrieve().body(MAP);
         token = String.valueOf(t.get("access_token"));
         tokenExpires = Instant.now().plusSeconds(((Number) t.get("expires_in")).longValue() - 30);

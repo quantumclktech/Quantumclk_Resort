@@ -37,11 +37,11 @@ class MeEndpointTest {
     @BeforeEach
     void employee() {
         jdbc.update("""
-                INSERT INTO employee (id, keycloak_user_id, first_name, last_name, email, username, mobile_e164,
+                INSERT INTO employee (id, idp_subject, first_name, last_name, email, username, mobile_e164,
                                       job_role, status, created_by, updated_by, created_at, updated_at)
                 VALUES (?, ?, 'Asha', 'Rao', 'asha.rao@example.test', 'asha.rao', '+919800000001',
                         'ADMIN', 'ACTIVE', ?, ?, now(), now())
-                ON CONFLICT (keycloak_user_id) DO NOTHING""",
+                ON CONFLICT (idp_subject) DO NOTHING""",
                 UUID.randomUUID(), ADMIN_SUB, ADMIN_SUB, ADMIN_SUB);
     }
 

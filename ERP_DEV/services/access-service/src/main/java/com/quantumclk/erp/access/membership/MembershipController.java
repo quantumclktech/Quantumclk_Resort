@@ -96,13 +96,7 @@ public class MembershipController {
 
     /** The signed-in employee's ERP record. Without one there is nobody to name as the enrolling executive. */
     static Staff staff(EmployeeRepository employees, JwtAuthenticationToken auth, HttpServletRequest http) {
-        UUID sub;
-        try {
-            sub = UUID.fromString(auth.getToken().getSubject());
-        } catch (IllegalArgumentException e) {
-            sub = null;
-        }
-        Employee e = sub == null ? null : employees.findByKeycloakUserId(sub).orElse(null);
+        Employee e = employees.findByIdpSubject(auth.getToken().getSubject()).orElse(null);
         if (e == null) {
             throw new ApiException(HttpStatus.FORBIDDEN, "NO_EMPLOYEE_RECORD",
                     "Your sign-in has no ERP employee record. Ask an administrator to add you under Employees.");

@@ -31,7 +31,9 @@ curl -s localhost:8091/api/v1/me              # ✅ 401 {"code":"AUTH_REQUIRED",
 | `ACCESS_DB_URL` | `jdbc:postgresql://localhost:5433/access_db` |
 | `ACCESS_DB_USER` / `ACCESS_DB_PASSWORD` | `access_svc` / — (required) |
 | `AUTH0_DOMAIN`, `AUTH0_ERP_WEB_CLIENT_ID`, `AUTH0_GUEST_WEB_CLIENT_ID` | dev tenant / empty | Token checks (Auth0, 2.0-I2; `azp` allow-lists D-369) |
-| `KEYCLOAK_URL` / `KEYCLOAK_REALM` | `http://localhost:8081` / `gh-staff` | Keycloak Admin API for employee accounts, until 2.0-I4 |
+| `AUTH0_ACCESS_SVC_CLIENT_ID` / `AUTH0_ACCESS_SVC_CLIENT_SECRET` | empty | Auth0 machine app `access-service`: employee accounts (Management API) and the token for guest-service `/internal` (2.0-I4) |
+| `ACCESS_SMTP_HOST` / `ACCESS_SMTP_PORT` | `localhost` / `1025` (Mailpit) | Invite email (D-371); `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS`, `SMTP_FROM` shared |
+| `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | `localhost` / `6379` / empty | Gateway blocklist write on deactivation (D-370) |
 | `PORT` | `8091` |
 
 ## S5: employee onboarding (built)
@@ -45,3 +47,12 @@ curl -s localhost:8091/api/v1/me              # ✅ 401 {"code":"AUTH_REQUIRED",
 - `PATCH /{id}/status {active, reason}`, `POST /{id}/resend-invite` (`employees.manage`); `PUT /{id}/role {role, reason}` (`roles.assign`); `GET /api/v1/admin/audit` (`audit.read`).
 - Order is Keycloak first (disable + logout / role swap + logout), then the database. Guards: self, last admin (advisory lock), reason required, resend 3/hour.
 - Tests: 26 (`AccountManagementTest` shares the real Keycloak/Mailpit stack with `EmployeeOnboardingTest` via `KeycloakStack`).
+
+## 2.0-I4a: employee accounts on Auth0 (2026-12-02, on `feature/2.0-auth0`)
+- `identity/IdentityAdmin` (interface) + `identity/Auth0Admin` (Management API, client credentials, JDK HttpClient on HTTP/1.1 because the API needs PATCH). Calls and minimal permissions proven against the dev tenant (I4 spike). Replaces `KeycloakAdmin`/`KeycloakAdminClient` (the Keycloak notes above describe Phase 1).
+- Create: Auth0 user in `staff-db` (random unknown password, unverified) → role → **72-hour password-change ticket** → **our invite email** (`InviteMailer`; Golden Hills wording, Mailpit in dev). Adoption on conflict only by the same email and only if no other employee is linked.
+- Status: `ACTIVE` once Auth0 counts a login (first login includes the OTP enrolment).
+- Deactivate: `blocked` + `app_metadata.erp_status=DISABLED` + sessions and refresh tokens revoked + gateway blocklist `erp:blocklist:<sub>` (6 min). Deactivate/reactivate and role change need an OTP from the last 5 minutes (`StepUp`, 401 `STEP_UP_REQUIRED`).
+- Employees are linked by `employee.idp_subject` (V5; `keycloak_user_id` stays unused until I8). Existing dev employees have no subject yet: use **Retry** to create/adopt their Auth0 account.
+- Tests: 90 (`Auth0AdminTest` on WireMock; the flow tests use `FakeIdentity` + recorded mail + fake Redis; no Keycloak container, about 1.5 min).
+

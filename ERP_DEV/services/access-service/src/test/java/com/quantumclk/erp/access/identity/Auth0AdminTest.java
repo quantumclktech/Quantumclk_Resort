@@ -1,0 +1,148 @@
+package com.quantumclk.erp.access.identity;
+
+import com.github.tomakehurst.wiremock.WireMockServer;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.*;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * The Auth0 Management API calls access-service makes (2.0-I4), against a WireMock stand-in for the tenant. The same
+ * calls were run against the real dev tenant with the app's minimal permissions in the I4 spike (DEVLOG 2026-12-02).
+ */
+class Auth0AdminTest {
+
+    static WireMockServer auth0;
+    Auth0Admin admin;
+
+    @BeforeAll
+    static void start() {
+        auth0 = new WireMockServer(wireMockConfig().dynamicPort());
+        auth0.start();
+    }
+
+    @AfterAll
+    static void stop() {
+        auth0.stop();
+    }
+
+    @BeforeEach
+    void setUp() {
+        auth0.resetAll();
+        auth0.stubFor(post("/oauth/token").willReturn(okJson("{\"access_token\":\"mgmt-token\",\"expires_in\":86400}")));
+        admin = new Auth0Admin(auth0.baseUrl() + "/", "access-svc", "s3cret", "http://localhost:8088/erp/");
+    }
+
+    @Test
+    void createsTheStaffAccountWithoutAuth0SendingAnything() {
+        auth0.stubFor(post("/api/v2/users").willReturn(okJson("{\"user_id\":\"auth0|abc\"}")));
+
+        assertThat(admin.createUser(new IdentityAdmin.NewUser("ravi@example.test", "Ravi", "Kumar"))).isEqualTo("auth0|abc");
+
+        auth0.verify(postRequestedFor(urlEqualTo("/oauth/token"))
+                .withRequestBody(matchingJsonPath("$.grant_type", equalTo("client_credentials")))
+                .withRequestBody(matchingJsonPath("$.audience", equalTo(auth0.baseUrl() + "/api/v2/"))));
+        auth0.verify(postRequestedFor(urlEqualTo("/api/v2/users"))
+                .withHeader("Authorization", equalTo("Bearer mgmt-token"))
+                .withRequestBody(matchingJsonPath("$.connection", equalTo("staff-db")))
+                .withRequestBody(matchingJsonPath("$.email", equalTo("ravi@example.test")))
+                .withRequestBody(matchingJsonPath("$.email_verified", equalTo("false")))
+                .withRequestBody(matchingJsonPath("$.verify_email", equalTo("false")))
+                .withRequestBody(matchingJsonPath("$.app_metadata.erp_status", equalTo("INVITED")))
+                .withRequestBody(matchingJsonPath("$.password")));
+    }
+
+    @Test
+    void anExistingEmailIsAConflict() {
+        auth0.stubFor(post("/api/v2/users").willReturn(aResponse().withStatus(409).withBody("{\"message\":\"The user already exists.\"}")));
+        assertThatThrownBy(() -> admin.createUser(new IdentityAdmin.NewUser("x@example.test", "X", "Y")))
+                .isInstanceOf(IdentityAdmin.Conflict.class);
+    }
+
+    @Test
+    void findsOnlyDatabaseAccountsByEmail() {
+        auth0.stubFor(get(urlPathEqualTo("/api/v2/users-by-email")).withQueryParam("email", equalTo("a@example.test"))
+                .willReturn(okJson("""
+                        [{"user_id":"google-oauth2|1","email":"a@example.test"},
+                         {"user_id":"auth0|7","email":"a@example.test","email_verified":true,"logins_count":3}]""")));
+        IdentityAdmin.UserState u = admin.findByEmail("a@example.test").orElseThrow();
+        assertThat(u.id()).isEqualTo("auth0|7");
+        assertThat(u.loginsCount()).isEqualTo(3);
+        assertThat(u.enabled()).isTrue();
+    }
+
+    @Test
+    void assignsARoleByItsIdLookedUpOnce() {
+        auth0.stubFor(get(urlPathEqualTo("/api/v2/roles")).withQueryParam("name_filter", equalTo("SALES_EXECUTIVE"))
+                .willReturn(okJson("[{\"id\":\"rol_SE\",\"name\":\"SALES_EXECUTIVE\"}]")));
+        auth0.stubFor(post(urlPathMatching("/api/v2/users/.+/roles")).willReturn(aResponse().withStatus(204)));
+
+        admin.assignRole("auth0|abc", "SALES_EXECUTIVE");
+        admin.assignRole("auth0|def", "SALES_EXECUTIVE");
+
+        auth0.verify(1, getRequestedFor(urlPathEqualTo("/api/v2/roles")));
+        auth0.verify(2, postRequestedFor(urlPathMatching("/api/v2/users/.+/roles"))
+                .withRequestBody(equalToJson("{\"roles\":[\"rol_SE\"]}")));
+    }
+
+    @Test
+    void theSetupLinkIsASingleUse72HourTicketBackToTheErpSignIn() {
+        auth0.stubFor(post("/api/v2/tickets/password-change").willReturn(okJson("{\"ticket\":\"https://tenant/lo/reset?ticket=T1\"}")));
+
+        assertThat(admin.setupLink("auth0|abc", "ravi@example.test")).isEqualTo("https://tenant/lo/reset?ticket=T1");
+
+        auth0.verify(postRequestedFor(urlEqualTo("/api/v2/tickets/password-change"))
+                .withRequestBody(matchingJsonPath("$.user_id", equalTo("auth0|abc")))
+                .withRequestBody(matchingJsonPath("$.ttl_sec", equalTo("259200")))
+                .withRequestBody(matchingJsonPath("$.mark_email_as_verified", equalTo("true")))
+                .withRequestBody(matchingJsonPath("$.result_url", equalTo("http://localhost:8088/erp/?login_hint=ravi@example.test"))));
+    }
+
+    @Test
+    void deactivationBlocksMarksDisabledAndEndsSessions() {
+        auth0.stubFor(patch(urlPathMatching("/api/v2/users/.+")).willReturn(okJson("{}")));
+        auth0.stubFor(delete(urlPathMatching("/api/v2/users/.+/(sessions|refresh-tokens)")).willReturn(aResponse().withStatus(202)));
+
+        admin.setEnabled("auth0|abc", false);
+        admin.logout("auth0|abc");
+
+        auth0.verify(patchRequestedFor(urlPathMatching("/api/v2/users/.+"))
+                .withRequestBody(matchingJsonPath("$.blocked", equalTo("true")))
+                .withRequestBody(matchingJsonPath("$.app_metadata.erp_status", equalTo("DISABLED"))));
+        auth0.verify(deleteRequestedFor(urlPathMatching("/api/v2/users/.+/sessions")));
+        auth0.verify(deleteRequestedFor(urlPathMatching("/api/v2/users/.+/refresh-tokens")));
+    }
+
+    @Test
+    void roleChangeRemovesOtherJobRolesThenAddsTheNewOne() {
+        auth0.stubFor(get(urlPathMatching("/api/v2/users/.+/roles")).willReturn(okJson("""
+                [{"id":"rol_M","name":"MANAGER"},{"id":"rol_X","name":"SOMETHING_ELSE"}]""")));
+        auth0.stubFor(delete(urlPathMatching("/api/v2/users/.+/roles")).willReturn(aResponse().withStatus(204)));
+        auth0.stubFor(get(urlPathEqualTo("/api/v2/roles")).willReturn(okJson("[{\"id\":\"rol_SE\",\"name\":\"SALES_EXECUTIVE\"}]")));
+        auth0.stubFor(post(urlPathMatching("/api/v2/users/.+/roles")).willReturn(aResponse().withStatus(204)));
+
+        admin.replaceJobRole("auth0|abc", "SALES_EXECUTIVE", List.of("ADMIN", "MANAGER", "SALES_EXECUTIVE"));
+
+        auth0.verify(deleteRequestedFor(urlPathMatching("/api/v2/users/.+/roles")).withRequestBody(equalToJson("{\"roles\":[\"rol_M\"]}")));
+        auth0.verify(postRequestedFor(urlPathMatching("/api/v2/users/.+/roles")).withRequestBody(equalToJson("{\"roles\":[\"rol_SE\"]}")));
+    }
+
+    @Test
+    void outagesAndRefusedTokensAreUnavailableAndTheTokenIsFetchedAgain() {
+        auth0.stubFor(get(urlPathMatching("/api/v2/users/.+")).willReturn(aResponse().withStatus(503)));
+        assertThatThrownBy(() -> admin.getUser("auth0|abc")).isInstanceOf(IdentityAdmin.Unavailable.class);
+
+        auth0.stubFor(get(urlPathMatching("/api/v2/users/.+")).willReturn(aResponse().withStatus(401)));
+        assertThatThrownBy(() -> admin.getUser("auth0|abc")).isInstanceOf(IdentityAdmin.Unavailable.class);
+        auth0.stubFor(get(urlPathMatching("/api/v2/users/.+")).willReturn(okJson("{\"user_id\":\"auth0|abc\",\"blocked\":true}")));
+        assertThat(admin.getUser("auth0|abc").orElseThrow().enabled()).isFalse();
+        auth0.verify(2, postRequestedFor(urlEqualTo("/oauth/token")));   // a new token after the 401
+    }
+}

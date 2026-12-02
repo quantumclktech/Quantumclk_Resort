@@ -1,5 +1,7 @@
 package com.quantumclk.erp.access.employee;
 
+import com.quantumclk.erp.access.security.StepUp;
+
 
 import com.quantumclk.erp.access.employee.AuditLog.Actor;
 import com.quantumclk.erp.access.employee.EmployeeService.CreateCommand;
@@ -56,11 +58,13 @@ public class EmployeeController {
     private final EmployeeService service;
     private final AccountService accounts;
     private final EmployeeRepository employees;
+    private final StepUp stepUp;
 
-    EmployeeController(EmployeeService service, AccountService accounts, EmployeeRepository employees) {
+    EmployeeController(EmployeeService service, AccountService accounts, EmployeeRepository employees, StepUp stepUp) {
         this.service = service;
         this.accounts = accounts;
         this.employees = employees;
+        this.stepUp = stepUp;
     }
 
     @PostMapping
@@ -76,7 +80,7 @@ public class EmployeeController {
         if (panProblem != null) throw new FieldErrorsException(Map.of("pan", panProblem));
         var result = service.create(new CreateCommand(r.firstName(), r.lastName(), r.email(), r.username(), r.mobile(),
                 JobRole.SALES_EXECUTIVE, Boolean.TRUE.equals(r.whatsappOptIn()), pan), actor(auth, http), key);
-        // 201 when Keycloak is set up; 202 when it is still pending (AUTHENTICATION §10 F1/F2).
+        // 201 when the identity account is set up; 202 when it is still pending (AUTHENTICATION §10 F1/F2).
         return ResponseEntity.status(result.provisioned() ? HttpStatus.CREATED : HttpStatus.ACCEPTED).body(result.employee());
     }
 
@@ -105,6 +109,7 @@ public class EmployeeController {
     @org.springframework.web.bind.annotation.PatchMapping("/{id}/status")
     @PreAuthorize("hasAuthority('PERM_employees.manage')")
     EmployeeView status(@PathVariable UUID id, @Valid @RequestBody StatusRequest r, JwtAuthenticationToken auth, HttpServletRequest http) {
+        stepUp.require(auth.getToken());   // risky: needs an OTP from the last 5 minutes (D-191)
         return accounts.setActive(id, r.active(), r.reason(), actor(auth, http));
     }
 
@@ -120,14 +125,15 @@ public class EmployeeController {
         // D-138: no promotions to Manager or Administrator from the ERP; moving someone to Sales Executive is allowed.
         if (r.role() != JobRole.SALES_EXECUTIVE)
             throw new ApiException(HttpStatus.FORBIDDEN, "ROLE_NOT_ALLOWED", "Employees can only be given the Sales Executive role.");
+        stepUp.require(auth.getToken());   // risky: needs an OTP from the last 5 minutes (D-191)
         return accounts.changeRole(id, r.role(), r.reason(), actor(auth, http));
     }
 
-    /** The acting employee's ERP id when known (it goes into created_by/updated_by), else the Keycloak subject. */
+    /** The acting employee (ERP id + username for created_by/updated_by and the audit); unknown subjects keep their sub. */
     Actor actor(JwtAuthenticationToken auth, HttpServletRequest http) {
-        UUID sub = UUID.fromString(auth.getToken().getSubject());
-        UUID id = employees.findByKeycloakUserId(sub).map(Employee::getId).orElse(sub);
-        String label = auth.getToken().getClaimAsString("preferred_username");
-        return new Actor(id, label != null ? label : sub.toString(), http.getRemoteAddr());
+        String sub = auth.getToken().getSubject();
+        return employees.findByIdpSubject(sub)
+                .map(e -> new Actor(e.getId(), e.getUsername(), http.getRemoteAddr()))
+                .orElseGet(() -> new Actor(null, sub, http.getRemoteAddr()));
     }
 }

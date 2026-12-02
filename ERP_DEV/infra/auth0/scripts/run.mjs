@@ -56,6 +56,8 @@ process.exit(r.status ?? 1);
 function keywords(e) {
   const list = (name, fallback) => (e[name] || fallback).split(",").map((x) => x.trim()).filter(Boolean);
   return {
+    // String keyword (##AUTH0_DOMAIN##): the Management API audience is https://<domain>/api/v2/.
+    AUTH0_DOMAIN: e.AUTH0_DOMAIN,
     // Staff ERP: sign-in callback and logout return URLs (the app lives under /erp/), and the browser origins.
     ERP_WEB_URLS: list("AUTH0_ERP_WEB_URLS", "http://localhost:5173/erp/,http://localhost:8088/erp/"),
     ERP_WEB_ORIGINS: list("AUTH0_ERP_WEB_ORIGINS", "http://localhost:5173,http://localhost:8088"),

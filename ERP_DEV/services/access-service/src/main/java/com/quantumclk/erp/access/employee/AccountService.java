@@ -1,7 +1,9 @@
 package com.quantumclk.erp.access.employee;
 
 import com.quantumclk.erp.access.employee.AuditLog.Actor;
-import com.quantumclk.erp.access.keycloak.KeycloakAdmin;
+import com.quantumclk.erp.access.identity.Blocklist;
+import com.quantumclk.erp.access.identity.IdentityAdmin;
+import com.quantumclk.erp.access.identity.InviteMailer;
 import com.quantumclk.erp.access.web.ApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -15,8 +17,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Account management after onboarding (AUTHENTICATION §7). Order is always Keycloak first, then the ERP row:
- * if Keycloak fails nothing changes (fail closed); if the DB fails afterwards, the status sync repairs it.
+ * Account management after onboarding (AUTHENTICATION §7). Order is always the identity provider (Auth0) first, then the
+ * ERP row: if Auth0 fails nothing changes (fail closed); if the DB fails afterwards, the status sync repairs it.
  */
 @Service
 public class AccountService {
@@ -25,14 +27,19 @@ public class AccountService {
     private static final List<String> JOB_ROLES = Arrays.stream(JobRole.values()).map(Enum::name).toList();
 
     private final EmployeeRepository employees;
-    private final KeycloakAdmin keycloak;
+    private final IdentityAdmin identity;
+    private final InviteMailer invites;
+    private final Blocklist blocklist;
     private final AuditLog audit;
     private final TransactionTemplate tx;
     private final JdbcTemplate jdbc;
 
-    AccountService(EmployeeRepository employees, KeycloakAdmin keycloak, AuditLog audit, TransactionTemplate tx, JdbcTemplate jdbc) {
+    AccountService(EmployeeRepository employees, IdentityAdmin identity, InviteMailer invites, Blocklist blocklist, AuditLog audit,
+                   TransactionTemplate tx, JdbcTemplate jdbc) {
         this.employees = employees;
-        this.keycloak = keycloak;
+        this.identity = identity;
+        this.invites = invites;
+        this.blocklist = blocklist;
         this.audit = audit;
         this.tx = tx;
         this.jdbc = jdbc;
@@ -43,16 +50,17 @@ public class AccountService {
         return tx.execute(s -> {
             guardAdmins();
             Employee e = locked(id);
-            UUID kc = linked(e);
+            String kc = linked(e);
             if (!active) {
                 if (e.getId().equals(actor.id())) throw conflict("You can't deactivate your own account.");
                 if ("ADMIN".equals(e.getJobRole()) && otherUsableAdmins(e.getId()) == 0)
                     throw conflict("This is the last active administrator; add another one first.");
-                upstream(() -> { keycloak.setEnabled(kc, false); keycloak.logout(kc); });
+                upstream(() -> { identity.setEnabled(kc, false); identity.logout(kc); });
+                blocklist.add(kc); // the last access token stops working at once (D-370)
                 return change(e, "DISABLED", reason, "EMPLOYEE_DEACTIVATED", actor);
             }
-            upstream(() -> keycloak.setEnabled(kc, true));
-            String next = upstream(() -> keycloak.getUser(kc)).map(u -> EmployeeService.derive("INVITED", u)).orElse("INVITED");
+            upstream(() -> identity.setEnabled(kc, true));
+            String next = upstream(() -> identity.getUser(kc)).map(u -> EmployeeService.derive("INVITED", u)).orElse("INVITED");
             return change(e, next, reason, "EMPLOYEE_REACTIVATED", actor);
         });
     }
@@ -61,7 +69,7 @@ public class AccountService {
         // The transaction returns the outcome; the error is thrown after commit so the INVITE_EMAIL_FAILED status is kept.
         Object outcome = tx.execute(s -> {
             Employee e = locked(id);
-            UUID kc = linked(e);
+            String kc = linked(e);
             if (!List.of("INVITED", "INVITE_EMAIL_FAILED").contains(e.getStatus()))
                 throw conflict("Only employees who haven't finished setting up can get a new invite.");
             Integer recent = jdbc.queryForObject("""
@@ -70,8 +78,9 @@ public class AccountService {
             if (recent != null && recent >= RESEND_LIMIT_PER_HOUR)
                 throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED", "Invite already resent 3 times in the last hour.");
             try {
-                upstream(() -> keycloak.sendSetupEmail(kc));
-            } catch (KeycloakAdmin.EmailFailed ex) {
+                String link = upstream(() -> identity.setupLink(kc, e.getEmail()));
+                invites.send(e.getEmail(), e.getFirstName(), e.getJobRole(), actor.label(), link);
+            } catch (IdentityAdmin.EmailFailed ex) {
                 change(e, "INVITE_EMAIL_FAILED", "Invite email could not be sent", "EMPLOYEE_INVITE_FAILED", actor);
                 return Boolean.FALSE;
             }
@@ -87,15 +96,15 @@ public class AccountService {
         return tx.execute(s -> {
             guardAdmins();
             Employee e = locked(id);
-            UUID kc = linked(e);
+            String kc = linked(e);
             if (role.name().equals(e.getJobRole())) return EmployeeView.of(e);
             if ("ADMIN".equals(e.getJobRole())) {
                 if (e.getId().equals(actor.id())) throw conflict("You can't remove your own administrator role.");
                 if (otherUsableAdmins(e.getId()) == 0) throw conflict("This is the last active administrator; add another one first.");
             }
             upstream(() -> {
-                keycloak.replaceJobRole(kc, role.name(), JOB_ROLES);
-                keycloak.logout(kc); // new permissions take effect at the next sign-in instead of in up to 5 minutes
+                identity.replaceJobRole(kc, role.name(), JOB_ROLES);
+                identity.logout(kc); // new permissions take effect at the next sign-in instead of in up to 5 minutes
             });
             String before = e.getJobRole();
             e.setJobRole(role.name(), actor.idOrNil(), Instant.now());
@@ -121,9 +130,9 @@ public class AccountService {
         return employees.lockById(id).orElseThrow(() -> conflict("This employee is being updated right now; try again."));
     }
 
-    private static UUID linked(Employee e) {
-        if (e.getKeycloakUserId() == null) throw conflict("This employee's account isn't set up yet; use Retry first.");
-        return e.getKeycloakUserId();
+    private static String linked(Employee e) {
+        if (e.getIdpSubject() == null) throw conflict("This employee's account isn't set up yet; use Retry first.");
+        return e.getIdpSubject();
     }
 
     private EmployeeView change(Employee e, String status, String reason, String action, Actor actor) {
@@ -150,7 +159,7 @@ public class AccountService {
     private static <T> T upstream(java.util.function.Supplier<T> s) {
         try {
             return s.get();
-        } catch (KeycloakAdmin.Unavailable e) {
+        } catch (IdentityAdmin.Unavailable e) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "UPSTREAM_FAILED", "The identity system is unavailable; nothing was changed. Try again.");
         }
     }

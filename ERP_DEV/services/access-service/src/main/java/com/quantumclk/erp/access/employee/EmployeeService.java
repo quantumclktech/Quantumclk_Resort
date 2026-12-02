@@ -3,8 +3,9 @@ package com.quantumclk.erp.access.employee;
 import com.quantumclk.erp.access.membership.IdentityNumbers;
 
 import com.quantumclk.erp.access.employee.AuditLog.Actor;
-import com.quantumclk.erp.access.keycloak.KeycloakAdmin;
-import com.quantumclk.erp.access.keycloak.KeycloakAdmin.UserState;
+import com.quantumclk.erp.access.identity.IdentityAdmin;
+import com.quantumclk.erp.access.identity.IdentityAdmin.UserState;
+import com.quantumclk.erp.access.identity.InviteMailer;
 import com.quantumclk.erp.access.web.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,7 +30,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Workflow 1 — admin-driven onboarding (AUTHENTICATION §4, §7, §10). The ERP row is saved first, then Keycloak is
+ * Workflow 1 — admin-driven onboarding (AUTHENTICATION §4, §7, §10). The ERP row is saved first, then the identity provider (Auth0, 2.0-I4) is
  * provisioned step by step; every step can be repeated, so failures leave a visible status and a retry path.
  */
 @Service
@@ -46,18 +47,20 @@ public class EmployeeService {
     public record Result(EmployeeView employee, boolean provisioned) { }
 
     private final EmployeeRepository employees;
-    private final KeycloakAdmin keycloak;
+    private final IdentityAdmin identity;
+    private final InviteMailer invites;
     private final AuditLog audit;
     private final TransactionTemplate tx;
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
     private final IdentityNumbers ids;
 
-    EmployeeService(EmployeeRepository employees, KeycloakAdmin keycloak, AuditLog audit, TransactionTemplate tx,
+    EmployeeService(EmployeeRepository employees, IdentityAdmin identity, InviteMailer invites, AuditLog audit, TransactionTemplate tx,
                     JdbcTemplate jdbc, JsonMapper json, IdentityNumbers ids) {
         this.ids = ids;
         this.employees = employees;
-        this.keycloak = keycloak;
+        this.identity = identity;
+        this.invites = invites;
         this.audit = audit;
         this.tx = tx;
         this.jdbc = jdbc;
@@ -100,7 +103,7 @@ public class EmployeeService {
     }
 
     /**
-     * Brings Keycloak in line with the ERP row: create (or adopt) the user, map the role, send the setup email.
+     * Brings the identity provider in line with the ERP row: create (or adopt) the user, give the role, email the setup link.
      * Holds a row lock that other instances skip, so the sync job and a retry never work on the same employee at once.
      */
     public void provision(UUID id, Actor actor) {
@@ -108,31 +111,31 @@ public class EmployeeService {
             if (!List.of("PENDING_PROVISIONING", "INVITE_EMAIL_FAILED").contains(e.getStatus())) return;
             String before = e.getStatus();
             try {
-                if (e.getKeycloakUserId() == null) e.linkKeycloak(createOrAdopt(e));
-                keycloak.assignRealmRole(e.getKeycloakUserId(), e.getJobRole());
-                keycloak.sendSetupEmail(e.getKeycloakUserId());
+                if (e.getIdpSubject() == null) e.linkIdentity(createOrAdopt(e));
+                identity.assignRole(e.getIdpSubject(), e.getJobRole());
+                invites.send(e.getEmail(), e.getFirstName(), e.getJobRole(), actor.label(), identity.setupLink(e.getIdpSubject(), e.getEmail()));
                 e.setStatus("INVITED", null, actor.idOrNil(), Instant.now());
                 audit.record(actor, "EMPLOYEE_INVITED", id, Map.of("status", before), Map.of("status", "INVITED"), null, true);
-            } catch (KeycloakAdmin.EmailFailed ex) {
+            } catch (IdentityAdmin.EmailFailed ex) {
                 e.setStatus("INVITE_EMAIL_FAILED", "Invite email could not be sent", actor.idOrNil(), Instant.now());
                 audit.record(actor, "EMPLOYEE_INVITE_FAILED", id, null, null, "email", false);
-            } catch (KeycloakAdmin.Unavailable ex) {
-                log.warn("Keycloak unavailable while provisioning employee {}; will retry", id);
+            } catch (IdentityAdmin.Unavailable ex) {
+                log.warn("Identity provider unavailable while provisioning employee {}; will retry", id);
                 e.setStatus(before, "Identity system unavailable; retrying automatically", actor.idOrNil(), Instant.now());
-                audit.record(actor, "EMPLOYEE_PROVISIONING_DEFERRED", id, null, null, "keycloak unavailable", false);
-            } catch (KeycloakAdmin.Conflict ex) {
-                e.setStatus(before, "Email or username already exists in the identity system", actor.idOrNil(), Instant.now());
+                audit.record(actor, "EMPLOYEE_PROVISIONING_DEFERRED", id, null, null, "identity provider unavailable", false);
+            } catch (IdentityAdmin.Conflict ex) {
+                e.setStatus(before, "Email already exists in the identity system", actor.idOrNil(), Instant.now());
                 audit.record(actor, "EMPLOYEE_PROVISIONING_CONFLICT", id, null, null, "conflict", false);
             }
             employees.save(e);
         }));
     }
 
-    /** Keycloak is the source of truth for activation (AUTHENTICATION §7 "Status sync"). */
+    /** The identity provider is the source of truth for activation (AUTHENTICATION §7 "Status sync"). */
     public void refreshStatus(UUID id, Actor actor) {
         tx.executeWithoutResult(s -> employees.lockById(id).ifPresent(e -> {
-            if (e.getKeycloakUserId() == null) return;
-            keycloak.getUser(e.getKeycloakUserId()).ifPresent(u -> {
+            if (e.getIdpSubject() == null) return;
+            identity.getUser(e.getIdpSubject()).ifPresent(u -> {
                 String next = derive(e.getStatus(), u);
                 if (!next.equals(e.getStatus())) {
                     audit.record(actor, "EMPLOYEE_STATUS_SYNCED", id, Map.of("status", e.getStatus()), Map.of("status", next), null, true);
@@ -143,9 +146,10 @@ public class EmployeeService {
         }));
     }
 
+    /** ACTIVE once the employee has signed in (Auth0 counts logins; the first one includes OTP enrolment, 2.0 §2A). */
     static String derive(String current, UserState u) {
         if (!u.enabled()) return "DISABLED";
-        if (u.emailVerified() && u.requiredActions().isEmpty()) return "ACTIVE";
+        if (u.loginsCount() > 0) return "ACTIVE";
         return current;
     }
 
@@ -160,7 +164,7 @@ public class EmployeeService {
         }
         Pageable p = PageRequest.of(page, Math.min(Math.max(size, 1), 100), org.springframework.data.domain.Sort.by("createdAt").descending());
         Page<Employee> found = employees.findAll(spec, p);
-        // Best effort live status for people still setting up; Keycloak being down must not break the list.
+        // Best effort live status for people still setting up; the identity provider being down must not break the list.
         found.stream().filter(e -> "INVITED".equals(e.getStatus())).forEach(e -> {
             try { refreshStatus(e.getId(), Actor.SYNC_JOB); } catch (RuntimeException ex) { log.warn("Status refresh skipped: {}", ex.getMessage()); }
         });
@@ -172,13 +176,13 @@ public class EmployeeService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Employee not found."));
     }
 
-    private UUID createOrAdopt(Employee e) {
+    private String createOrAdopt(Employee e) {
         try {
-            return keycloak.createUser(new KeycloakAdmin.NewUser(e.getUsername(), e.getEmail(), e.getFirstName(), e.getLastName()));
-        } catch (KeycloakAdmin.Conflict c) {
-            // Adopt only our own earlier attempt: same username AND same email, and not linked to anyone else (F2).
-            UserState existing = keycloak.findByUsername(e.getUsername()).orElseThrow(() -> c);
-            if (e.getEmail().equalsIgnoreCase(existing.email()) && !employees.existsByKeycloakUserId(existing.id())) return existing.id();
+            return identity.createUser(new IdentityAdmin.NewUser(e.getEmail(), e.getFirstName(), e.getLastName()));
+        } catch (IdentityAdmin.Conflict c) {
+            // Adopt only an account with this exact email that no other employee is linked to (F2): our own earlier attempt.
+            UserState existing = identity.findByEmail(e.getEmail()).orElseThrow(() -> c);
+            if (e.getEmail().equalsIgnoreCase(existing.email()) && !employees.existsByIdpSubject(existing.id())) return existing.id();
             throw c;
         }
     }
