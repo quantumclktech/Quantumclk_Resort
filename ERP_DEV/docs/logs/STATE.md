@@ -1,7 +1,7 @@
 # Project State
-Updated: 2026-12-02T13:10:43+05:30
-Phase: **2, Wave 1 in progress** (laptop only until the VPS arrives; Auth0 dev tenant `goldenhills-dev.us.auth0.com`, D-361). Done and merged into develop: 2.6a-L0, 2.10-N1, 2.0-I1. **Release v0.2.0** (develop → main). 2.7a-M0 skipped for now (M1 waits).
-Branch: `release/0.2.0` → PR into `main`, tag `v0.2.0`, back-merge into `develop`. New work branches start from `develop`.
+Updated: 2026-12-02T13:30:44+05:30
+Phase: **2, Wave 1 in progress** (laptop only until the VPS arrives; Auth0 dev tenant `goldenhills-dev.us.auth0.com`, D-361). Done and merged: 2.6a-L0, 2.10-N1, 2.0-I1 (released v0.2.0); **2.0-I3** roles + `staff-login` Action (this branch). 2.7a-M0 skipped for now (M1 waits).
+Branch: `feature/2.0-I3-auth0-rbac` → PR into `develop`. New work branches start from `develop`.
 
 Done:
 1. S0 housekeeping: commits 9a58edb (mobile/HTTPS), 4dee064 (role cards + Employees UI), 4772b89 (landing page = Ritvik 2c164d9 + local map fix), f22f828 (logs). Hard delete reverted (D-125).
@@ -53,8 +53,8 @@ Done:
 31. ADR-004 Data & Platform (Proposed; Part D open: Q-136…Q-138) + CMS content rules in 2.9 (D-188), docs only, uncommitted.
 
 Next action:
-000000. Push L0 + N1 when he says. W0 exit gate still needs: L0 on staging (needs the 8 GB VPS + N2/N3), M0 results. Next after W0: Wave 1 (2.10-N2 containers; dev infra on the VPS early; 2.0-I1 Auth0 tenant + WhatsApp OTP spike).
-   Open: Q-203 consent text (client), Q-204 keycloak-extension CI log + "Dependency graph" (Ashish), Q-207 repo private (Ashish), VPS details (provider, OS, region, SSH key login).
+000000. Next in Wave 1: **2.0-I2**. Token format from I3: issuer `https://goldenhills-dev.us.auth0.com/`, aud `erp-api`/`guest-api`, permissions in `permissions`, roles in `https://goldenhills/roles`. Auth0 tooling: `cd ERP_DEV/infra/auth0; npm ci; npm run deploy` (README). Ashish to merge the L0 and N1 PRs, then push I1 when he says.
+   Open: Q-203 consent text (client), Q-204 keycloak-extension CI log + "Dependency graph", Q-207 repo private, Q-090 Auth0 paid plan (needs password-advanced-options), trial end date (R-033), VPS details.
 00000. **Execution plan approved 2026-11-30** (`docs/03-phases/phase-2/PHASE-2-EXECUTION-PLAN.md`, D-347). Execution starts later, when Ashish says so: Wave 0 with `feature/2.6a-L0-inquiry-intake` from `develop`. Approved 2026-11-30: 2.6a, 2.7a, 2.11, ADR-004 Accepted, libraries (D-343, D-344).
 0000. **Client documents (docs/05-client, HTML sources; PDFs git-ignored, rebuild with Chrome headless print-to-pdf):** credentials checklist, registration-team guide, requirements questions. WhatsApp OTP replaces email OTP (D-342, CR-006, Q-199…Q-202). Next: send the checklists to the client.
 000. **Phase 3 is built by the second developer (D-345)**: we review his work, run it, report to Ashish, and integrate after Phase 2 W1/W3/W5 pieces exist. Original note: **Phase 3 Restaurant plan drafted** (`docs/03-phases/phase-3/PHASE-3-RESTAURANT-PLAN.md`, D-326…D-341, Q-178…Q-198, CR-004/005): waiting for Ashish's review and commit approval; client must confirm ERP-11 + CR-004 (+ CR-005 inventory) before build.

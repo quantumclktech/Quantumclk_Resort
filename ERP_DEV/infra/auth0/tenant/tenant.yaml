@@ -1,7 +1,7 @@
 # Golden Hills Resort ERP: Auth0 tenant configuration (config as code, 2.0-I1; ADR-006).
 # Applied with `npm run deploy` (infra/auth0/README.md). The same file builds dev, staging and production; values that
 # differ per tenant are @@KEYWORDS@@ (lists) filled in by scripts/run.mjs from ERP_DEV/.env.
-# Only the resource types listed here are managed. Roles, permissions and Actions arrive in 2.0-I3; the guest
+# Only the resource types listed here are managed. Roles, permissions and the post-login Action: 2.0-I3; the guest
 # WhatsApp OTP connection, phone provider and Google sign-in in 2.0-I6 (spike results: ADR-006 §Evidence).
 # Never put secrets in this file.
 
@@ -28,7 +28,38 @@ resourceServers:
     # RBAC on + permissions in the access token (2.0 §4); the permission list itself comes in 2.0-I3.
     enforce_policies: true
     token_dialect: access_token_authz
-    scopes: []
+    # Permissions: the same names as the Keycloak erp-api client roles today (infra/keycloak/gh-staff-realm.json).
+    scopes:
+      - value: audit.read
+        description: Read the audit log
+      - value: employees.read
+        description: See employees
+      - value: employees.manage
+        description: Create, edit, deactivate employees
+      - value: roles.assign
+        description: Change an employee's job role
+      - value: guests.provision
+        description: Create website accounts for members (service-to-service)
+      - value: leads.read_queue
+        description: See the lead queue
+      - value: leads.claim
+        description: Claim a lead from the queue
+      - value: leads.read_assigned
+        description: See leads assigned to me
+      - value: leads.read_team
+        description: See the team's leads and performance
+      - value: leads.assign
+        description: Assign a lead to an executive
+      - value: leads.reassign
+        description: Move a lead to another executive
+      - value: memberships.register
+        description: Register a Loyalty Membership sale
+      - value: memberships.read_own
+        description: See memberships I registered
+      - value: memberships.read_all
+        description: See all memberships
+      - value: memberships.verify
+        description: Verify or reject a membership payment
   # Website guests and members. No staff permissions ever.
   - name: guest-api
     identifier: guest-api
@@ -95,6 +126,97 @@ clients:
       # Keycloak gh-guests today: 30 days idle and 30 days max. Auth0 needs idle < max, so idle is 1 hour shorter.
       token_lifetime: 2592000
       idle_token_lifetime: 2588400
+
+
+# ERP job roles (2.0 §4): the same codes and permission bundles as Keycloak gh-staff today. 2.2 RBAC adds roles here.
+# MANAGER may not manage employees (D-113). Users get roles through access-service (Management API, 2.0-I4).
+roles:
+  - name: ADMIN
+    description: "Super Admin (SOW/SRS): employee accounts, roles, audit"
+    permissions:
+      - permission_name: audit.read
+        resource_server_identifier: erp-api
+      - permission_name: employees.manage
+        resource_server_identifier: erp-api
+      - permission_name: employees.read
+        resource_server_identifier: erp-api
+      - permission_name: leads.assign
+        resource_server_identifier: erp-api
+      - permission_name: leads.read_assigned
+        resource_server_identifier: erp-api
+      - permission_name: leads.read_queue
+        resource_server_identifier: erp-api
+      - permission_name: leads.read_team
+        resource_server_identifier: erp-api
+      - permission_name: leads.reassign
+        resource_server_identifier: erp-api
+      - permission_name: memberships.read_all
+        resource_server_identifier: erp-api
+      - permission_name: memberships.read_own
+        resource_server_identifier: erp-api
+      - permission_name: memberships.register
+        resource_server_identifier: erp-api
+      - permission_name: memberships.verify
+        resource_server_identifier: erp-api
+      - permission_name: roles.assign
+        resource_server_identifier: erp-api
+  - name: MANAGER
+    description: "Resort Manager (GM) with Sales Supervisor permissions"
+    permissions:
+      - permission_name: employees.read
+        resource_server_identifier: erp-api
+      - permission_name: leads.assign
+        resource_server_identifier: erp-api
+      - permission_name: leads.claim
+        resource_server_identifier: erp-api
+      - permission_name: leads.read_assigned
+        resource_server_identifier: erp-api
+      - permission_name: leads.read_queue
+        resource_server_identifier: erp-api
+      - permission_name: leads.read_team
+        resource_server_identifier: erp-api
+      - permission_name: leads.reassign
+        resource_server_identifier: erp-api
+      - permission_name: memberships.read_all
+        resource_server_identifier: erp-api
+      - permission_name: memberships.read_own
+        resource_server_identifier: erp-api
+      - permission_name: memberships.register
+        resource_server_identifier: erp-api
+      - permission_name: memberships.verify
+        resource_server_identifier: erp-api
+  - name: SALES_EXECUTIVE
+    description: "Works leads (CR-001)"
+    permissions:
+      - permission_name: leads.claim
+        resource_server_identifier: erp-api
+      - permission_name: leads.read_assigned
+        resource_server_identifier: erp-api
+      - permission_name: leads.read_queue
+        resource_server_identifier: erp-api
+      - permission_name: memberships.read_own
+        resource_server_identifier: erp-api
+      - permission_name: memberships.register
+        resource_server_identifier: erp-api
+
+# Post-login Action (2.0 §2, §2A): staff app/connection only, disabled and role-less accounts refused, roles claim,
+# OTP per role. Code + tests: actions/staff-login/code.js, test/staff-login.test.mjs.
+actions:
+  - name: staff-login
+    code: ./actions/staff-login/code.js
+    runtime: node22
+    status: built
+    deployed: true
+    dependencies: []
+    secrets: []
+    supported_triggers:
+      - id: post-login
+        version: v3
+
+triggers:
+  post-login:
+    - action_name: staff-login
+      display_name: staff-login
 
 databases:
   # Staff accounts only. No self sign-up: the ERP creates employees (2.0 §2A). Password rules match the current
