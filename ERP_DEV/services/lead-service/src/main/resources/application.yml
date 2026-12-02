@@ -16,14 +16,43 @@ spring:
     enabled: true
     # Production: schema only. Local dev adds classpath:db/dev-seed for sample leads (D-142).
     locations: ${LEAD_FLYWAY_LOCATIONS:classpath:db/migration}
+  # Guest acknowledgement email (2.6a-L0). Own host/port names: the shared SMTP_HOST in .env is "mailpit", which
+  # only resolves inside Docker, while this service runs on the host in dev. Real SMTP for staging/prod: Q-024.
+  mail:
+    host: ${LEAD_SMTP_HOST:localhost}
+    port: ${LEAD_SMTP_PORT:1025}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
 
 erp:
   keycloak:
     url: ${KEYCLOAK_URL:http://localhost:8081}
     realm: ${KEYCLOAK_REALM:gh-staff}
     issuer: ${erp.keycloak.url}/realms/${erp.keycloak.realm}
+    # Website guests and members (/api/v1/portal/**): realm gh-guests, aud guest-api.
+    guest-issuer: ${erp.keycloak.url}/realms/${KEYCLOAK_GUEST_REALM:gh-guests}
+  leads:
+    zone: Asia/Kolkata
+    # Which consent notice the website shows (stored with every inquiry). Placeholder until the client's text: Q-142.
+    consent-notice-version: ${LEAD_CONSENT_NOTICE_VERSION:inquiry-v0-placeholder}
+    # Same email or phone with an open lead within this window joins that lead (D-208).
+    duplicate-window: PT24H
+    ack-email:
+      enabled: ${LEAD_ACK_EMAIL_ENABLED:true}
+      from: ${SMTP_FROM:no-reply@goldenhills.local}
+      reply-to: ${SMTP_REPLY_TO:}
 
 management:
+  health:
+    mail:
+      # SMTP down must not mark lead-service DOWN: inquiries are still saved, only the email waits (2.6a-L0).
+      enabled: false
   endpoints:
     web:
       exposure:

@@ -15,7 +15,7 @@ public class SalesDtos {
         LocalDate checkinDate,
         LocalDate checkoutDate,
         String roomCategory,
-        int guestCount,
+        Integer guestCount,
         String notes,
         LeadStatus status,
         String priority,

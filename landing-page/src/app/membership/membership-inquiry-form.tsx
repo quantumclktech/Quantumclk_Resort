@@ -2,10 +2,21 @@
 
 import { useState } from "react";
 import { ArrowRight, ShieldCheck } from "../icons";
+import { portalApi, InquiryError } from "../portal-client";
+import { useSession } from "../guest-session";
+import { RESORT_DESK } from "../member-benefits";
+import { InquiryConsent, Honeypot } from "../inquiry-fields";
 
+/* Membership interest → a MEMBERSHIP inquiry in the ERP sales queue (lead-service 2.6a-L0).
+ * Until 2026-11-30 this form only pretended to submit (a timer); nothing reached the resort. */
 export default function MembershipInquiryForm() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [reference, setReference] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [consent, setConsent] = useState(false);
+  const [honeypot, setHoneypot] = useState("");
+  const token = useSession()?.user?.token;
   const [formData, setFormData] = useState({
     name: "",
     contact: "",
@@ -14,13 +25,29 @@ export default function MembershipInquiryForm() {
     groupType: "Individual / Family",
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    setError(null);
+    try {
+      const record = await portalApi.submitInquiry({
+        type: "MEMBERSHIP",
+        consent,
+        website: honeypot,
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        phone: formData.contact.trim(),
+        notes: `Interest: ${formData.interest}. Group: ${formData.groupType}.`,
+      }, token);
+      setReference(record.publicReference);
       setSubmitted(true);
-    }, 450);
+    } catch (err) {
+      setError(err instanceof InquiryError && err.status === 400 && Object.keys(err.fields).length > 0
+        ? Object.values(err.fields).join(" ")
+        : `We couldn't send this online right now. Please call ${RESORT_DESK.display} and we will help you.`);
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (submitted) {
@@ -29,14 +56,15 @@ export default function MembershipInquiryForm() {
         <div className="pre-opening-success-badge">✓ Membership Registration Received</div>
         <h2>Thank you, {formData.name || "valued guest"}.</h2>
         <p className="pre-opening-lead">
-          Your charter membership inquiry for <strong>{formData.interest}</strong> has been prioritized.
+          Your membership inquiry for <strong>{formData.interest}</strong> has reached our team.
+          {reference && <> Your reference is <strong>{reference}</strong>.</>}
         </p>
         <p className="pre-opening-sub">
           A Golden Hills Club Relations Executive will contact you via {formData.contact || formData.email || "your provided contact"} with the complete digital voucher prospectus and charter enrollment kit.
         </p>
         <button
           type="button"
-          onClick={() => setSubmitted(false)}
+          onClick={() => { setSubmitted(false); setReference(null); }}
           className="pre-opening-reset-btn"
         >
           Submit another inquiry
@@ -82,10 +110,11 @@ export default function MembershipInquiryForm() {
         </div>
 
         <div className="form-group">
-          <label htmlFor="mem-email">Email Address</label>
+          <label htmlFor="mem-email">Email Address *</label>
           <input
             id="mem-email"
             type="email"
+            required
             placeholder="name@example.com"
             value={formData.email}
             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -107,6 +136,10 @@ export default function MembershipInquiryForm() {
             <option value="Complete All-Round Membership">Complete All-Round Membership (180 Total Privileges)</option>
           </select>
         </div>
+
+        <InquiryConsent id="mem-consent" checked={consent} onChange={setConsent} />
+        <Honeypot value={honeypot} onChange={setHoneypot} />
+        {error && <p className="pre-opening-error" role="alert" style={{ color: "#b42318", fontSize: "14px", marginTop: "8px" }}>{error}</p>}
 
         <button
           type="submit"

@@ -24,17 +24,18 @@ public class Lead {
     @Column(nullable = false, length = 30)
     private String phone;
 
-    @Column(name = "checkin_date", nullable = false)
+    @Column(name = "checkin_date")
     private LocalDate checkinDate;
 
-    @Column(name = "checkout_date", nullable = false)
+    @Column(name = "checkout_date")
     private LocalDate checkoutDate;
 
-    @Column(name = "room_category", nullable = false, length = 100)
+    @Column(name = "room_category", length = 100)
     private String roomCategory;
 
-    @Column(name = "guest_count", nullable = false)
-    private int guestCount;
+    /** Guests for a stay, headcount for a group event; empty for membership and general questions (D-207). */
+    @Column(name = "guest_count")
+    private Integer guestCount;
 
     @Column(columnDefinition = "TEXT")
     private String notes;
@@ -54,6 +55,32 @@ public class Lead {
 
     @Column(name = "claimed_at")
     private OffsetDateTime claimedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private LeadType type = LeadType.STAY;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private LeadSource source = LeadSource.WEBSITE;
+
+    @Column(name = "event_type", length = 60)
+    private String eventType;
+
+    /** gh-guests token subject when the guest was signed in; null for anonymous inquiries. */
+    @Column(name = "guest_account_id", length = 64)
+    private String guestAccountId;
+
+    /** Dev-seed sample row (D-211). */
+    @Column(name = "is_sample", nullable = false)
+    private boolean sample;
+
+    @Version
+    @Column(nullable = false)
+    private long version;
+
+    @Column(name = "ack_sent_at")
+    private OffsetDateTime ackSentAt;
 
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
@@ -88,8 +115,8 @@ public class Lead {
     public String getRoomCategory() { return roomCategory; }
     public void setRoomCategory(String roomCategory) { this.roomCategory = roomCategory; }
 
-    public int getGuestCount() { return guestCount; }
-    public void setGuestCount(int guestCount) { this.guestCount = guestCount; }
+    public Integer getGuestCount() { return guestCount; }
+    public void setGuestCount(Integer guestCount) { this.guestCount = guestCount; }
 
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
@@ -111,6 +138,25 @@ public class Lead {
 
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(OffsetDateTime createdAt) { this.createdAt = createdAt; }
+
+    public LeadType getType() { return type; }
+    public void setType(LeadType type) { this.type = type; }
+
+    public LeadSource getSource() { return source; }
+    public void setSource(LeadSource source) { this.source = source; }
+
+    public String getEventType() { return eventType; }
+    public void setEventType(String eventType) { this.eventType = eventType; }
+
+    public String getGuestAccountId() { return guestAccountId; }
+    public void setGuestAccountId(String guestAccountId) { this.guestAccountId = guestAccountId; }
+
+    public boolean isSample() { return sample; }
+    public void setSample(boolean sample) { this.sample = sample; }
+
+    public long getVersion() { return version; }
+
+    public OffsetDateTime getAckSentAt() { return ackSentAt; }
 
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(OffsetDateTime updatedAt) { this.updatedAt = updatedAt; }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { portalApi, type GuestUser, type InquiryRecord, type PortalMembership } from "./portal-client";
+import { portalApi, type GuestUser, type PortalMembership } from "./portal-client";
 import { membershipCategories } from "./membership-data";
 import { accessToken, initAuth, profile, signOutKeycloak } from "./guest-auth";
 
@@ -152,16 +152,4 @@ export function signOut() {
   announce();
   // A real session also ends at Keycloak, then comes back to this page.
   if (wasReal) void signOutKeycloak(window.location.pathname);
-}
-
-/* --- Bookings -------------------------------------------------------------- */
-
-export type Booking = InquiryRecord;
-
-/** Booking requests split around today by check-out date. */
-export function splitBookings(list: Booking[]) {
-  const today = new Date().toISOString().slice(0, 10);
-  const upcoming = list.filter((b) => b.checkoutDate >= today).sort((a, b) => a.checkinDate.localeCompare(b.checkinDate));
-  const past = list.filter((b) => b.checkoutDate < today).sort((a, b) => b.checkinDate.localeCompare(a.checkinDate));
-  return { upcoming, past };
 }

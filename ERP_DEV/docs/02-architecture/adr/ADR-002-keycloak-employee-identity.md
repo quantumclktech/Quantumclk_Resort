@@ -1,5 +1,7 @@
 # ADR-002 — Keycloak is the only identity provider for employees
 
+> **Superseded by [ADR-006](ADR-006-auth0-identity.md) (Auth0), 2026-12-02.** Keycloak stays in use until the 2.0-I8 cutover. The text below is kept unchanged as history.
+
 - Status: **Proposed** (decision taken by Ashish on 2026-11-15; this ADR records it and waits for his review)
 - Sources: Phase 1 Blueprint §2 ADR-006/007, §3, §9, §18 ("Do not implement a custom password/token store"); SOW §25.2; Ashish's instruction of 2026-11-15
 - Detail: [identity/AUTHENTICATION.md](../identity/AUTHENTICATION.md), [identity/KEYCLOAK-SETUP.md](../identity/KEYCLOAK-SETUP.md)

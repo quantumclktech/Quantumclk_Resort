@@ -2,6 +2,8 @@ package com.quantumclk.erp.gateway;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.ratelimit.KeyResolver;
+import org.springframework.cloud.gateway.support.ipresolver.RemoteAddressResolver;
+import org.springframework.cloud.gateway.support.ipresolver.XForwardedRemoteAddressResolver;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -109,13 +111,31 @@ public class SecurityConfig {
         return s;
     }
 
-    /** Rate-limit bucket: the signed-in employee, else the client IP (proxy headers are not trusted here). */
+    /**
+     * The visitor's IP. Behind the tunnel and Caddy the TCP peer is always the proxy, so it's read from
+     * X-Forwarded-For, counting {@code hops} entries from the right: each trusted proxy appends the address it saw,
+     * so that entry can't be faked by the client (anything a client sends is further left). hops = 0 → TCP peer.
+     * Dev/staging today: ngrok → Caddy → gateway = 2 (TRUSTED_PROXY_HOPS).
+     */
+    public static RemoteAddressResolver clientIpResolver(int hops) {
+        return hops > 0 ? XForwardedRemoteAddressResolver.maxTrustedIndex(hops) : new RemoteAddressResolver() { };
+    }
+
     @Bean
-    KeyResolver callerKeyResolver() {
+    RemoteAddressResolver clientIp(@Value("${erp.gateway.trusted-proxy-hops}") int hops) {
+        return clientIpResolver(hops);
+    }
+
+    /** Rate-limit bucket: the signed-in employee, else the visitor's IP ({@link #clientIpResolver}). */
+    @Bean
+    KeyResolver callerKeyResolver(RemoteAddressResolver clientIp) {
         return exchange -> exchange.getPrincipal()
                 .map(p -> "user:" + p.getName())
-                .switchIfEmpty(Mono.fromSupplier(() -> "ip:" + Optional.ofNullable(exchange.getRequest().getRemoteAddress())
-                        .map(a -> a.getAddress().getHostAddress()).orElse("unknown")));
+                .switchIfEmpty(Mono.fromSupplier(() -> "ip:" + clientHost(clientIp, exchange)));
+    }
+
+    static String clientHost(RemoteAddressResolver clientIp, ServerWebExchange exchange) {
+        return Optional.ofNullable(clientIp.resolve(exchange)).map(java.net.InetSocketAddress::getHostString).orElse("unknown");
     }
 
     static Mono<Void> error(ServerWebExchange ex, HttpStatus status, String code, String message) {

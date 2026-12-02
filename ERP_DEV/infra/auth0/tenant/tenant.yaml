@@ -1,0 +1,183 @@
+# Golden Hills Resort ERP: Auth0 tenant configuration (config as code, 2.0-I1; ADR-006).
+# Applied with `npm run deploy` (infra/auth0/README.md). The same file builds dev, staging and production; values that
+# differ per tenant are @@KEYWORDS@@ (lists) filled in by scripts/run.mjs from ERP_DEV/.env.
+# Only the resource types listed here are managed. Roles, permissions and Actions arrive in 2.0-I3; the guest
+# WhatsApp OTP connection, phone provider and Google sign-in in 2.0-I6 (spike results: ADR-006 §Evidence).
+# Never put secrets in this file.
+
+tenant:
+  friendly_name: Golden Hills Resort
+  enabled_locales:
+    - en
+  # Universal Login session (hours). Staff work in shifts; guests keep their session through refresh tokens.
+  session_lifetime: 168
+  idle_session_lifetime: 72
+  flags:
+    revoke_refresh_token_grant: false
+    disable_clickjack_protection_headers: false
+
+resourceServers:
+  # Staff API. Audience stays "erp-api" (same string the services check today), so only the issuer changes in I2.
+  - name: erp-api
+    identifier: erp-api
+    signing_alg: RS256
+    token_lifetime: 300
+    token_lifetime_for_web: 300
+    allow_offline_access: true
+    skip_consent_for_verifiable_first_party_clients: true
+    # RBAC on + permissions in the access token (2.0 §4); the permission list itself comes in 2.0-I3.
+    enforce_policies: true
+    token_dialect: access_token_authz
+    scopes: []
+  # Website guests and members. No staff permissions ever.
+  - name: guest-api
+    identifier: guest-api
+    signing_alg: RS256
+    token_lifetime: 300
+    token_lifetime_for_web: 300
+    allow_offline_access: true
+    skip_consent_for_verifiable_first_party_clients: true
+    enforce_policies: false
+    scopes: []
+
+clients:
+  # Staff ERP (web/), single-page app: code + PKCE, no secret, refresh-token rotation, tokens kept in memory (2.0 §2).
+  - name: erp-web
+    app_type: spa
+    description: Golden Hills staff ERP
+    token_endpoint_auth_method: none
+    grant_types:
+      - authorization_code
+      - refresh_token
+    oidc_conformant: true
+    is_first_party: true
+    cross_origin_authentication: false
+    callbacks: @@ERP_WEB_URLS@@
+    allowed_logout_urls: @@ERP_WEB_URLS@@
+    web_origins: @@ERP_WEB_ORIGINS@@
+    allowed_origins: @@ERP_WEB_ORIGINS@@
+    jwt_configuration:
+      alg: RS256
+      lifetime_in_seconds: 36000
+    # Same as today's Keycloak staff realm (gh-staff): signed out after 30 minutes idle, at most 10 hours.
+    refresh_token:
+      rotation_type: rotating
+      expiration_type: expiring
+      leeway: 0
+      infinite_token_lifetime: false
+      infinite_idle_token_lifetime: false
+      token_lifetime: 36000
+      idle_token_lifetime: 1800
+  # Website (landing-page/): members and guests. Remember-me 30 days (D-127, Q-034).
+  - name: guest-web
+    app_type: spa
+    description: Golden Hills website (guests and members)
+    token_endpoint_auth_method: none
+    grant_types:
+      - authorization_code
+      - refresh_token
+    oidc_conformant: true
+    is_first_party: true
+    cross_origin_authentication: false
+    callbacks: @@GUEST_WEB_URLS@@
+    allowed_logout_urls: @@GUEST_WEB_URLS@@
+    web_origins: @@GUEST_WEB_ORIGINS@@
+    allowed_origins: @@GUEST_WEB_ORIGINS@@
+    jwt_configuration:
+      alg: RS256
+      lifetime_in_seconds: 36000
+    refresh_token:
+      rotation_type: rotating
+      expiration_type: expiring
+      leeway: 0
+      infinite_token_lifetime: false
+      infinite_idle_token_lifetime: false
+      # Keycloak gh-guests today: 30 days idle and 30 days max. Auth0 needs idle < max, so idle is 1 hour shorter.
+      token_lifetime: 2592000
+      idle_token_lifetime: 2588400
+
+databases:
+  # Staff accounts only. No self sign-up: the ERP creates employees (2.0 §2A). Password rules match the current
+  # Keycloak policy (12+ characters) plus Auth0's dictionary, history and personal-data checks.
+  - name: staff-db
+    strategy: auth0
+    enabled_clients:
+      - erp-web
+    options:
+      disable_signup: true
+      requires_username: false
+      brute_force_protection: true
+      # Keycloak today: length 12, max 128, not username/email, last 3 passwords. On the dev tenant's plan only the
+      # length rule is available; history and "no personal info" need the paid entitlement password-advanced-options
+      # (found in the 2.0-I1 spike; production plan choice Q-090). Breached-password detection (below) is on.
+      # Switch these on when the plan has the entitlement:
+      #   password_history: { enable: true, size: 3 }
+      #   password_no_personal_info: { enable: true }
+      #   password_dictionary: { enable: true, dictionary: [] }
+      passwordPolicy: good
+      password_complexity_options:
+        min_length: 12
+
+# MFA (D-190): TOTP for ADMIN and MANAGER (enforced per role by the post-login Action in 2.0-I3). The phone factor
+# (WhatsApp OTP for other staff) is switched on with the custom phone provider in 2.0-I6.
+guardianFactors:
+  - name: otp
+    enabled: true
+  - name: recovery-code
+    enabled: true
+  - name: duo
+    enabled: false
+  - name: email
+    enabled: false
+  - name: push-notification
+    enabled: false
+  - name: sms
+    enabled: false
+  - name: webauthn-platform
+    enabled: false
+  - name: webauthn-roaming
+    enabled: false
+
+# "Remember this device" for MFA: 7 days (2.0 §2A).
+guardianSettings:
+  display_remember_me_checkbox: true
+  remember_me_default_value: false
+  mfa_session_inactivity_timeout: 604800
+  mfa_session_overall_timeout: 604800
+
+attackProtection:
+  bruteForceProtection:
+    enabled: true
+    shields:
+      - block
+      - user_notification
+    mode: count_per_identifier_and_ip
+    allowlist: []
+    max_attempts: 10
+  suspiciousIpThrottling:
+    enabled: true
+    shields:
+      - admin_notification
+      - block
+    allowlist: []
+    stage:
+      pre-login:
+        max_attempts: 100
+        rate: 864000
+      pre-user-registration:
+        max_attempts: 50
+        rate: 1200
+  breachedPasswordDetection:
+    enabled: true
+    shields:
+      - block
+      - user_notification
+    admin_notification_frequency: []
+    method: standard
+    stage:
+      pre-user-registration:
+        shields:
+          - block
+      pre-change-password:
+        shields:
+          - block
