@@ -363,3 +363,5 @@ Earlier questions: `archive/hotel-draft:ERP_DEV/docs/logs/OPEN_QUESTIONS.md`.
 | Q-207 | Ashish: confirm when `quantumclktech/Quantumclk_Resort` is private (D-360); also check whether forks or clones exist from the public period (GitHub shows 0 forks on 2026-11-30) | 2.10-N4 (private images), confidentiality | Treat the repo as public until confirmed |
 
 **Notes 2026-12-02 (2.0-I1 spike, ADR-006):** Q-199 partly answered: WhatsApp OTP can be delivered through a tenant **custom phone provider** backed by a `custom-phone-provider` Action (proven with a stub on the dev tenant); the passwordless phone connection needs that provider. Still needs the client's WhatsApp sender (Q-202). Q-090 gets a new input: the production plan should include `password-advanced-options` (password history, dictionary, no personal info; Keycloak has history + not-username/email today), or Ashish accepts the gap.
+
+| Q-208 | Duplicate guest rows after D-385 (a member and an unlinked Google guest with the same email): who merges them and where? Plan §5 says "CRM suggestion", which comes with 2.6 | 2.0-I6a, 2.6 CRM | Logged as a warning in guest-service; staff merge manually until 2.6 |
