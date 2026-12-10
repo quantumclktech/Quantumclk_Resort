@@ -1,7 +1,7 @@
 # guest-service
 
-- **Responsibility:** guest and member accounts in Keycloak realm `gh-guests`. When access-service verifies a Loyalty Membership, it creates the member's account (no password), sets `membershipId`, and asks Keycloak (extension `gh-member-activation`) to send the welcome email with a one-time set-password link that signs the member in (D-119…D-122). Also serves the signed-in guest's own profile.
-- **Owns:** `guest_db`: `guest_account` and an append-only `audit_event`. **Never passwords, never membership data**; memberships live in access-service (D-120).
+- **Responsibility:** guest and member accounts on **Auth0** (since 2.0-I6a, D-378…D-385). When access-service verifies a Loyalty Membership, guest-service finds or creates the member's account in the WhatsApp-code connection `sms` by mobile number (no password), stores our `guest_id`, the member email and Member ID in the account's `app_metadata`, and sends the welcome email (Member ID + "View my card" link to `/membership?login_hint=<mobile>`) through the resort SMTP (D-379). Also serves the signed-in guest's own profile.
+- **Owns:** `guest_db`: `guest_account` (key `guest_id`, our own UUID; `idp_subject` = Auth0 user id, D-378; a copy of the Member ID for Resend welcome, D-383; email optional when there is a mobile, D-384) and an append-only `audit_event`. **Never passwords**; memberships live in access-service (D-120).
 - **Port (dev):** 8092
 - **Design:** MEMBER-LOGIN.md, api.md §3b (dev repo docs)
 
@@ -19,7 +19,7 @@ set -a; . ERP_DEV/.env; set +a
 cd ERP_DEV/services/guest-service && ./mvnw spring-boot:run      # :8092
 ```
 
-Needs `GUEST_DB_PASSWORD`, `KC_GUEST_SERVICE_CLIENT_SECRET` and `LANDING_PUBLIC_URL`, plus `guest_db` in Postgres (DAY-ONE §5) and realm `gh-guests` in Keycloak (KEYCLOAK-SETUP §13).
+Needs `GUEST_DB_PASSWORD`, `AUTH0_DOMAIN`, `AUTH0_GUEST_SVC_CLIENT_ID` / `AUTH0_GUEST_SVC_CLIENT_SECRET` (written by `node scripts/app-secret.mjs guest-service AUTH0_GUEST_SVC` in `infra/auth0`), `AUTH0_ACCESS_SVC_CLIENT_ID`, `AUTH0_GUEST_WEB_CLIENT_ID`, `LANDING_PUBLIC_URL` and the `SMTP_*` values (Gmail for now, D-374), plus `guest_db` in Postgres (DAY-ONE §5).
 
 ## Test
 
@@ -27,4 +27,4 @@ Needs `GUEST_DB_PASSWORD`, `KC_GUEST_SERVICE_CLIENT_SECRET` and `LANDING_PUBLIC_
 cd ERP_DEV/services/guest-service && ./mvnw -B -q test
 ```
 
-`GuestProvisioningTest` (9 tests) runs against a real PostgreSQL (Testcontainers) with a fake Keycloak. The real Keycloak flow (welcome email → set password once → signed in) is tested in `infra/keycloak-extensions/gh-member-activation` (`ActivationFlowIT`).
+Needs Docker running. `GuestProvisioningTest` (20 tests) runs against a real PostgreSQL (Testcontainers) with a fake Auth0 and a recording mail server. `Auth0GuestIdentityTest` (8 tests) checks the Management API calls against WireMock (2.0 plan §3 "Tests"); the same calls were run on the dev tenant in the I6a spike (DEVLOG 2026-12-10). Expected: `Tests run: 28, Failures: 0, Errors: 0`.

@@ -1,5 +1,5 @@
-# guest-service (D-119…D-122). Configuration names: docs/02-architecture/identity/KEYCLOAK-SETUP.md. Secrets come
-# from the environment only.
+# guest-service (D-119…D-122; Auth0 since 2.0-I6a, D-378…D-380). Configuration names: ERP_DEV/.env.example and
+# infra/auth0/README.md. Secrets come from the environment only.
 server:
   port: ${PORT:8092}
 
@@ -12,6 +12,18 @@ spring:
     password: ${GUEST_DB_PASSWORD}
   flyway:
     enabled: true
+  # Member welcome email (D-379): the resort SMTP, Gmail for now (D-374), same settings as access-service.
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
 
 erp:
   # Token checks: Auth0 (2.0-I2, ADR-006). Issuer = https://<tenant domain>/. Apps allowed per path by client id
@@ -20,19 +32,22 @@ erp:
     issuer: https://${AUTH0_DOMAIN:goldenhills-dev.us.auth0.com}/
     internal-clients: ${AUTH0_ACCESS_SVC_CLIENT_ID:}
     guest-clients: ${AUTH0_GUEST_WEB_CLIENT_ID:}
-  # Keycloak Admin API for member accounts: replaced by Auth0 in 2.0-I6.
-  keycloak:
-    url: ${KEYCLOAK_URL:http://localhost:8081}   # public base: must match the tokens' `iss` exactly
-    # Where the Admin API and the activation extension are called; the internal address when `url` is public.
-    admin-url: ${KEYCLOAK_ADMIN_URL:${erp.keycloak.url}}
-    guest-realm: gh-guests
-    client-id: guest-service
-    client-secret: ${KC_GUEST_SERVICE_CLIENT_SECRET}
+    # Machine app "guest-service" (infra/auth0, D-380): member accounts through the Management API. Written to
+    # ERP_DEV/.env by `node scripts/app-secret.mjs guest-service AUTH0_GUEST_SVC` (infra/auth0).
+    guest-svc-client-id: ${AUTH0_GUEST_SVC_CLIENT_ID:}
+    guest-svc-client-secret: ${AUTH0_GUEST_SVC_CLIENT_SECRET:}
+  mail:
+    from: ${SMTP_FROM:no-reply@goldenhills.local}
   landing:
-    # The welcome-email link is <public-url>/member/activate; it must be a guest-web web origin in gh-guests.
+    # The welcome email links to <public-url>/membership?login_hint=<mobile> (2.7a §4). Must be a guest-web callback
+    # URL in Auth0 (infra/auth0 AUTH0_GUEST_WEB_URLS).
     public-url: ${LANDING_PUBLIC_URL:http://localhost:3000}
 
 management:
+  # The mail server is used only when a welcome is sent; it must not make the service look down (same as access-service).
+  health:
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:
