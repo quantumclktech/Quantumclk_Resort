@@ -888,3 +888,16 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
   - Checked: access_db `resort_member.mobile_e164` is NOT NULL, so access-service always sends the mobile guest-service now requires.
   - Docs: guest-service README, api.md §3b, .env.example (AUTH0_GUEST_SVC_CLIENT_ID/SECRET). KC_GUEST_SERVICE_CLIENT_SECRET stays until Keycloak is removed (I8). MEMBER-LOGIN/AUTHENTICATION rewrite is in I9 per plan §10.
   - Not done yet: not run live against the dev tenant (needs the landing page, slice 3). Not committed (waiting for approval).
+- 2026-12-10T14:48:09+05:30: Ashish approved "commit as proposed". Commits on feature/2.0-I6a-guests-auth0 (not pushed): e380127 (slice 1, infra/auth0), e220db5 (slice 2, guest-service), b5a90a5 (client checklist), 55ddc9f (logs). Untracked left out on purpose: .mvn/, test_check.html (D-386), skills-lock.json, landing-page/AGENTS.md, landing-page/CLAUDE.md. Next: slice 3, landing page on @auth0/auth0-spa-js.
+
+## 2026-12-10T14:56:34+05:30 — 2.0-I6a slice 3: website on Auth0 (start)
+- Read: 2.0 plan §3 landing-page row, 2.7a §4, LESSONS, landing-page guest-auth/guest-session/callers, staff web auth.ts (I5 pattern), access-service PortalMembershipController.
+- Found: access-service /api/v1/portal/membership/me still reads the member by token sub (UUID): with Auth0 (sub sms|…) every member would get NO_MEMBERSHIP; D-378 already says use the guest_id claim, so it is fixed in this slice. The landing page sends no CSP (L-3 does not apply).
+- Ashish approved D-387 (/member/activate forwards to /membership) and D-388 (Create account = Auth0 sign-up mode).
+- 2026-12-10T15:09:12+05:30: Ashish approved D-389 (website sign-in forms: mobile number + Continue with Google, no password wording); Q-209 logged.
+- 2026-12-10T15:16:55+05:30: slice 3 built (not yet tried live).
+  - access-service: /api/v1/portal/membership/me reads the https://goldenhills/guest_id claim (D-378); TestSupport issues Auth0-shaped member tokens; new test theMemberIsFoundByTheGuestIdClaimNotTheAuth0Sub. access-service `./mvnw -B test` → 92/92, BUILD SUCCESS.
+  - landing-page: keycloak-js removed, @auth0/auth0-spa-js 2.30.0 (exact). guest-auth.ts rewritten (memory cache, refresh rotation, audience guest-api, connection sms/google-oauth2, screen_hint=signup, login_hint E.164); auth-return.tsx in the root layout finishes the redirect on / and router.replace()s to a same-site path only (XSS note in the Next docs); guest-session.ts async profile + Auth0 sign-out; ProfileSignIn and Plan-your-stay forms per D-389 (+ outlined Google button styles); unreachable fake 'Reset Guest Password' pop-up removed; /member/activate = server redirect to /membership#your-card (D-387); public/silent-check-sso.html removed; login-portal.tsx (unused) only compile fixes.
+  - landing-page/.env.local: NEXT_PUBLIC_AUTH0_DOMAIN / NEXT_PUBLIC_AUTH0_CLIENT_ID copied by script from ERP_DEV/.env (public values, not printed); names in .env.example.
+  - Checks: typecheck OK; build OK (19 routes); lint: 4 errors, all in untouched code (booking-dates.ts prefer-const x2, home-opening.tsx:226, plan-stay-portal.tsx date effect) — present before this slice, not fixed (out of scope).
+  - Docs: api.md (portal membership row), landing-page README.
