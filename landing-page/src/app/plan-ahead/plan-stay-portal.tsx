@@ -26,7 +26,7 @@ import { logoLight, getScene, impression } from "../resort-assets";
 import { portalApi, InquiryError, type GuestUser, type InquiryRecord, type InquirySubmission } from "../portal-client";
 import { InquiryConsent, Honeypot } from "../inquiry-fields";
 import { RESORT_DESK } from "../member-benefits";
-import { register as keycloakRegister, signIn } from "../guest-auth";
+import { e164, register as auth0Register, signIn, signInWithGoogle } from "../guest-auth";
 import { signOut as endSession, useSession } from "../guest-session";
 import { getTodayStr, addDays, getNightsBetween, isValidDateStr } from "../booking-dates";
 import { useMotionPreference } from "../motion-provider";
@@ -76,7 +76,7 @@ export default function PlanStayPortal() {
   const [successMsg, setSuccessMsg] = useState("");
 
   // Sign In Form
-  const [loginEmail, setLoginEmail] = useState("");
+  const [loginMobile, setLoginMobile] = useState("");
 
   // Register Form
   const [regName, setRegName] = useState("");
@@ -100,12 +100,7 @@ export default function PlanStayPortal() {
   // Guest Folio Inquiries
   const [userInquiries, setUserInquiries] = useState<InquiryRecord[]>([]);
 
-  // Forgot Password Modal
-  const [forgotOpen, setForgotOpen] = useState(false);
-  const [forgotEmail, setForgotEmail] = useState("");
-  const [forgotSent, setForgotSent] = useState(false);
-
-  // A real sign-in (Keycloak, gh-guests; D-119) fills the same folio; a Loyalty Member's card shows their number.
+  // A real sign-in (Auth0: WhatsApp code or Google; D-119, 2.0-I6a) fills the same folio; a Loyalty Member's card shows their number.
   const session = useSession();
   const realMembership = session?.membership?.real ? session.membership : null;
   useEffect(() => {
@@ -187,14 +182,26 @@ export default function PlanStayPortal() {
     setErrorMsg("");
     setSuccessMsg("");
 
-    if (!loginEmail || !loginEmail.includes("@")) {
-      setErrorMsg("Please enter a valid guest email.");
+    if (!e164(loginMobile)) {
+      setErrorMsg("Please enter your mobile number with the country code, e.g. +91 98765 43210.");
       return;
     }
-    // The password is typed on the secure Golden Hills page (Keycloak), never here; no offline stand-in session.
+    // The 6-digit WhatsApp code is typed on the secure Golden Hills page (Auth0), never here (D-389).
     setIsLoading(true);
     try {
-      await signIn(loginEmail.trim(), "/membership?welcome=1");
+      await signIn(loginMobile.trim(), "/membership?welcome=1");
+    } catch {
+      setErrorMsg("We could not reach the sign-in service. Please try again in a moment.");
+      setIsLoading(false);
+    }
+  };
+
+  const handleGoogle = async () => {
+    setErrorMsg("");
+    setSuccessMsg("");
+    setIsLoading(true);
+    try {
+      await signInWithGoogle("/membership?welcome=1");
     } catch {
       setErrorMsg("We could not reach the sign-in service. Please try again in a moment.");
       setIsLoading(false);
@@ -219,10 +226,11 @@ export default function PlanStayPortal() {
       setErrorMsg("Please enter a valid 10-digit mobile number.");
       return;
     }
-    // The account (with its password) is created on the secure Golden Hills page (Keycloak registration).
+    // The account is created on the secure Golden Hills page (Auth0 sign-up, D-388) with a WhatsApp code to this
+    // number. Name and email are not stored yet (Q-209).
     setIsLoading(true);
     try {
-      await keycloakRegister("/membership?welcome=1");
+      await auth0Register(regPhone.trim(), "/membership?welcome=1");
     } catch {
       setErrorMsg("We could not reach the sign-in service. Please try again in a moment.");
       setIsLoading(false);
@@ -299,7 +307,7 @@ export default function PlanStayPortal() {
   };
 
   const handleLogout = () => {
-    endSession();   // also ends a Keycloak session and clears old browser data (guest-session.ts)
+    endSession();   // also ends the Auth0 session and clears old browser data (guest-session.ts)
     setCurrentUser(null);
     setUserInquiries([]);
     setSuccessMsg("Signed out safely.");
@@ -459,7 +467,7 @@ export default function PlanStayPortal() {
                 </div>
                 <div className="plan-folio-info">
                   <h3>{currentUser.name}</h3>
-                  {/* Keycloak sessions carry no phone: no trailing " · " then. */}
+                  {/* A Google sign-in may carry no phone: no trailing " · " then. */}
                   <p>{[currentUser.email, currentUser.phone].filter(Boolean).join(" · ")}</p>
                 </div>
                 <span className="plan-folio-tier">{realMembership ? `Loyalty Member · ${realMembership.membershipNo}` : "Privilege Member"}</span>
@@ -521,36 +529,26 @@ export default function PlanStayPortal() {
                   >
                     <form onSubmit={handleLogin} className="plan-auth-form">
                         <div className="plan-field">
-                          <label htmlFor="login-email">Guest Email Address</label>
+                          <label htmlFor="login-mobile">Mobile Number (WhatsApp)</label>
                           <div className="plan-input-wrap">
-                            <Mail size={16} className="plan-icon" />
+                            <Phone size={16} className="plan-icon" />
                             <input
-                              id="login-email"
-                              type="email"
+                              id="login-mobile"
+                              type="tel"
+                              inputMode="tel"
+                              autoComplete="tel"
                               required
-                              value={loginEmail}
-                              onChange={(e) => setLoginEmail(e.target.value)}
-                              placeholder="guest@example.com"
+                              value={loginMobile}
+                              onChange={(e) => setLoginMobile(e.target.value)}
+                              placeholder="+91 98765 43210"
                               className="plan-input"
                             />
                           </div>
                         </div>
 
-                        <div className="plan-field">
-                          <div className="plan-field-between">
-                            <span>Password</span>
-                            <button
-                              type="button"
-                              onClick={() => void signIn(loginEmail.trim(), "/membership?welcome=1")}
-                              className="plan-text-link"
-                            >
-                              Forgot password?
-                            </button>
-                          </div>
-                          <p className="login-secure-note">
-                            <Lock size={15} /> Next, on the secure Golden Hills page, enter the password you set from your welcome email.
-                          </p>
-                        </div>
+                        <p className="login-secure-note">
+                          <Lock size={15} /> Next, on the secure Golden Hills page, enter the 6-digit code we send to your WhatsApp.
+                        </p>
 
                         <button
                           type="submit"
@@ -559,6 +557,15 @@ export default function PlanStayPortal() {
                         >
                           {isLoading ? "Authenticating..." : "Sign In to Guest Folio"}
                           <ArrowRight size={15} />
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isLoading}
+                          onClick={() => void handleGoogle()}
+                          className="plan-submit-btn plan-submit-alt"
+                        >
+                          Continue with Google
                         </button>
 
                       </form>
@@ -640,7 +647,7 @@ export default function PlanStayPortal() {
                       </div>
 
                       <p className="login-secure-note">
-                        <Lock size={15} /> Next you choose your password on the secure Golden Hills page and confirm your email.
+                        <Lock size={15} /> Next, on the secure Golden Hills page, enter the 6-digit code we send to your WhatsApp.
                       </p>
 
                       <button
@@ -944,63 +951,6 @@ export default function PlanStayPortal() {
         </div>
       </div>
 
-      {/* Forgot Password Modal */}
-      {forgotOpen && (
-        <div className="plan-modal-overlay" role="dialog" aria-modal="true">
-          <div className="plan-modal-card">
-            <h3>Reset Guest Password</h3>
-            <p>
-              Enter the email address registered with your stay. We will dispatch a secure reset link to your inbox.
-            </p>
-            {forgotSent ? (
-              <div>
-                <p className="plan-modal-sent">
-                  Reset instructions have been sent to <strong>{forgotEmail}</strong>.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setForgotOpen(false);
-                    setForgotSent(false);
-                  }}
-                  className="plan-submit-btn"
-                >
-                  Return to Sign In
-                </button>
-              </div>
-            ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setForgotSent(true);
-                }}
-              >
-                <input
-                  type="email"
-                  required
-                  value={forgotEmail}
-                  onChange={(e) => setForgotEmail(e.target.value)}
-                  placeholder="guest@example.com"
-                  className="plan-input"
-                  style={{ marginBottom: "16px" }}
-                />
-                <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
-                  <button
-                    type="button"
-                    onClick={() => setForgotOpen(false)}
-                    className="plan-secondary-action"
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className="plan-primary-action">
-                    Send Reset Link
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

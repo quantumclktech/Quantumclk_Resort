@@ -155,7 +155,7 @@ export const portalApi = {
 
   /** null = signed in but not a member (404 NO_MEMBERSHIP). */
   /** The guest's own account (guest-service). Also records the sign-in in guest_db (D-128). 403 = account disabled. */
-  async getMe(token: string): Promise<{ status: string } | null> {
+  async getMe(token: string): Promise<{ status: string; guestId?: string | null; email?: string | null } | null> {
     const res = await fetch(`${PORTAL_API_BASE}/me`, { headers: { Authorization: `Bearer ${token}` } });
     if (res.status === 403) return { status: "DISABLED" };
     if (!res.ok) return null;

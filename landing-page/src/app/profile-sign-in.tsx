@@ -1,54 +1,77 @@
 "use client";
 
-import { useState } from "react";
-import { signIn } from "./guest-auth";
+import { useEffect, useState } from "react";
+import { e164, initAuth, signIn, signInWithGoogle } from "./guest-auth";
 
-/* Sign-in for /profile and the membership page (unit 3.30; D-123, D-142).
+/* Sign-in for /profile and the membership page (unit 3.30; D-123, D-142; Auth0 since 2.0-I6a, D-389).
  *
- * The email only. "Sign in" opens the secure Golden Hills sign-in page
- * (Keycloak, realm gh-guests, PKCE) with the email filled in; the password is
- * typed there, never here. Back on /membership the member sees their real card
- * (guest-session.ts). Sign-in by membership ID is not offered until the ERP
- * supports it (the earlier preview with sample data was removed, D-142). */
+ * The mobile number only. "Sign in" opens the secure Golden Hills page (Auth0), which sends a 6-digit code on
+ * WhatsApp to that number; "Continue with Google" goes straight to Google. No password anywhere (D-342). Back on
+ * /membership the member sees their real card (guest-session.ts).
+ *
+ * The welcome email links to /membership?login_hint=<mobile> (2.7a §4): when the visitor is not signed in, the code
+ * page opens at once with the number filled in. */
+
+const RETURN = "/membership?welcome=1";
 
 export default function ProfileSignIn({ compact = false }: { compact?: boolean }) {
-  const [email, setEmail] = useState("");
+  const [mobile, setMobile] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    if (!/^\S+@\S+\.\S+$/.test(email)) return setError("Enter the email you registered with.");
+  useEffect(() => {
+    const hint = new URLSearchParams(window.location.search).get("login_hint") ?? "";
+    if (!hint || window.location.pathname !== "/membership") return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMobile(hint);
+    void initAuth().then((signedIn) => {
+      if (signedIn) return;
+      setBusy(true);
+      signIn(hint, RETURN).catch(() => {
+        setError("We could not reach the sign-in service. Please try again in a moment.");
+        setBusy(false);
+      });
+    });
+  }, []);
+
+  async function start(action: () => Promise<void>) {
     setBusy(true);
     try {
-      await signIn(email.trim(), "/membership?welcome=1");
+      await action();
     } catch {
       setError("We could not reach the sign-in service. Please try again in a moment.");
       setBusy(false);
     }
   }
 
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!e164(mobile)) return setError("Enter your mobile number with the country code, e.g. +91 98765 43210.");
+    void start(() => signIn(mobile.trim(), RETURN));
+  }
+
   return (
     <div className={`psign${compact ? " is-compact" : ""}`}>
       <form className="psign-form" onSubmit={submit} noValidate>
         <label>
-          <span>Email</span>
+          <span>Mobile number (WhatsApp)</span>
           <input
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            autoCapitalize="none"
-            autoCorrect="off"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            value={mobile}
+            onChange={(e) => setMobile(e.target.value)}
+            placeholder="+91 98765 43210"
             required
           />
         </label>
-        <p className="psign-note">Next, on the secure Golden Hills page, enter the password you set from your welcome email.</p>
+        <p className="psign-note">Next, on the secure Golden Hills page, enter the 6-digit code we send to your WhatsApp.</p>
         {error && <p className="psign-error" role="alert">{error}</p>}
         <button type="submit" className="psign-btn" disabled={busy}>{busy ? "Opening…" : "Sign in"}</button>
+        <button type="button" className="psign-btn psign-alt" disabled={busy} onClick={() => { setError(null); void start(() => signInWithGoogle(RETURN)); }}>
+          Continue with Google
+        </button>
       </form>
     </div>
   );

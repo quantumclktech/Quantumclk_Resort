@@ -74,12 +74,21 @@ public class TestSupport {
         return new SecurityConfig.PortalDecoder(d);
     }
 
-    /** A signed-in member as the website sends it (aud guest-api). The sub stays UUID-shaped until the I6 key migration. */
-    public static String guest(UUID sub) {
+    /**
+     * A signed-in member as the website sends it (aud guest-api): Auth0 sub of the WhatsApp-code account, and our guest
+     * id in the claim the guest-login Action adds (D-378).
+     */
+    public static String guest(UUID guestId) {
+        return guestToken("sms|" + UUID.randomUUID().toString().replace("-", "").substring(0, 24), guestId == null ? null : guestId.toString());
+    }
+
+    /** A website token with any sub and guest_id claim (null = no claim), for negative tests. */
+    public static String guestToken(String sub, String guestIdClaim) {
         Instant now = Instant.now();
-        return sign(new JWTClaimsSet.Builder().issuer(ISSUER).subject(sub.toString()).audience("guest-api")
-                .claim("azp", GUEST_APP).claim("email_verified", true)
-                .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300))).build(), KEY);
+        var b = new JWTClaimsSet.Builder().issuer(ISSUER).subject(sub).audience("guest-api")
+                .claim("azp", GUEST_APP).issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300)));
+        if (guestIdClaim != null) b.claim("https://goldenhills/guest_id", guestIdClaim);
+        return sign(b.build(), KEY);
     }
 
     @Bean

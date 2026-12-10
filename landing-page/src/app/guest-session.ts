@@ -3,13 +3,13 @@
 import { useSyncExternalStore } from "react";
 import { portalApi, type GuestUser, type PortalMembership } from "./portal-client";
 import { membershipCategories } from "./membership-data";
-import { accessToken, initAuth, profile, signOutKeycloak } from "./guest-auth";
+import { accessToken, initAuth, profile, signOutAuth } from "./guest-auth";
 
 /* Who is signed in on the website, shared by /profile, the membership page
  * and the header (unit 3.30).
  *
- * The only session is a REAL one (D-119…D-123, D-142): signed in with Keycloak
- * (gh-guests, PKCE; guest-auth.ts). If the account has a verified Loyalty
+ * The only session is a REAL one (D-119…D-123, D-142): signed in with Auth0
+ * (WhatsApp code or Google, PKCE; guest-auth.ts, 2.0-I6a). If the account has a verified Loyalty
  * Membership the kind is "member" and `membership` is real (number, holder,
  * validity, enrolling executive); usage is 0 because the ERP does not record
  * redemptions yet. Without a membership the kind is "guest".
@@ -51,8 +51,8 @@ function clearLegacySessions() {
   portalApi.logout();   // the old stored portal user
 }
 
-/* --- Real (Keycloak) session ------------------------------------------------
- * Loaded once per page: keycloak-js finishes a sign-in redirect or silently
+/* --- Real (Auth0) session ---------------------------------------------------
+ * Loaded once per page: the Auth0 SDK finishes a sign-in redirect or silently
  * checks the session, then the membership is fetched with the token. */
 
 let real: Session | null = null;
@@ -80,7 +80,7 @@ function toMembership(m: PortalMembership): SampleMembership {
 
 async function loadReal() {
   if (!(await initAuth())) return;
-  const p = profile();
+  const p = await profile();
   const token = await accessToken();
   if (!p || !token) return;
   let membership: SampleMembership | null = null;
@@ -97,7 +97,7 @@ async function loadReal() {
   membership = found ? toMembership(found) : null;
   real = {
     kind: membership ? "member" : "guest",
-    user: { guestId: p.sub, name: p.name || p.email, email: p.email, phone: "", token },
+    user: { guestId: account?.guestId ?? p.guestId ?? p.sub, name: p.name, email: p.email || account?.email || "", phone: p.phone, token },
     membership,
     membershipError,
   };
@@ -116,7 +116,7 @@ export function retryMembership() {
   void loadReal();
 }
 
-/** Only a real (Keycloak) session counts as signed in. */
+/** Only a real (Auth0) session counts as signed in. */
 function read(): Session | null {
   return real;
 }
@@ -150,6 +150,6 @@ export function signOut() {
   real = null;
   clearLegacySessions();
   announce();
-  // A real session also ends at Keycloak, then comes back to this page.
-  if (wasReal) void signOutKeycloak(window.location.pathname);
+  // A real session also ends at Auth0, then comes back to the site root.
+  if (wasReal) void signOutAuth();
 }

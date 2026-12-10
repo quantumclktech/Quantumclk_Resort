@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { logo, logoLight, getScene } from "../resort-assets";
 import type { GuestUser } from "../portal-client";
-import { register as keycloakRegister, signIn } from "../guest-auth";
+import { register as auth0Register, signIn } from "../guest-auth";
 import { signOut as endSession, useSession } from "../guest-session";
 
 const LOGIN_SCENES = [
@@ -115,7 +115,7 @@ export default function LoginPortal() {
     // The account (with its password) is created on the secure Golden Hills page (Keycloak registration).
     setIsLoading(true);
     try {
-      await keycloakRegister("/membership?welcome=1");
+      await auth0Register(regPhone.trim(), "/membership?welcome=1");
     } catch {
       setErrorMsg("We could not reach the sign-in service. Please try again in a moment.");
       setIsLoading(false);

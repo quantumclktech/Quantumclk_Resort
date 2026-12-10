@@ -1,20 +1,7 @@
-import type { Metadata } from "next";
-import ActivateMember from "./activate-member";
+import { redirect } from "next/navigation";
 
-/* The welcome-email link (D-121, D-122): /member/activate?t=<one-time token>.
- * It hands the member straight to the secure Golden Hills sign-in, where they
- * set a password once and come back signed in on /membership. */
-
-export const metadata: Metadata = {
-  title: "Welcome to the Privilege Club | Golden Hills Resort",
-  description: "Set your password and open your Loyalty Membership.",
-  robots: { index: false },
-};
-
+/* Old welcome-email link from the Keycloak period (/member/activate?t=<one-time token>, D-121). Members now sign in
+ * with a WhatsApp code or Google (2.0-I6a), so the link simply opens the membership page and its sign-in (D-387). */
 export default function ActivatePage() {
-  return (
-    <main id="top" className="prof-page">
-      <ActivateMember />
-    </main>
-  );
+  redirect("/membership#your-card");
 }

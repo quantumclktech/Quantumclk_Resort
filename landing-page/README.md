@@ -18,7 +18,7 @@ npm run dev
 
 Open http://localhost:3000. Stop the server with Ctrl+C.
 
-**Member sign-in (Loyalty Membership):** `/login`, `/profile` and `/membership` sign guests and members in with Keycloak (realm `gh-guests`, PKCE) through `src/app/guest-auth.ts`; passwords are typed only on Keycloak's page. The welcome-email link is `/member/activate`. API calls go to `/api/v1/portal` on the same origin (`next.config.ts` rewrites `/api` to the gateway on localhost:3000). Settings: `.env.example`. Design: `ERP_DEV/docs/02-architecture/identity/MEMBER-LOGIN.md`.
+**Member sign-in (Loyalty Membership):** `/login`, `/profile` and `/membership` sign guests and members in with **Auth0** (app `guest-web`, PKCE, API `guest-api`; 2.0-I6a) through `src/app/guest-auth.ts`: a 6-digit code on WhatsApp to the mobile number, or Continue with Google. No passwords. Auth0 returns to the site root; `src/app/auth-return.tsx` finishes the sign-in and moves to the page the visitor started from. The welcome-email link is `/membership?login_hint=<mobile>` (opens the code page at once); the old `/member/activate` link forwards to `/membership` (D-387). API calls go to `/api/v1/portal` on the same origin (`next.config.ts` rewrites `/api` to the gateway on localhost:3000). Settings: `.env.example` (`NEXT_PUBLIC_AUTH0_DOMAIN`, `NEXT_PUBLIC_AUTH0_CLIENT_ID`). Design: 2.0 plan §3 and 2.7a §4 (`ERP_DEV/docs/03-phases/phase-2/`).
 
 ## Checks and production
 
