@@ -2,7 +2,7 @@
 # Applied with `npm run deploy` (infra/auth0/README.md). The same file builds dev, staging and production; values that
 # differ per tenant are @@KEYWORDS@@ (lists) filled in by scripts/run.mjs from ERP_DEV/.env.
 # Only the resource types listed here are managed. Roles, permissions and the post-login Action: 2.0-I3; the guest
-# WhatsApp OTP connection, phone provider and Google sign-in in 2.0-I6 (spike results: ADR-006 §Evidence).
+# WhatsApp OTP connection "sms", the custom phone provider and Google for the website: 2.0-I6a (D-378…D-382).
 # Never put secrets in this file.
 
 tenant:
@@ -141,6 +141,31 @@ clients:
       alg: RS256
       lifetime_in_seconds: 36000
 
+  # guest-service (machine to machine, 2.0-I6a, D-380): creates members in the WhatsApp code connection "sms" and keeps
+  # guest_id / member_email in their app_metadata. Secret: ERP_DEV/.env AUTH0_GUEST_SVC_CLIENT_SECRET.
+  - name: guest-service
+    app_type: non_interactive
+    token_endpoint_auth_method: client_secret_post
+    grant_types:
+      - client_credentials
+    is_first_party: true
+    oidc_conformant: true
+    jwt_configuration:
+      alg: RS256
+      lifetime_in_seconds: 36000
+  # Used only by the guest-login Action to find a member by email and link a Google sign-in to it (D-164, D-380).
+  # Secret: an Action secret, filled from ERP_DEV/.env AUTH0_GUEST_LINKING_CLIENT_SECRET at deploy.
+  - name: guest-linking
+    app_type: non_interactive
+    token_endpoint_auth_method: client_secret_post
+    grant_types:
+      - client_credentials
+    is_first_party: true
+    oidc_conformant: true
+    jwt_configuration:
+      alg: RS256
+      lifetime_in_seconds: 36000
+
 clientGrants:
   # Candidate minimum for access-service; proven by the 2.0-I4 spike (an "insufficient scope" error names anything missing).
   - client_id: access-service
@@ -160,6 +185,18 @@ clientGrants:
     audience: erp-api
     scope:
       - guests.provision
+  - client_id: guest-service
+    audience: https://##AUTH0_DOMAIN##/api/v2/
+    scope:
+      - read:users
+      - create:users
+      - update:users
+      - update:users_app_metadata
+  - client_id: guest-linking
+    audience: https://##AUTH0_DOMAIN##/api/v2/
+    scope:
+      - read:users
+      - update:users
 
 # ERP job roles (2.0 §4): the same codes and permission bundles as Keycloak gh-staff today. 2.2 RBAC adds roles here.
 # MANAGER may not manage employees (D-113). Users get roles through access-service (Management API, 2.0-I4).
@@ -246,10 +283,68 @@ actions:
       - id: post-login
         version: v3
 
+  # Website sign-in (2.0-I6a): WhatsApp code or Google only, Google → member linking, guest claims.
+  # Code + tests: actions/guest-login/code.js, test/guest-login.test.mjs.
+  - name: guest-login
+    code: ./actions/guest-login/code.js
+    runtime: node22
+    status: built
+    deployed: true
+    dependencies: []
+    secrets:
+      - name: AUTH0_DOMAIN
+        value: "##AUTH0_DOMAIN##"
+      - name: LINK_CLIENT_ID
+        value: "##GUEST_LINKING_CLIENT_ID##"
+      - name: LINK_CLIENT_SECRET
+        value: "##GUEST_LINKING_CLIENT_SECRET##"
+    supported_triggers:
+      - id: post-login
+        version: v3
+  # Sends every phone code (custom phone provider, ADR-006 Q-199): WhatsApp template, or the dev-only mock (D-382).
+  # Code + tests: actions/phone-sender/code.js, test/phone-sender.test.mjs.
+  - name: phone-sender
+    code: ./actions/phone-sender/code.js
+    runtime: node22
+    status: built
+    deployed: true
+    dependencies: []
+    secrets:
+      - name: PHONE_MODE
+        value: "##PHONE_MODE##"
+      - name: DEV_TENANT_ID
+        value: "##DEV_TENANT_ID##"
+      - name: WHATSAPP_PHONE_NUMBER_ID
+        value: "##WHATSAPP_PHONE_NUMBER_ID##"
+      - name: WHATSAPP_ACCESS_TOKEN
+        value: "##WHATSAPP_ACCESS_TOKEN##"
+      - name: WHATSAPP_OTP_TEMPLATE
+        value: "##WHATSAPP_OTP_TEMPLATE##"
+      - name: WHATSAPP_OTP_TEMPLATE_LANG
+        value: "##WHATSAPP_OTP_TEMPLATE_LANG##"
+      - name: WHATSAPP_API_VERSION
+        value: "##WHATSAPP_API_VERSION##"
+    supported_triggers:
+      - id: custom-phone-provider
+        version: v1
+
 triggers:
   post-login:
     - action_name: staff-login
       display_name: staff-login
+    - action_name: guest-login
+      display_name: guest-login
+  custom-phone-provider:
+    - action_name: phone-sender
+      display_name: phone-sender
+
+# Tenant phone provider = the phone-sender Action above (text messages only; WhatsApp has no voice codes).
+phoneProviders:
+  - name: custom
+    disabled: false
+    configuration:
+      delivery_methods:
+        - text
 
 databases:
   # Staff accounts only. No self sign-up: the ERP creates employees (2.0 §2A). Password rules match the current
@@ -276,12 +371,27 @@ databases:
         min_length: 12
 
 connections:
-  # Auth0's default Google login (shared dev keys) is switched on for every new app by Auth0 itself. Staff must never
-  # use it (D-167): enabled for no app here; the website (guest-web) gets Google with the resort's own keys in 2.0-I6.
-  # Found in the I5 live test: a Google sign-in on the staff page (refused by the staff-login Action).
+  # Website guests and members sign in with a 6-digit code sent on WhatsApp (D-194, D-342): passwordless phone, codes
+  # delivered by the tenant phone provider (phone-sender). guest-service creates members here (D-380). A guest's first
+  # code also creates their account (self sign-up on).
+  - name: sms
+    strategy: sms
+    enabled_clients:
+      - guest-web
+      - guest-service
+    options:
+      disable_signup: false
+      brute_force_protection: true
+      totp:
+        time_step: 300
+        length: 6
+  # Google for website guests only (D-167). Staff must never use it: Auth0 switches it on for every new app by itself
+  # (found in the I5 live test), so scripts/connections.mjs enforces this list after each deploy. Dev tenant: Auth0's
+  # shared dev keys (D-381, Q-092 fallback); the resort's own Google client before staging.
   - name: google-oauth2
     strategy: google-oauth2
-    enabled_clients: []
+    enabled_clients:
+      - guest-web
     options:
       email: true
       profile: true

@@ -34,6 +34,22 @@ for (const k of ["AUTH0_DOMAIN", "AUTH0_DEPLOY_CLIENT_ID", "AUTH0_DEPLOY_CLIENT_
   }
 }
 
+// Dev-only mock phone sender (D-382): the code would land in the Action log, so it is refused on any other tenant.
+const DEV_DOMAIN = "goldenhills-dev.us.auth0.com";
+const phoneMode = env.AUTH0_PHONE_MODE || "mock";
+if (mode === "import" && phoneMode === "mock" && env.AUTH0_DOMAIN !== DEV_DOMAIN) {
+  console.error(`AUTH0_PHONE_MODE=mock is allowed only on ${DEV_DOMAIN}; set AUTH0_PHONE_MODE=whatsapp and the WHATSAPP_* values`);
+  process.exit(2);
+}
+// The guest-linking app's id and secret go straight from the tenant into the guest-login Action's secrets (D-380);
+// they are never written to disk. On the very first deploy the app doesn't exist yet: deploy twice.
+const linking = mode === "import" ? await appCredentials("guest-linking") : null;
+// The Deploy CLI creates connections before the phone provider, but Auth0 refuses the "sms" connection while the
+// tenant has no phone provider ("No phone provider configured", first I6a deploy). So the provider from tenant.yaml
+// is created here first if the tenant has none; the CLI keeps it in step afterwards.
+if (mode === "import") await ensurePhoneProvider();
+if (mode === "import" && !linking) console.log("guest-linking app not found yet: run `npm run deploy` once more after this one");
+
 const cliEnv = {
   ...env,
   AUTH0_CLIENT_ID: env.AUTH0_DEPLOY_CLIENT_ID,
@@ -42,7 +58,7 @@ const cliEnv = {
   AUTH0_EXCLUDED_CLIENTS: JSON.stringify(["deploy-cli"]),
   // Deletes only when asked for explicitly (AUTH0_ALLOW_DELETE=true in the shell, dev tenant only).
   AUTH0_ALLOW_DELETE: env.AUTH0_ALLOW_DELETE === "true" ? "true" : "false",
-  AUTH0_KEYWORD_REPLACE_MAPPINGS: JSON.stringify(keywords(env)),
+  AUTH0_KEYWORD_REPLACE_MAPPINGS: JSON.stringify(keywords(env, phoneMode, linking)),
 };
 
 const cli = join(root, "node_modules", "auth0-deploy-cli", "lib", "index.js");
@@ -67,8 +83,44 @@ try {
   process.exit(1);
 }
 
-/** Values that differ per tenant (dev / staging / prod), written as @@NAME@@ (lists) in tenant.yaml. Comma-separated in .env. */
-function keywords(e) {
+async function ensurePhoneProvider() {
+  const token = await managementToken();
+  const api = `https://${env.AUTH0_DOMAIN}/api/v2/branding/phone/providers`;
+  const list = await fetch(api, { headers: { Authorization: `Bearer ${token}` } });
+  if (!list.ok) { console.error(`Could not read the phone provider (${list.status})`); process.exit(1); }
+  if (((await list.json()).providers ?? []).length > 0) return;
+  const r = await fetch(api, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "custom", disabled: false, configuration: { delivery_methods: ["text"] }, credentials: {} }) });
+  if (!r.ok) { console.error(`Could not create the phone provider (${r.status}) ${await r.text()}`); process.exit(1); }
+  console.log("phone provider 'custom' created (first deploy on this tenant)");
+}
+
+async function managementToken() {
+  const t = await fetch(`https://${env.AUTH0_DOMAIN}/oauth/token`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ grant_type: "client_credentials", client_id: env.AUTH0_DEPLOY_CLIENT_ID,
+      client_secret: env.AUTH0_DEPLOY_CLIENT_SECRET, audience: `https://${env.AUTH0_DOMAIN}/api/v2/` }),
+  });
+  if (!t.ok) { console.error("Could not get a Management API token"); process.exit(1); }
+  return (await t.json()).access_token;
+}
+
+/** client_id + client_secret of an app on the tenant (deploy-cli's Management API token), or null if it doesn't exist. */
+async function appCredentials(name) {
+  const token = await managementToken();
+  const r = await fetch(`https://${env.AUTH0_DOMAIN}/api/v2/clients?fields=name,client_id,client_secret&include_fields=true`,
+    { headers: { Authorization: `Bearer ${token}` } });
+  if (!r.ok) { console.error(`Could not read the apps (${r.status})`); process.exit(1); }
+  const app = (await r.json()).find((c) => c.name === name);
+  return app ? { id: app.client_id, secret: app.client_secret } : null;
+}
+
+/**
+ * Values that differ per tenant (dev / staging / prod): @@NAME@@ (lists) and ##NAME## (strings) in tenant.yaml.
+ * Lists are comma-separated in .env. Action secrets that are not set become "unset" (Auth0 refuses empty values).
+ */
+function keywords(e, phoneMode, linking) {
+  const secret = (v) => (v && String(v).trim()) || "unset";
   const list = (name, fallback) => (e[name] || fallback).split(",").map((x) => x.trim()).filter(Boolean);
   return {
     // String keyword (##AUTH0_DOMAIN##): the Management API audience is https://<domain>/api/v2/.
@@ -79,5 +131,16 @@ function keywords(e) {
     // Website: the exact member pages are added in 2.0-I6.
     GUEST_WEB_URLS: list("AUTH0_GUEST_WEB_URLS", "http://localhost:3000/,http://localhost:8088/"),
     GUEST_WEB_ORIGINS: list("AUTH0_GUEST_WEB_ORIGINS", "http://localhost:3000,http://localhost:8088"),
+    // phone-sender Action (D-381, D-382): "mock" (dev only) or "whatsapp" with the Meta values below.
+    PHONE_MODE: phoneMode,
+    DEV_TENANT_ID: DEV_DOMAIN.split(".")[0],
+    WHATSAPP_PHONE_NUMBER_ID: secret(phoneMode === "whatsapp" ? e.WHATSAPP_PHONE_NUMBER_ID : ""),
+    WHATSAPP_ACCESS_TOKEN: secret(phoneMode === "whatsapp" ? e.WHATSAPP_ACCESS_TOKEN : ""),
+    WHATSAPP_OTP_TEMPLATE: secret(e.WHATSAPP_OTP_TEMPLATE),
+    WHATSAPP_OTP_TEMPLATE_LANG: secret(e.WHATSAPP_OTP_TEMPLATE_LANG),
+    WHATSAPP_API_VERSION: secret(e.WHATSAPP_API_VERSION),
+    // guest-login Action → guest-linking app (read from the tenant above, never from disk).
+    GUEST_LINKING_CLIENT_ID: secret(linking?.id),
+    GUEST_LINKING_CLIENT_SECRET: secret(linking?.secret),
   };
 }

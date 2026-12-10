@@ -13,12 +13,20 @@ export function changes(wanted, live) {
   ];
 }
 
-/** D-167 / 2.0 plan §2: the staff ERP (erp-web) signs in through staff-db only. Returns broken rules (empty = OK). */
+/**
+ * D-167 / 2.0 plan §2: the staff ERP (erp-web) signs in through staff-db only; the website (guest-web) only with a
+ * WhatsApp code ("sms") or Google, never with a staff account (2.0-I6a). Returns broken rules (empty = OK).
+ */
 export function planViolations(appsByConnection) {
-  const staffConnections = Object.entries(appsByConnection).filter(([, apps]) => apps.includes("erp-web")).map(([c]) => c);
-  return staffConnections.length === 1 && staffConnections[0] === "staff-db"
-    ? []
-    : [`erp-web must use exactly the staff-db connection, but uses: ${staffConnections.join(", ") || "none"} (D-167)`];
+  const usedBy = (app) => Object.entries(appsByConnection).filter(([, apps]) => apps.includes(app)).map(([c]) => c);
+  const broken = [];
+  const staff = usedBy("erp-web");
+  if (!(staff.length === 1 && staff[0] === "staff-db")) {
+    broken.push(`erp-web must use exactly the staff-db connection, but uses: ${staff.join(", ") || "none"} (D-167)`);
+  }
+  const guest = usedBy("guest-web").filter((c) => !["sms", "google-oauth2"].includes(c));
+  if (guest.length) broken.push(`guest-web may use only sms and google-oauth2, but also uses: ${guest.join(", ")} (D-167)`);
+  return broken;
 }
 
 /** Applies tenant.yaml's enabled_clients for every connection it lists, then verifies. Throws on a plan violation. */
@@ -55,5 +63,5 @@ export async function enforce({ domain, token, tenantFile, log = console.log }) 
   }
   const broken = planViolations(live);
   if (broken.length) throw new Error("Plan check failed: " + broken.join("; "));
-  log("connections match tenant.yaml; plan check OK (erp-web → staff-db only)");
+  log("connections match tenant.yaml; plan check OK (erp-web → staff-db only; guest-web → sms/google only)");
 }

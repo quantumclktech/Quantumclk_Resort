@@ -15,3 +15,9 @@ test("the staff ERP may only use the staff connection (D-167: no Google, no othe
   assert.equal(planViolations({ "staff-db": ["erp-web"], "google-oauth2": ["erp-web"] }).length, 1);
   assert.equal(planViolations({ "staff-db": ["access-service"] }).length, 1);   // and it must have staff-db
 });
+
+test("the website may only use the WhatsApp code and Google connections (2.0-I6a, D-167)", () => {
+  const ok = { "staff-db": ["erp-web", "access-service"], sms: ["guest-web", "guest-service"], "google-oauth2": ["guest-web"] };
+  assert.deepEqual(planViolations(ok), []);
+  assert.match(planViolations({ ...ok, "staff-db": ["erp-web", "guest-web"] })[0], /guest-web may use only sms and google-oauth2/);
+});
