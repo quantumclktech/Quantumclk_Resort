@@ -1,55 +1,48 @@
 package com.quantumclk.erp.guest;
 
-import com.quantumclk.erp.guest.keycloak.GuestIdentity;
+import com.quantumclk.erp.guest.identity.GuestIdentity;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 
-/** In-memory gh-guests: users by email, their membershipId, and the welcome emails "sent". */
+/** In-memory Auth0 "sms" connection: accounts by mobile number, with what guest-service stored on them. */
 public class FakeGuestIdentity implements GuestIdentity {
 
-    public record Sent(String userId, String activateUrl, String validUntil) { }
+    public record Stored(String subject, Member member) { }
 
-    public final Map<String, String> idsByEmail = new ConcurrentHashMap<>();
-    public final Map<String, String> membershipIds = new ConcurrentHashMap<>();
-    public final List<Sent> sent = new CopyOnWriteArrayList<>();
+    public final Map<String, Stored> byPhone = new ConcurrentHashMap<>();
     public volatile boolean down;
-    public volatile boolean emailBroken;
 
     public void reset() {
-        idsByEmail.clear(); membershipIds.clear(); sent.clear(); down = false; emailBroken = false;
+        byPhone.clear(); down = false;
+    }
+
+    /** An account that signed up on the website with a WhatsApp code (no guest_id yet). */
+    public String signedUp(String mobile) {
+        String subject = "sms|" + Integer.toHexString(mobile.hashCode());
+        byPhone.put(mobile, new Stored(subject, null));
+        return subject;
     }
 
     @Override
-    public Optional<String> findByEmail(String email) {
+    public Optional<Account> findByPhone(String mobileE164) {
         if (down) throw new Unavailable("down", null);
-        return Optional.ofNullable(idsByEmail.get(email));
+        Stored s = byPhone.get(mobileE164);
+        return s == null ? Optional.empty() : Optional.of(new Account(s.subject(), s.member() == null ? null : s.member().guestId()));
     }
 
     @Override
-    public String create(NewGuest g) {
+    public String create(Member m) {
         if (down) throw new Unavailable("down", null);
-        if (idsByEmail.containsKey(g.email())) throw new Conflict("exists");
-        String id = UUID.randomUUID().toString();
-        idsByEmail.put(g.email(), id);
-        membershipIds.put(id, g.membershipId());
-        return id;
+        String subject = "sms|" + Integer.toHexString(m.mobileE164().hashCode());
+        byPhone.put(m.mobileE164(), new Stored(subject, m));
+        return subject;
     }
 
     @Override
-    public void setMembershipId(String userId, String membershipId) {
+    public void update(String subject, Member m) {
         if (down) throw new Unavailable("down", null);
-        membershipIds.put(userId, membershipId);
-    }
-
-    @Override
-    public void sendWelcome(String userId, String activateUrl, String validUntil) {
-        if (down) throw new Unavailable("down", null);
-        if (emailBroken) throw new EmailFailed("smtp", null);
-        sent.add(new Sent(userId, activateUrl, validUntil));
+        byPhone.put(m.mobileE164(), new Stored(subject, m));
     }
 }

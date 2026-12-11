@@ -39,6 +39,8 @@ public class PortalMembershipController {
     private final TransactionTemplate tx;
     private final AuditLog audit;
 
+    static final String GUEST_ID_CLAIM = "https://goldenhills/guest_id";
+
     PortalMembershipController(JdbcTemplate jdbc, TransactionTemplate tx, AuditLog audit) {
         this.jdbc = jdbc;
         this.tx = tx;
@@ -47,9 +49,12 @@ public class PortalMembershipController {
 
     @GetMapping("/api/v1/portal/membership/me")
     PortalMembership me(JwtAuthenticationToken auth) {
+        // Our guest id, put in the website token by the Auth0 guest-login Action (D-378). The Auth0 sub ("sms|…",
+        // "google-oauth2|…") is not our id and changes when Google is linked; a token without the claim has no membership.
+        String claim = auth.getToken().getClaimAsString(GUEST_ID_CLAIM);
         UUID guest;
         try {
-            guest = UUID.fromString(auth.getToken().getSubject());
+            guest = UUID.fromString(claim == null ? "" : claim);
         } catch (IllegalArgumentException e) {
             throw noMembership();
         }

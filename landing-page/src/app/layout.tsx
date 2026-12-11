@@ -21,6 +21,7 @@ import "./profile.css";
 import "./mobile.css";
 import { PencilDefs } from "./pencil";
 import SketchObserver from "./sketch-observer";
+import AuthReturn from "./auth-return";
 import ScrollToTop from "./scroll-to-top";
 
 export const metadata: Metadata = {
@@ -44,6 +45,7 @@ export default function RootLayout({
     <html lang="en">
       <body>
         <ScrollToTop />
+        <AuthReturn />
         <PencilDefs />
         {children}
         <SketchObserver />

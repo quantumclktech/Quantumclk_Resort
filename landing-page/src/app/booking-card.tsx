@@ -57,7 +57,7 @@ export default function BookingCard(props: Props) {
   const [guests, setGuests] = useState(Math.min(2, maxGuests));
   const [bed, setBed] = useState(false);
   const [meal, setMeal] = useState(mealPlans[0] ?? "");
-  // A real (Keycloak) session fills in the guest; otherwise the form asks for contact details (D-142).
+  // A real (Auth0) session fills in the guest; otherwise the form asks for contact details (D-142).
   const user = useSession()?.user ?? null;
 
   const [askContact, setAskContact] = useState(false);

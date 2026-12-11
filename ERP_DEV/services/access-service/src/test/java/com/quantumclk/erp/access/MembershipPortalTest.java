@@ -97,6 +97,19 @@ class MembershipPortalTest {
     }
 
     @Test
+    void theMemberIsFoundByTheGuestIdClaimNotTheAuth0Sub() throws Exception {
+        // D-378: a Keycloak-shaped token (our UUID as sub, no claim) or a Google guest not linked to a member has no
+        // guest_id claim, so no membership; a broken claim is the same.
+        UUID guest = member(true);
+        mvc.perform(get("/api/v1/portal/membership/me").header("Authorization", "Bearer " + TestSupport.guestToken(guest.toString(), null)))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NO_MEMBERSHIP"));
+        mvc.perform(get("/api/v1/portal/membership/me").header("Authorization", "Bearer " + TestSupport.guestToken("google-oauth2|1", "not-a-uuid")))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/portal/membership/me").header("Authorization", "Bearer " + TestSupport.guestToken("google-oauth2|2", guest.toString())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.membershipId").exists());   // Google linked: same claim
+    }
+
+    @Test
     void anotherMembersTokenNeverSeesThisMembership() throws Exception {
         member(true);
         UUID other = member(true);

@@ -202,9 +202,12 @@
 }
 .psign-btn:active { transform: scale(0.97); }
 .psign-btn:disabled { opacity: 0.6; cursor: default; }
+/* Second choice (Continue with Google, D-389): same shape, outlined. */
+.psign-alt { background: transparent; color: var(--color-forest); box-shadow: inset 0 0 0 1px var(--color-forest); }
 .psign-back { min-height: 44px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--color-ink); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) {
   .psign-btn:not(:disabled):hover { background: #0b2d1c; }
+  .psign-alt:not(:disabled):hover { background: rgb(24 36 29 / 0.06); }
 }
 
 /* --- Membership page: member section and card holder --------------------- */

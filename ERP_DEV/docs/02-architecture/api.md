@@ -140,19 +140,19 @@ After **verify**, access-service calls guest-service (below) to create the custo
 
 | Method & path | Token | Purpose |
 |---|---|---|
-| `GET /api/v1/portal/membership/me` | signed-in member (gh-guests, aud `guest-api`) | `{ membershipId, firstName, lastName, tier: "GOLD", status, validFrom, validUntil, enrolledBy: { name, username, mobile } }` for the member whose gh-guests id is the token's `sub`. `mobile` is null unless the executive opted in to WhatsApp (Q-035). No payment, screenshot or internal ids. 404 `NO_MEMBERSHIP` for a signed-in guest without a membership. The first call sets `accountStatus = ACTIVE` (audited once as `MEMBER_PORTAL_FIRST_SIGN_IN`) |
+| `GET /api/v1/portal/membership/me` | signed-in member (Auth0, aud `guest-api`, azp = website app) | `{ membershipId, firstName, lastName, tier: "GOLD", status, validFrom, validUntil, enrolledBy: { name, username, mobile } }` for the member whose guest id is the token's `https://goldenhills/guest_id` claim (set by the guest-login Action from the id guest-service stored, D-378; not the Auth0 `sub`). No claim → 404. `mobile` is null unless the executive opted in to WhatsApp (Q-035). No payment, screenshot or internal ids. 404 `NO_MEMBERSHIP` for a signed-in guest without a membership. The first call sets `accountStatus = ACTIVE` (audited once as `MEMBER_PORTAL_FIRST_SIGN_IN`) |
 
 Staff tokens on `/api/v1/portal/**` → 401; member tokens on staff paths → 401. At the gateway, `/api/v1/portal/**` has its own security chain that does **not** read bearer tokens; the owning service validates them (D-126).
 
-## 3b. guest-service (:8092; D-119…D-122)
+## 3b. guest-service (:8092; D-119…D-122; Auth0 since 2.0-I6a, D-378…D-385)
 
 | Method & path | Caller / token | Purpose |
 |---|---|---|
-| `POST /internal/guests/provision` | access-service service account (gh-staff, aud `erp-api`, permission `guests.provision`) | `{ email, firstName, lastName, mobile?, membershipId: "GRH-LM-0101", validUntil?: "16 Nov 2027", requestedBy? }` → find or create the gh-guests account (no password), set `membershipId`, send the welcome email → `{ guestUserId, welcomeSent, message }`. Repeatable for the same email. 503 `IDENTITY_UNAVAILABLE` when Keycloak can't be reached (nothing stored) |
-| `POST /internal/guests/{guestUserId}/resend` | same | `{ validUntil?, requestedBy? }` → new one-time link and email → same result shape; 404 for an unknown account |
-| `GET /api/v1/portal/me` | signed-in guest (gh-guests, aud `guest-api`) | `{ guestId, email, firstName, lastName, emailVerified, mobile, source: "MEMBERSHIP" or "SELF_REGISTERED", status }`; own profile only. Also keeps guest_db up to date (D-128): creates the row for a self-registered guest, copies email/verification from the token, counts each Keycloak session (`sid`) once as a sign-in with audit `GUEST_SIGNED_IN`. 403 `ACCOUNT_DISABLED` when the account is disabled |
+| `POST /internal/guests/provision` | access-service machine app (Auth0, aud `erp-api`, azp = `AUTH0_ACCESS_SVC_CLIENT_ID`, permission `guests.provision`) | `{ email, firstName, lastName, mobile, membershipId: "GRH-LM-0101", validUntil?: "16 Nov 2027", requestedBy? }` (**mobile required** since 2.0-I6a: members sign in with a WhatsApp code to it; 400 without a country code) → find the Auth0 account in connection `sms` by mobile or create it (no password), store `guest_id`/`member_email`/`membership_id` in its `app_metadata`, send the welcome email (D-379) → `{ guestUserId, welcomeSent, message }`. Repeatable for the same mobile (same account, same id). An email already held by another guest row does not stop it (D-385). 503 `IDENTITY_UNAVAILABLE` when Auth0 can't be reached or refuses (nothing stored) |
+| `POST /internal/guests/{guestUserId}/resend` | same | `{ validUntil?, requestedBy? }` → the welcome email again → same result shape (`welcomeSent: false` for an account that is not a member); 404 for an unknown account |
+| `GET /api/v1/portal/me` | signed-in guest (Auth0, aud `guest-api`, azp = website app) | `{ guestId, email, firstName, lastName, emailVerified, mobile, source: "MEMBERSHIP" or "SELF_REGISTERED", status }`; own profile only. Reads the guest-login Action's claims (`https://goldenhills/guest_id`, `…/email`, `…/email_verified`, `…/phone`, `…/given_name`, `…/family_name`, `…/sid`). Keeps guest_db up to date (D-128): finds the row by Auth0 user id, or on a member's first sign-in by the `guest_id` claim; creates a row for a website sign-up (email optional, D-384); counts each Auth0 session (`sid`) once as a sign-in with audit `GUEST_SIGNED_IN`. 403 `ACCOUNT_DISABLED` when the account is disabled |
 
-`/internal/**` is not routed by the gateway. A token from the wrong realm gets 401; a staff token without `guests.provision` gets 403. Keycloak extension endpoint used by guest-service: `POST /realms/gh-guests/gh-activation/users/{id}/send` ([MEMBER-LOGIN §5](identity/MEMBER-LOGIN.md)).
+`/internal/**` is not routed by the gateway. A token from another app (azp) or the wrong API gets 401; a machine token without `guests.provision` gets 403.
 
 ## 4. Staff — lead-service (increment 2)
 
