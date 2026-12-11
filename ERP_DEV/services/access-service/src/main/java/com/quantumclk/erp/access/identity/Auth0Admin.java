@@ -123,6 +123,13 @@ public class Auth0Admin implements IdentityAdmin {
     }
 
     @Override
+    public void resetMfa(String userId) {
+        // Needs delete:authentication_methods on the access-service machine app (D-394, spike 2026-12-11).
+        call(() -> http.delete().uri(api + "/users/{id}/authentication-methods", userId).headers(h -> h.setBearerAuth(token()))
+                .retrieve().toBodilessEntity());
+    }
+
+    @Override
     public void updateName(String userId, String firstName, String lastName) {
         call(() -> http.patch().uri(api + "/users/{id}", userId).headers(h -> h.setBearerAuth(token()))
                 .contentType(MediaType.APPLICATION_JSON)

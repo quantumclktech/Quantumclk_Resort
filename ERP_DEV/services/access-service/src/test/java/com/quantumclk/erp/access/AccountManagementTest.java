@@ -230,6 +230,50 @@ class AccountManagementTest extends IdentityStack {
         assertThat(JSON.readTree(read(b)).get("firstName").asString()).isEqualTo("Sam");   // rolled back with Auth0
     }
 
+    private org.springframework.test.web.servlet.ResultActions resetOtp(String id, String token, String body) throws Exception {
+        var r = post("/api/v1/admin/employees/" + id + "/reset-otp").header("Authorization", token);
+        return mvc.perform(body == null ? r : r.contentType("application/json").content(body));
+    }
+
+    @Test
+    void resetOtpRemovesTheEnrolmentsEndsSessionsAndIsAudited() throws Exception {   // D-392, 2.0 §2A step 6
+        String id = createSales("otp.user");
+        String sub = idpSubject(id);
+        IDP.signIn(sub);
+        jobs.sync();   // ACTIVE: only a signed-in employee has an OTP app enrolled
+        resetOtp(id, ADMIN_TOKEN, "{\"reason\":\"Lost phone\"}").andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+        assertThat(IDP.calls.stream().filter(c -> c.endsWith(sub)).toList()).containsExactly("resetMfa:" + sub, "logout:" + sub);
+        var audit = jdbc.queryForMap("SELECT reason, outcome FROM audit_event WHERE entity_id = ?::uuid AND action = 'EMPLOYEE_OTP_RESET'", id);
+        assertThat(audit).containsEntry("reason", "Lost phone").containsEntry("outcome", "SUCCESS");
+        mvc.perform(get("/api/v1/admin/employees/" + id).header("Authorization", ADMIN_TOKEN)).andExpect(jsonPath("$.status").value("ACTIVE"));
+    }
+
+    @Test
+    void resetOtpNeedsAReasonStepUpAdminAndNotYourself() throws Exception {
+        String id = createSales("otp.guard");
+        resetOtp(id, ADMIN_TOKEN, null).andExpect(status().isBadRequest());
+        resetOtp(id, ADMIN_TOKEN, "{\"reason\":\" \"}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("A reason is required."));
+
+        String stale = "Bearer " + TestSupport.sign(TestSupport.claims(ADMIN, List.of("ADMIN"), List.of("employees.read", "employees.manage"))
+                .claim("auth_time", java.time.Instant.now().minusSeconds(600).getEpochSecond()).build());
+        resetOtp(id, stale, "{\"reason\":\"x\"}").andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("STEP_UP_REQUIRED"));
+        resetOtp(id, token(List.of("MANAGER"), List.of("employees.read")), "{\"reason\":\"x\"}").andExpect(status().isForbidden());
+
+        String self = "Bearer " + TestSupport.sign(TestSupport.claims(idpSubject(id), List.of("ADMIN"),
+                List.of("employees.read", "employees.manage")).build());
+        resetOtp(id, self, "{\"reason\":\"x\"}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("You can't reset your own OTP; ask another administrator."));
+
+        IDP.down = true;
+        try {
+            resetOtp(id, ADMIN_TOKEN, "{\"reason\":\"x\"}").andExpect(status().isBadGateway()).andExpect(jsonPath("$.code").value("UPSTREAM_FAILED"));
+        } finally { IDP.down = false; }
+        String sub = idpSubject(id);
+        assertThat(IDP.calls.stream().filter(c -> c.endsWith(sub)).toList()).isEmpty();   // nothing reached Auth0
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_event WHERE entity_id = ?::uuid AND action = 'EMPLOYEE_OTP_RESET'",
+                Integer.class, id)).isZero();
+    }
+
     @Test
     void auditViewShowsWhoDidWhatAndWhyAndIsAdminOnly() throws Exception {
         String id = createSales("audit.user");

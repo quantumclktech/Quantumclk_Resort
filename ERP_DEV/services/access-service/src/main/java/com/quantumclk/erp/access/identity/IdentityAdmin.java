@@ -28,6 +28,9 @@ public interface IdentityAdmin {
     /** A one-time "set your password" link (72 h) that returns to the ERP sign-in page. Sending it is the caller's job. */
     String setupLink(String userId, String email);
 
+    /** Removes every MFA enrolment (OTP app etc.); the user enrols again at the next sign-in (D-392). */
+    void resetMfa(String userId);
+
     /** Copies an edited name to the identity provider (D-391); email and username never change. */
     void updateName(String userId, String firstName, String lastName);
 

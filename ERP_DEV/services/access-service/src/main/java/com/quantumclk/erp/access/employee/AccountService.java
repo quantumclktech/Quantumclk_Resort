@@ -145,6 +145,22 @@ public class AccountService {
         if (!Objects.equals(was, now)) { before.put(field, was); after.put(field, now); }
     }
 
+    /**
+     * Reset OTP (2.0 §2A step 6, D-392): for a lost phone. Removes the MFA enrolments and ends every session; the employee
+     * signs in with their password and enrols a new OTP app. Never on yourself (you'd lock yourself out mid-action).
+     */
+    public EmployeeView resetOtp(UUID id, String reason, Actor actor) {
+        requireReason(reason);
+        return tx.execute(s -> {
+            Employee e = locked(id);
+            String kc = linked(e);
+            if (e.getId().equals(actor.id())) throw conflict("You can't reset your own OTP; ask another administrator.");
+            upstream(() -> { identity.resetMfa(kc); identity.logout(kc); });
+            audit.record(actor, "EMPLOYEE_OTP_RESET", id, null, null, reason, true);
+            return EmployeeView.of(e);
+        });
+    }
+
     public EmployeeView changeRole(UUID id, JobRole role, String reason, Actor actor) {
         requireReason(reason);
         return tx.execute(s -> {

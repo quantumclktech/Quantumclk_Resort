@@ -162,6 +162,23 @@ describe("Employees account actions", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
+  it("resets the OTP of an active employee with the reason typed (D-392)", async () => {
+    let sent: unknown = null;
+    const active: Employee = { ...ravi, status: "ACTIVE" };
+    const req = fakeRequest({
+      "/api/v1/admin/employees/e1/reset-otp": (init) => { sent = JSON.parse(String(init?.body)); return active; },
+      "/api/v1/admin/employees": () => ({ items: [active, { ...ravi, id: "e7", firstName: "Ivy", status: "INVITED" }], page: 0, size: 100, total: 2 }),
+    });
+    const prompt = vi.spyOn(window, "prompt").mockReturnValue(" Lost phone ");
+    render(<Employees request={req} canManage />);
+    expect(await screen.findAllByRole("button", { name: /Reset OTP/ })).toHaveLength(1);   // only the active one
+    fireEvent.click(screen.getByRole("button", { name: "Reset OTP for Ravi Kumar" }));
+    expect(prompt.mock.calls[0][0]).toContain("signed out");
+    await vi.waitFor(() => expect(sent).toEqual({ reason: "Lost phone" }));
+    expect(await screen.findByText(/OTP reset for Ravi Kumar/)).toBeTruthy();
+    prompt.mockRestore();
+  });
+
   it("offers Activate for disabled employees and Resend for invited ones", async () => {
     render(<Employees request={fakeRequest({ "/api/v1/admin/employees": () => ({ items: [ravi, disabled], page: 0, size: 100, total: 2 }) })} canManage />);
     expect(await screen.findByRole("button", { name: "Activate" })).toBeTruthy();

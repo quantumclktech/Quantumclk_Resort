@@ -61,6 +61,7 @@ public class EmployeeController {
             Boolean whatsappOptIn,
             @Size(max = 20) String pan) { }
 
+    public record ReasonRequest(String reason) { }
     public record StatusRequest(@NotNull Boolean active, String reason) { }
     public record RoleRequest(@NotNull JobRole role, String reason) { }
 
@@ -133,6 +134,14 @@ public class EmployeeController {
     EmployeeView status(@PathVariable UUID id, @Valid @RequestBody StatusRequest r, JwtAuthenticationToken auth, HttpServletRequest http) {
         stepUp.require(auth.getToken());   // risky: needs an OTP from the last 5 minutes (D-191)
         return accounts.setActive(id, r.active(), r.reason(), actor(auth, http));
+    }
+
+    @PostMapping("/{id}/reset-otp")
+    @PreAuthorize("hasAuthority('PERM_employees.manage')")
+    EmployeeView resetOtp(@PathVariable UUID id, @RequestBody(required = false) ReasonRequest r, JwtAuthenticationToken auth,
+                          HttpServletRequest http) {
+        stepUp.require(auth.getToken());   // risky: needs an OTP from the last 5 minutes (D-191, D-392)
+        return accounts.resetOtp(id, r == null ? null : r.reason(), actor(auth, http));
     }
 
     @PostMapping("/{id}/resend-invite")

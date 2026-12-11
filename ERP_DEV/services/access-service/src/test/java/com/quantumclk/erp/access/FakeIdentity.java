@@ -11,9 +11,11 @@ public class FakeIdentity implements IdentityAdmin {
     public final Map<String, List<String>> roles = new ConcurrentHashMap<>();
     public final Map<String, String> names = new ConcurrentHashMap<>();
     public final List<String> loggedOut = Collections.synchronizedList(new ArrayList<>());
+    /** Order of the reset/logout calls, e.g. "resetMfa:auth0|…", "logout:auth0|…". */
+    public final List<String> calls = Collections.synchronizedList(new ArrayList<>());
     public volatile boolean down;
 
-    public void reset() { users.clear(); roles.clear(); names.clear(); loggedOut.clear(); down = false; }
+    public void reset() { users.clear(); roles.clear(); names.clear(); loggedOut.clear(); calls.clear(); down = false; }
 
     /** The employee signs in for the first time (Auth0 would count the login). */
     public void signIn(String id) {
@@ -55,7 +57,8 @@ public class FakeIdentity implements IdentityAdmin {
         UserState u = users.get(userId);
         users.put(userId, new UserState(u.id(), u.email(), enabled, u.emailVerified(), u.loginsCount(), u.lastPasswordReset()));
     }
-    @Override public void logout(String userId) { check(); loggedOut.add(userId); }
+    @Override public void logout(String userId) { check(); loggedOut.add(userId); calls.add("logout:" + userId); }
+    @Override public void resetMfa(String userId) { check(); calls.add("resetMfa:" + userId); }
     @Override public void replaceJobRole(String userId, String role, Collection<String> jobRoles) {
         check();
         roles.put(userId, new ArrayList<>(List.of(role)));

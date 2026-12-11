@@ -77,16 +77,18 @@ function Roster({ request, canManage, showPerformance }: { request: Request; can
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Employee | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(() => {
     request<Page<Employee>>("/api/v1/admin/employees?size=100").then((p) => setList(p.items), (e: Error) => setError(e.message));
   }, [request]);
   useEffect(load, [load]);
 
-  async function act(path: string, init: RequestInit = { method: "POST" }) {
-    setError(null);
+  async function act(path: string, init: RequestInit = { method: "POST" }, done?: string) {
+    setError(null); setNotice(null);
     try {
       await request(path, init);
+      if (done) setNotice(done);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -101,6 +103,11 @@ function Roster({ request, canManage, showPerformance }: { request: Request; can
   const setActive = (e: Employee, active: boolean) => withReason(
     active ? `Why reactivate ${e.firstName} ${e.lastName}?` : `Why deactivate ${e.firstName} ${e.lastName}? They will be signed out everywhere.`,
     (reason) => void act(`${base(e.id)}/status`, { method: "PATCH", body: JSON.stringify({ active, reason }) }));
+  // D-392: lost phone. Removes their OTP app and signs them out; they set up a new one at the next sign-in.
+  const resetOtp = (e: Employee) => withReason(
+    `Why reset the OTP for ${e.firstName} ${e.lastName}? They will be signed out and set up a new authenticator app at their next sign-in.`,
+    (reason) => void act(`${base(e.id)}/reset-otp`, { method: "POST", body: JSON.stringify({ reason }) },
+      `OTP reset for ${e.firstName} ${e.lastName}. They will set up a new authenticator app at their next sign-in.`));
   const filtered = list?.filter((e) => {
     if (!search.trim()) return true;
     const q = search.toLowerCase();
@@ -117,6 +124,7 @@ function Roster({ request, canManage, showPerformance }: { request: Request; can
                                 onSaved={() => { setEditing(null); load(); }} />}
 
       {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
 
       {!list ? (
         <p>Loading…</p>
@@ -198,6 +206,11 @@ function Roster({ request, canManage, showPerformance }: { request: Request; can
                         {canManage && (
                           <button className="btn-outline" aria-label={`Edit ${e.firstName} ${e.lastName}`} onClick={() => setEditing(e)}>
                             Edit
+                          </button>
+                        )}
+                        {canManage && e.identityLinked && e.status === "ACTIVE" && (
+                          <button className="btn-outline" aria-label={`Reset OTP for ${e.firstName} ${e.lastName}`} onClick={() => resetOtp(e)}>
+                            Reset OTP
                           </button>
                         )}
                         {canManage && e.identityLinked && e.status !== "DISABLED" && (

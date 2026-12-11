@@ -117,6 +117,13 @@ class Auth0AdminTest {
     }
 
     @Test
+    void resetOtpDeletesAllAuthenticationMethods() {   // D-392/D-394
+        auth0.stubFor(delete(urlPathMatching("/api/v2/users/.+/authentication-methods")).willReturn(aResponse().withStatus(204)));
+        admin.resetMfa("auth0|abc");
+        auth0.verify(deleteRequestedFor(urlPathMatching("/api/v2/users/auth0(%7C|.)abc/authentication-methods")));
+    }
+
+    @Test
     void anEditedNameIsCopiedToTheAuth0User() {   // D-391
         auth0.stubFor(patch(urlPathMatching("/api/v2/users/.+")).willReturn(okJson("{}")));
         admin.updateName("auth0|abc", "Samir", "Rao");
