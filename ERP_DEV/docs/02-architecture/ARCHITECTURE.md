@@ -82,9 +82,14 @@ One PostgreSQL 18 cluster with a separate database and a separate least-privileg
 
 ## 6. Security architecture
 
-Full detail: [identity/AUTHENTICATION.md](identity/AUTHENTICATION.md).
+Full detail: [identity/AUTHENTICATION.md](identity/AUTHENTICATION.md) (staff), [identity/MEMBER-LOGIN.md](identity/MEMBER-LOGIN.md) (members), [identity/AUTH0-SETUP.md](identity/AUTH0-SETUP.md) (tenant setup), [identity/SECURITY-TESTS.md](identity/SECURITY-TESTS.md) (every check and its test).
 - Staff: Auth0 database connection `staff-db`, OIDC Authorization Code + PKCE, tokens kept in memory, 5-minute access tokens, refresh-token rotation.
-- Every service is an OAuth2 resource server: it checks the JWT signature (JWKS), `iss`, `exp`, and `aud=erp-api`. Permissions come from the `permissions` claim (Auth0 RBAC). Every request goes through the checks authenticated → permission → record scope → transition → audit.
+- Every service is an OAuth2 resource server. It checks:
+  - the JWT signature (JWKS), `iss`, `exp`;
+  - `aud=erp-api`, and `azp` = the staff app (staff and website share one issuer, D-369).
+
+  Roles come from the Action claim `https://goldenhills/roles`, permissions from `permissions` (Auth0 RBAC). Every request goes through the checks authenticated → permission → record scope → transition → audit.
+- Deactivation is immediate: the gateway refuses blocklisted employees (Redis; fail closed). Risky actions need an OTP from the last 5 minutes, read from the Action claim `https://goldenhills/mfa_time` (D-191, D-409).
 - Guests: separate Auth0 connections (`sms` WhatsApp code, Google) and API `guest-api` (2.0-I6a).
 - Secrets come only from environment variables or a secrets manager; gitleaks runs in CI.
 - HTTPS everywhere outside local dev.
@@ -129,4 +134,4 @@ This starts PostgreSQL 18 (host port **5433**, because a system PostgreSQL often
 - JSON structured logs with `correlationId`, `actorId` and `service`. Never log tokens, passwords, action links or full guest messages.
 - Spring Boot Actuator `health/readiness/liveness`, plus Micrometer metrics. Prometheus, Grafana and OpenTelemetry tracing are added when staging exists (ops increment; listed in phase1_plan).
 
-**Member tokens at the gateway (D-126, 2026-11-16):** `/api/v1/portal/**` is passed through without reading the bearer token; guest-service and access-service validate gh-guests tokens themselves ([MEMBER-LOGIN.md](identity/MEMBER-LOGIN.md) §5). Staff paths keep the gateway's gh-staff token check.
+**Member tokens at the gateway (D-126):** `/api/v1/portal/**` is passed through without reading the bearer token; guest-service and access-service validate the website's Auth0 tokens themselves (aud `guest-api`, azp = website app; [MEMBER-LOGIN.md](identity/MEMBER-LOGIN.md) §4). Staff paths keep the gateway's `erp-api` token check.

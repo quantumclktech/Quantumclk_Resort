@@ -7,8 +7,9 @@ Start here:
 1. [00-onboarding/DAY-ONE.md](00-onboarding/DAY-ONE.md): get the repo running locally
 2. [02-architecture/ARCHITECTURE.md](02-architecture/ARCHITECTURE.md): services, data ownership, layout
 3. [02-architecture/api.md](02-architecture/api.md): API contracts
-4. [02-architecture/identity/AUTHENTICATION.md](02-architecture/identity/AUTHENTICATION.md): employee onboarding, login, logout, RBAC (written for Keycloak; Auth0 rewrite in 2.0-I9)
-5. [02-architecture/identity/MEMBER-LOGIN.md](02-architecture/identity/MEMBER-LOGIN.md): member website sign-in
+4. [02-architecture/identity/AUTHENTICATION.md](02-architecture/identity/AUTHENTICATION.md): staff sign-in on Auth0: onboarding, roles, MFA, step-up, sign-out, account changes
+5. [02-architecture/identity/MEMBER-LOGIN.md](02-architecture/identity/MEMBER-LOGIN.md): member website sign-in (WhatsApp code or Google)
+   - [02-architecture/identity/AUTH0-SETUP.md](02-architecture/identity/AUTH0-SETUP.md): the Auth0 tenant from zero, `.env` names, test users
 6. [04-modules/membership.md](04-modules/membership.md): Loyalty Membership
 7. [04-modules/leads.md](04-modules/leads.md): website inquiries and leads (2.6a)
 
@@ -16,7 +17,7 @@ Start here:
 |---|---|
 | `00-onboarding/` | DAY-ONE guide, GLOSSARY |
 | `01-requirements/` | REQUIREMENTS, TRACEABILITY, CHANGE_REQUESTS |
-| `02-architecture/` | ARCHITECTURE, api.md (contracts), `identity/` (AUTHENTICATION, MEMBER-LOGIN; Auth0 setup: `infra/auth0/README.md`), `adr/` |
+| `02-architecture/` | ARCHITECTURE, api.md (contracts), `identity/` (AUTHENTICATION, MEMBER-LOGIN, AUTH0-SETUP, SECURITY-TESTS; tool reference: `infra/auth0/README.md`), `adr/` |
 | `04-modules/` | Module behaviour (membership) |
 
 Dev repository only (not part of production releases): `01-requirements/source-extracts/` (text extracts of client documents),

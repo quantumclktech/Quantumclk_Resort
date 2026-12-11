@@ -3,7 +3,7 @@
 - **Responsibility:** employee profiles; Auth0 Management API provisioning (create user, role, invite email, edit name, block/unblock, sessions, Reset OTP); status sync; `GET /api/v1/me`; account audit. Blueprint "Access Control" service; SOW ERP-08.
 - **Owns:** `access_db`: `employee`, `audit_event` (append-only), `idempotency_key`. Never passwords or tokens.
 - **Port (dev):** 8091 · **Stack:** Java 21, Spring Boot 4.1.2, Flyway, PostgreSQL 18 (D-115)
-- **Design:** [2.0 plan §2A](../../docs/03-phases/phase-2/2.0-identity-auth0-PLAN.md), `infra/auth0/README.md`, `api.md` §3; `docs/02-architecture/identity/AUTHENTICATION.md` (Keycloak era, rewritten in 2.0-I9). First ADMIN: `BOOTSTRAP_ADMIN_*` (see `.env.example`) is invited through the normal flow on start while no usable ADMIN exists.
+- **Design:** [2.0 plan §2A](../../docs/03-phases/phase-2/2.0-identity-auth0-PLAN.md), `infra/auth0/README.md`, `api.md` §3; `docs/02-architecture/identity/AUTHENTICATION.md` (Auth0, rewritten in 2.0-I9a). First ADMIN: `BOOTSTRAP_ADMIN_*` (see `.env.example`) is invited through the normal flow on start while no usable ADMIN exists.
 
 ## Status (increment 1)
 | Slice | Done |
