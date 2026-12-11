@@ -76,6 +76,17 @@ class Auth0AdminTest {
         assertThat(u.id()).isEqualTo("auth0|7");
         assertThat(u.loginsCount()).isEqualTo(3);
         assertThat(u.enabled()).isTrue();
+        assertThat(u.lastPasswordReset()).isNull();
+    }
+
+    @Test
+    void readsWhenTheInviteLinkWasUsed() {   // D-393: the used ticket sets last_password_reset, logins stay 0
+        auth0.stubFor(get(urlPathMatching("/api/v2/users/.+")).willReturn(okJson("""
+                {"user_id":"auth0|9","email":"b@example.test","email_verified":true,"logins_count":0,
+                 "last_password_reset":"2026-12-11T06:30:12.345Z"}""")));
+        IdentityAdmin.UserState u = admin.getUser("auth0|9").orElseThrow();
+        assertThat(u.loginsCount()).isZero();
+        assertThat(u.lastPasswordReset()).isEqualTo(java.time.Instant.parse("2026-12-11T06:30:12.345Z"));
     }
 
     @Test

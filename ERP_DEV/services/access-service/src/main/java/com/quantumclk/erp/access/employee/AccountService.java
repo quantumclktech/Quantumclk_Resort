@@ -60,7 +60,8 @@ public class AccountService {
                 return change(e, "DISABLED", reason, "EMPLOYEE_DEACTIVATED", actor);
             }
             upstream(() -> identity.setEnabled(kc, true));
-            String next = upstream(() -> identity.getUser(kc)).map(u -> EmployeeService.derive("INVITED", u)).orElse("INVITED");
+            String next = upstream(() -> identity.getUser(kc))
+                    .map(u -> EmployeeService.derive("INVITED", e.getInviteSentAt(), u, Instant.now())).orElse("INVITED");
             return change(e, next, reason, "EMPLOYEE_REACTIVATED", actor);
         });
     }
@@ -70,7 +71,7 @@ public class AccountService {
         Object outcome = tx.execute(s -> {
             Employee e = locked(id);
             String kc = linked(e);
-            if (!List.of("INVITED", "INVITE_EMAIL_FAILED").contains(e.getStatus()))
+            if (!List.of("INVITED", "INVITE_EXPIRED", "INVITE_EMAIL_FAILED").contains(e.getStatus()))
                 throw conflict("Only employees who haven't finished setting up can get a new invite.");
             Integer recent = jdbc.queryForObject("""
                     SELECT count(*) FROM audit_event WHERE entity_id = ? AND action = 'EMPLOYEE_INVITE_RESENT'
@@ -84,6 +85,7 @@ public class AccountService {
                 change(e, "INVITE_EMAIL_FAILED", "Invite email could not be sent", "EMPLOYEE_INVITE_FAILED", actor);
                 return Boolean.FALSE;
             }
+            e.inviteSent(Instant.now()); // a fresh 72 h link
             return change(e, "INVITED", null, "EMPLOYEE_INVITE_RESENT", actor);
         });
         if (Boolean.FALSE.equals(outcome))

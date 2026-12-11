@@ -46,7 +46,7 @@ public class AccountJobs {
         for (UUID id : employees.idsWithStatus(List.of("PENDING_PROVISIONING", "INVITE_EMAIL_FAILED"), PageRequest.of(0, 50))) {
             run(() -> service.provision(id, Actor.SYNC_JOB));
         }
-        for (UUID id : employees.idsWithStatus(List.of("INVITED", "ACTIVE"), PageRequest.of(0, 200))) {
+        for (UUID id : employees.idsWithStatus(List.of("INVITED", "PASSWORD_SET", "INVITE_EXPIRED", "ACTIVE"), PageRequest.of(0, 200))) {
             run(() -> service.refreshStatus(id, Actor.SYNC_JOB));
         }
         jdbc.update("DELETE FROM idempotency_key WHERE created_at < ?", Timestamp.from(Instant.now().minus(24, ChronoUnit.HOURS)));

@@ -19,6 +19,8 @@ export const STATUS_LABELS: Record<string, string> = {
   PENDING_PROVISIONING: "Setting up",
   INVITED: "Invited",
   INVITE_EMAIL_FAILED: "Invite email failed",
+  PASSWORD_SET: "Password set — first sign-in pending",
+  INVITE_EXPIRED: "Invite expired",
   ACTIVE: "Active",
   DISABLED: "Disabled",
 };
@@ -182,7 +184,7 @@ function Roster({ request, canManage, showPerformance }: { request: Request; can
                             Retry
                           </button>
                         )}
-                        {canManage && e.identityLinked && (e.status === "INVITED" || e.status === "INVITE_EMAIL_FAILED") && (
+                        {canManage && e.identityLinked && ["INVITED", "INVITE_EXPIRED", "INVITE_EMAIL_FAILED"].includes(e.status) && (
                           <button className="btn-outline" onClick={() => void act(`${base(e.id)}/resend-invite`)}>
                             Resend invite
                           </button>

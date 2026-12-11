@@ -667,8 +667,8 @@ td.actions select { width: auto; min-height: 38px; font-size: 14px; }
 }
 .status-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: currentColor; opacity: 0.8; }
 .status-active, .mem-status-active { background: var(--ok-bg); color: var(--ok-ink); }
-.status-invited, .status-pending_provisioning { background: var(--info-bg); color: var(--info-ink); }
-.status-pending_verification, .mem-status-pending_verification { background: var(--warn-bg); color: var(--warn-ink); }
+.status-invited, .status-pending_provisioning, .status-password_set { background: var(--info-bg); color: var(--info-ink); }
+.status-pending_verification, .mem-status-pending_verification, .status-invite_expired { background: var(--warn-bg); color: var(--warn-ink); }
 .status-invite_email_failed, .status-failed, .status-disabled, .mem-status-rejected { background: var(--bad-bg); color: var(--bad-ink); }
 .status-disabled { background: var(--surface-2); color: var(--muted); }
 

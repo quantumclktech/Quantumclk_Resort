@@ -147,6 +147,33 @@ class AccountManagementTest extends IdentityStack {
     }
 
     @Test
+    void inviteStatusFollowsTheLinkAndExpiresAfter72Hours() throws Exception {   // D-393, 2.0 §2A
+        String used = createSales("link.used");
+        assertThat(jdbc.queryForObject("SELECT invite_sent_at FROM employee WHERE id = ?::uuid", java.time.Instant.class, used)).isNotNull();
+        IDP.setPassword(idpSubject(used));
+        jobs.sync();
+        mvc.perform(get("/api/v1/admin/employees/" + used).header("Authorization", ADMIN_TOKEN)).andExpect(jsonPath("$.status").value("PASSWORD_SET"));
+        IDP.signIn(idpSubject(used));
+        jobs.sync();
+        mvc.perform(get("/api/v1/admin/employees/" + used).header("Authorization", ADMIN_TOKEN)).andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        String unused = createSales("link.unused");
+        jdbc.update("UPDATE employee SET invite_sent_at = now() - interval '73 hours' WHERE id = ?::uuid", unused);
+        jobs.sync();
+        mvc.perform(get("/api/v1/admin/employees/" + unused).header("Authorization", ADMIN_TOKEN)).andExpect(jsonPath("$.status").value("INVITE_EXPIRED"));
+
+        mvc.perform(post("/api/v1/admin/employees/" + unused + "/resend-invite").header("Authorization", ADMIN_TOKEN))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("INVITED"));
+        jobs.sync();   // the new link is fresh, so it stays INVITED
+        mvc.perform(get("/api/v1/admin/employees/" + unused).header("Authorization", ADMIN_TOKEN)).andExpect(jsonPath("$.status").value("INVITED"));
+        assertThat(MAIL.to("link.unused@example.test")).hasSize(2);
+
+        // Resend is only for people who haven't set a password yet.
+        mvc.perform(post("/api/v1/admin/employees/" + used + "/resend-invite").header("Authorization", ADMIN_TOKEN))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
     void auditViewShowsWhoDidWhatAndWhyAndIsAdminOnly() throws Exception {
         String id = createSales("audit.user");
         mvc.perform(patch("/api/v1/admin/employees/" + id + "/status").header("Authorization", ADMIN_TOKEN)

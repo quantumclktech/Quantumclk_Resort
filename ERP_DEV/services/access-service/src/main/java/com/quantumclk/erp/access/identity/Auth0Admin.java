@@ -195,7 +195,8 @@ public class Auth0Admin implements IdentityAdmin {
     private static UserState state(Map<String, Object> u) {
         Object logins = u.get("logins_count");
         return new UserState(String.valueOf(u.get("user_id")), (String) u.get("email"), !Boolean.TRUE.equals(u.get("blocked")),
-                Boolean.TRUE.equals(u.get("email_verified")), logins instanceof Number n ? n.intValue() : 0);
+                Boolean.TRUE.equals(u.get("email_verified")), logins instanceof Number n ? n.intValue() : 0,
+                u.get("last_password_reset") instanceof String t ? java.time.Instant.parse(t) : null); // set when the invite link is used
     }
 
     private static String randomPassword() {

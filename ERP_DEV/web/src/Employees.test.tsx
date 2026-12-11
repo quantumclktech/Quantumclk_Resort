@@ -121,6 +121,15 @@ describe("Employees account actions", () => {
     expect(paths.some((p) => p.endsWith("/status"))).toBe(false);
   });
 
+  it("shows the invite statuses and offers Resend only while the link is unused (D-393)", async () => {
+    const set: Employee = { ...ravi, id: "e5", username: "set.pw", status: "PASSWORD_SET" };
+    const expired: Employee = { ...ravi, id: "e6", username: "expired", status: "INVITE_EXPIRED" };
+    render(<Employees request={fakeRequest({ "/api/v1/admin/employees": () => ({ items: [set, expired], page: 0, size: 100, total: 2 }) })} canManage />);
+    expect(await screen.findByText("Password set — first sign-in pending")).toBeTruthy();
+    expect(screen.getByText("Invite expired")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Resend invite" })).toHaveLength(1);   // the expired one
+  });
+
   it("offers Activate for disabled employees and Resend for invited ones", async () => {
     render(<Employees request={fakeRequest({ "/api/v1/admin/employees": () => ({ items: [ravi, disabled], page: 0, size: 100, total: 2 }) })} canManage />);
     expect(await screen.findByRole("button", { name: "Activate" })).toBeTruthy();

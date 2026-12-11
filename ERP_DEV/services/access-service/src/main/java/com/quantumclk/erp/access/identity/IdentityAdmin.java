@@ -13,7 +13,7 @@ public interface IdentityAdmin {
     record NewUser(String email, String firstName, String lastName) { }
 
     /** loginsCount > 0 = the employee has signed in at least once (with their OTP). */
-    record UserState(String id, String email, boolean enabled, boolean emailVerified, int loginsCount) { }
+    record UserState(String id, String email, boolean enabled, boolean emailVerified, int loginsCount, java.time.Instant lastPasswordReset) { }
 
     /** Creates the staff account with an unknown random password. @throws Conflict if the email exists. */
     String createUser(NewUser user);
