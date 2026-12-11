@@ -1,0 +1,14 @@
+{
+  "name": "goldenhills-e2e",
+  "private": true,
+  "description": "Browser end-to-end tests for staff sign-in on the Auth0 dev tenant (2.0-I9a, D-402). Local only, not in default CI.",
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test",
+    "create-admin": "node scripts/create-e2e-admin.mjs",
+    "test": "node --test lib/*.test.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

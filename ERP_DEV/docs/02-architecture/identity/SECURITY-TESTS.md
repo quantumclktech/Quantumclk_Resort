@@ -31,10 +31,10 @@ Legend: ✅ automated test · 🟡 gap, added in 2.0-I9a · 🌐 browser E2E (I9
 ## 3. Staff lifecycle
 | Check | Status | Test |
 |---|---|---|
-| Create → invite email → set password → sign in | ✅ API, 🌐 browser | access `EmployeeOnboardingTest.adminOnboardsAnEmployeeEndToEnd`; E2E onboarding test |
+| Create → invite email → set password → sign in | ✅ 🌐 | access `EmployeeOnboardingTest.adminOnboardsAnEmployeeEndToEnd`; e2e `staff.spec.ts` steps 2–3 |
 | Deactivate blocks in Auth0, ends sessions, writes the gateway blocklist | ✅ | access `AccountManagementTest.deactivateBlocksInTheIdentityProviderEndsSessionsAndReactivateRestores`; `Auth0AdminTest.deactivationBlocksMarksDisabledAndEndsSessions` |
 | Blocklisted employee refused at once at the gateway | ✅ | gateway `StaffBlocklistTest.aBlocklistedEmployeeIsRefusedAtOnceAndOthersPass` |
-| Deactivate → the very next API call is 401 (whole chain, real Redis) | 🌐 | E2E deactivate test |
+| Deactivate → the very next API call is 401 (whole chain, real Redis) | ✅ 🌐 | e2e `staff.spec.ts` "after Deactivate the open session is refused…" (a fresh sign-in is refused too) |
 | Disabled employee can't sign in even if the Auth0 block was missed | ✅ | infra/auth0 `staff-login.test.mjs` |
 | Last ADMIN can't be deactivated or demoted; no self-deactivation | ✅ | access `ProvisioningFailureTest.theLastActiveAdminCannotBeDeactivatedOrDemoted`, `anAdminCannotDeactivateThemselves` |
 | Statuses INVITED → PASSWORD_SET → ACTIVE, INVITE_EXPIRED after 72 h | ✅ | access `DeriveStatusTest.*`, `AccountManagementTest.inviteStatusFollowsTheLinkAndExpiresAfter72Hours` |
@@ -68,11 +68,11 @@ Legend: ✅ automated test · 🟡 gap, added in 2.0-I9a · 🌐 browser E2E (I9
 ## 7. Staff OTP (2.0 §2A)
 | Check | Status | Test |
 |---|---|---|
-| ADMIN OTP on every login; MANAGER / SALES_EXECUTIVE 7-day remember; strictest role wins | ✅ rules, 🌐 Admin | infra/auth0 `staff-login.test.mjs`; E2E sign-in |
-| First sign-in asks for authenticator enrolment | 🌐 | E2E onboarding test |
-| Risky action without a fresh OTP → 401 `step_up_required` | ✅ | access `StepUpTest.*`, `AccountManagementTest.riskyActionsNeedAnOtpFromTheLastFiveMinutes`; 🌐 E2E deactivate |
-| Reset OTP removes the factors and asks again | ✅ API, 🌐 browser | access `resetOtpRemovesTheEnrolmentsEndsSessionsAndIsAudited`, `resetOtpNeedsAReasonStepUpAdminAndNotYourself`; E2E |
-| Old invite link dead after a resend | 🌐 to verify | Auth0 may keep earlier tickets valid until used or expired; result recorded here |
+| ADMIN OTP on every login; MANAGER / SALES_EXECUTIVE 7-day remember; strictest role wins | ✅ 🌐 | infra/auth0 `staff-login.test.mjs`; e2e Admin sign-in asks for the code every run |
+| First sign-in asks for authenticator enrolment; recovery code shown once | ✅ 🌐 | e2e `staff.spec.ts` "the link sets the password once…" |
+| Risky action without a fresh OTP → 401 `step_up_required`; the OTP time comes from `https://goldenhills/mfa_time` (Auth0 keeps amr/auth_time out of access tokens, Q-211, D-409) | ✅ 🌐 | access `StepUpTest.*` (incl. `theStandardAmrAndAuthTimeAloneAreNotEnough`), `AccountManagementTest.riskyActionsNeedAnOtpFromTheLastFiveMinutes`; infra/auth0 `staff-login.test.mjs` (mfa_time: ADMIN, step-up, remembered browser, refresh); e2e Reset OTP + Deactivate pass live |
+| Reset OTP removes the factors and asks again | ✅ 🌐 | access `resetOtpRemovesTheEnrolmentsEndsSessionsAndIsAudited`, `resetOtpNeedsAReasonStepUpAdminAndNotYourself`; e2e "Reset OTP signs the person out…" (new setup key differs) |
+| Invite link works once | ✅ 🌐 | e2e: a second visit after setting the password offers no form. **After a resend, an earlier unused link:** not tested; Auth0 may keep it valid until used or 72 h (open, see Q-212) |
 | Sales Executive on WhatsApp OTP | ⏳ I6b | today TOTP for all staff (D-366) |
 
 ## 8. Failures and limits

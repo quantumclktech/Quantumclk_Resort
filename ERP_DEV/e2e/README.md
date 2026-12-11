@@ -1,0 +1,44 @@
+# Browser end-to-end tests (staff sign-in)
+
+A real browser (your installed Google Chrome) clicks through staff sign-in against the **Auth0 dev tenant**: password, authenticator code, invite email, Reset OTP and deactivation (2.0-I9a, D-402). It runs **on your machine only** and is not part of the default CI, because it needs the internet, the dev tenant and secrets (2.0 plan §11 #8). The list of all sign-in security checks is in [SECURITY-TESTS.md](../docs/02-architecture/identity/SECURITY-TESTS.md).
+
+## What one run does (`tests/staff.spec.ts`, about 1 minute)
+1. The **E2E Admin** signs in with password and authenticator code and lands on Employees.
+2. The Admin adds a Sales Executive named `E2E Exec …`. The invite email arrives in Mailpit; the test checks that it names the role and holds a link, with no password or code in it.
+3. The link sets the password, and a second visit no longer offers the form. The first sign-in enrols an authenticator (the test reads the setup key from "Trouble Scanning?" and confirms the recovery-code page), then opens Memberships. The status changes from Invited to Active.
+4. The Admin presses **Reset OTP**, so the next sign-in asks for a new authenticator.
+5. The Admin presses **Deactivate**. The person's still-open browser gets 401 on its next API call, and a fresh sign-in is refused.
+6. Clean-up: every other `E2E Exec` left from earlier runs is deactivated. Accounts are not deleted, because the audit is append-only (D-403).
+
+## One-time setup
+1. Run the dev stack as in [DAY-ONE](../docs/00-onboarding/DAY-ONE.md): compose stack (with Mailpit), the 4 services, and the ERP on http://localhost:5173.
+2. Install the package: `cd ERP_DEV/e2e; npm ci`. No browser download is needed, because it uses the installed Google Chrome.
+3. Create the **E2E Admin** (dev tenant only; the script refuses any other tenant, D-407): `npm run create-admin`.
+   - Expected output: `Auth0 user created …`, `ERP employee row created (ADMIN, INVITED)`, `Setup email sent to Mailpit …`.
+   - Then open http://localhost:8025, follow the link, and set a password of 12 or more characters.
+   - Sign in at the ERP as **Sales Admin** (use a private window). On the QR page, click **Trouble Scanning?**, copy the setup key, and add it to your authenticator app.
+4. Add to `ERP_DEV/.env` (never commit it):
+   ```
+   E2E_ADMIN_PASSWORD=<the password>
+   E2E_ADMIN_TOTP_SECRET=<the setup key>
+   ```
+   Optional: `E2E_ADMIN_EMAIL` (default `e2e.admin@goldenhills.local`) and `E2E_ADMIN_MOBILE` (default `+919000000001`).
+
+## Each run
+1. Stop the normal access-service (port 8091). Start it in E2E mode, which sends invite emails to Mailpit and syncs statuses every 15 s; `.env` is not changed (D-408):
+   ```powershell
+   Get-NetTCPConnection -LocalPort 8091 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }
+   powershell -ExecutionPolicy Bypass -File ERP_DEV\e2e\run-access-service-e2e.ps1
+   ```
+2. In another terminal: `cd ERP_DEV/e2e; npm run e2e`. Expected: `6 passed`. To watch it, set `$env:E2E_HEADED="1"` first.
+3. Afterwards, restart access-service normally (`ERP_DEV\run-access-service.ps1`) if you want real invite emails again.
+
+`npm test` runs the unit tests for the code helper (`lib/totp.mjs`, RFC 6238 vectors).
+
+## Good to know
+- **Secrets:**
+  - Traces and videos are off, because they would record the typed password.
+  - On a failure, `test-results/` (git-ignored) holds a screenshot and the page structure. For a test employee, that can include a recovery code.
+  - `.auth/used-slots.json` (git-ignored) records which 30-second code slots were used, so a quick second run waits for a fresh code; Auth0 refuses a code used twice. It holds a hash of the key and a number, never a code.
+- **Rate limit:** the dev tenant's Management API allows only a few calls a second. A refused call shows "The identity system is unavailable; nothing was changed. Try again." (502), and access-service logs the reason (`Identity system call failed …`). The clean-up step retries for that reason.
+- **Known:** Reset OTP (step 4) failed in 2 of 18 full runs on 2026-12-11, cause not found (the second time, the log showed no refused Auth0 call). The last 9 runs all passed. If it fails again, keep `test-results/` and log it in the DEVLOG.
