@@ -203,6 +203,11 @@ public class Auth0Admin implements IdentityAdmin {
                 synchronized (this) { tokenExpires = Instant.EPOCH; } // stale token or rate limit: try again later
                 throw new Unavailable("Identity system refused the service call", e);
             }
+            if (e.getStatusCode().isSameCodeAs(HttpStatusCode.valueOf(403))) {
+                // A missing Management API grant (tenant config): treated like any upstream failure, so callers answer
+                // 502 UPSTREAM_FAILED / retry later instead of a bare 500 (Q-210, D-405).
+                throw new Unavailable("Identity system denied the service call (missing grant?)", e);
+            }
             throw e;
         }
     }

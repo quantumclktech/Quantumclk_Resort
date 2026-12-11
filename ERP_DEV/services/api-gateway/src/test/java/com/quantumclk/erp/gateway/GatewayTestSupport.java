@@ -77,6 +77,27 @@ public class GatewayTestSupport {
         }
     }
 
+    /**
+     * A staff-shaped erp-api token with one thing wrong, for the refusal tests (2.0-I9a, SECURITY-TESTS §1):
+     * another issuer, a key Auth0 never published, or an expiry beyond the allowed clock skew.
+     */
+    static String badToken(String issuer, RSAKey signingKey, Instant expiresAt) {
+        try {
+            JWTClaimsSet c = new JWTClaimsSet.Builder().issuer(issuer).subject("auth0|" + UUID.randomUUID()).claim("azp", STAFF_APP)
+                    .audience(List.of(SecurityConfig.AUDIENCE)).issueTime(Date.from(expiresAt.minusSeconds(300)))
+                    .expirationTime(Date.from(expiresAt)).build();
+            SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(signingKey.getKeyID()).build(), c);
+            jwt.sign(new RSASSASigner(signingKey));
+            return jwt.serialize();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static RSAKey otherKey() {
+        return key();
+    }
+
     private static RSAKey key() {
         try {
             return new RSAKeyGenerator(2048).keyID("test").generate();

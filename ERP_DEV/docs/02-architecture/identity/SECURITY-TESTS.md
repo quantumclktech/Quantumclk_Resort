@@ -1,0 +1,88 @@
+# Sign-in security: what is tested, and where
+
+Every check in the [2.0 plan §11](../../03-phases/phase-2/2.0-identity-auth0-PLAN.md) maps to the automated test that proves it, a manual result, or the unit that will cover it. Keep this table current: a new security rule isn't done until it has a row here (D-406).
+
+How to run them:
+- Java services: `cd ERP_DEV/services/<service> && ./mvnw clean test`. Docker must be running (Testcontainers). Stop a running copy of the service by its port first (LESSONS L-9).
+- Auth0 tenant config and Actions: `cd ERP_DEV/infra/auth0 && npm test`.
+- Browser end to end (dev tenant, needs internet and the `E2E_*` values in `ERP_DEV/.env`): `cd ERP_DEV/e2e && npm run e2e` (2.0-I9a, D-402).
+
+Legend: ✅ automated test · 🟡 gap, added in 2.0-I9a · 🌐 browser E2E (I9a) · ⏳ later unit (I9b, after I6b/I7/I8b)
+
+## 1. Tokens
+| Check | Status | Test |
+|---|---|---|
+| No token → 401 | ✅ | gateway `GatewayRoutingTest.noTokenIs401AtTheGatewayAndNeverReachesTheService`; access `MeEndpointTest.noTokenIs401WithErrorBody`; lead `SalesLeadSecurityTest.noTokenIs401` |
+| Expired token → 401 | ✅ | gateway `GatewayRoutingTest.expiredTokenIs401AtTheGateway`; access `MeEndpointTest.expiredTokenIs401` |
+| Other issuer / unknown signing key → 401 | ✅ | gateway `tokenFromAnotherIssuerIs401AtTheGateway`, `tokenSignedWithAnUnknownKeyIs401AtTheGateway`; access `tokenFromAnotherIssuerIs401`, `tokenSignedWithUnknownKeyIs401`; lead `aTokenFromAnotherIssuerOrKeyIsRefused` |
+| Wrong audience → 401 | ✅ | gateway `wrongAudienceIs401`; access `tokenForAnotherAudienceIs401` |
+| erp-api token got by the website app → 401 (`azp`) | ✅ | gateway + access `erpApiTokenObtainedByTheWebsiteAppIs401`; lead `anErpApiTokenObtainedByTheWebsiteIsRefused`; guest `auth0AppsAreToldApartByAzp` |
+| Guest token on a staff path, and the reverse → 401 | ✅ | lead `aGuestTokenCannotReachTheSalesApi`, `aGuestApiTokenObtainedByTheErpIsRefusedOnThePortal`, `aStaffOrBrokenTokenOnTheIntakeIs401`; access `MembershipPortalTest.staffTokensAndMissingTokensAreRefused`; guest `portalMeNeedsAWebsiteToken` |
+| guest-service internal paths not reachable from outside | ✅ | gateway `guestServiceInternalPathsAreNotExposed`; guest `internalNeedsAStaffServiceTokenWithGuestsProvision` |
+
+## 2. Roles and permissions
+| Check | Status | Test |
+|---|---|---|
+| Roles/permissions from the token; `/me` modules match | ✅ | access `MeEndpointTest.validTokenReturnsProfileRolesPermissionsAndModules`, `aSalesExecutiveSeesOnlyMemberships`; lead `auth0RolesAndPermissionsAreMapped` |
+| Missing permission → 403 | ✅ | lead `managerAndSalesExecutiveAreForbidden`; access `EmployeeOnboardingTest.onlyAdminsManageEmployees` |
+| Roles put into the token by the staff-login Action; no ERP role → no sign-in | ✅ | infra/auth0 `staff-login.test.mjs` |
+| Drift check flags a manual dashboard edit | ✅ | `npm run drift` in infra/auth0 (live; dev tenant: no drift 2026-12-11); logic in `tenant-rules.test.mjs` "drift: …" |
+
+## 3. Staff lifecycle
+| Check | Status | Test |
+|---|---|---|
+| Create → invite email → set password → sign in | ✅ API, 🌐 browser | access `EmployeeOnboardingTest.adminOnboardsAnEmployeeEndToEnd`; E2E onboarding test |
+| Deactivate blocks in Auth0, ends sessions, writes the gateway blocklist | ✅ | access `AccountManagementTest.deactivateBlocksInTheIdentityProviderEndsSessionsAndReactivateRestores`; `Auth0AdminTest.deactivationBlocksMarksDisabledAndEndsSessions` |
+| Blocklisted employee refused at once at the gateway | ✅ | gateway `StaffBlocklistTest.aBlocklistedEmployeeIsRefusedAtOnceAndOthersPass` |
+| Deactivate → the very next API call is 401 (whole chain, real Redis) | 🌐 | E2E deactivate test |
+| Disabled employee can't sign in even if the Auth0 block was missed | ✅ | infra/auth0 `staff-login.test.mjs` |
+| Last ADMIN can't be deactivated or demoted; no self-deactivation | ✅ | access `ProvisioningFailureTest.theLastActiveAdminCannotBeDeactivatedOrDemoted`, `anAdminCannotDeactivateThemselves` |
+| Statuses INVITED → PASSWORD_SET → ACTIVE, INVITE_EXPIRED after 72 h | ✅ | access `DeriveStatusTest.*`, `AccountManagementTest.inviteStatusFollowsTheLinkAndExpiresAfter72Hours` |
+| Edit with a stale version is refused (409; built as version-in-body, D-391, not If-Match/412) | ✅ | access `AccountManagementTest.editIsRefusedForStaleVersionsDuplicatesBadInputAndNonAdmins` |
+| Audit is append-only | ✅ | access `AuditAppendOnlyTest.insertWorksUpdateDeleteAndTruncateAreRefused` |
+
+## 4. Members (website)
+| Check | Status | Test |
+|---|---|---|
+| Activated member gets a phone account + welcome email | ✅ | guest `GuestProvisioningTest.newMemberGetsAPhoneAccountAndTheWelcomeEmail` |
+| Member sees only their own membership | ✅ | access `MembershipPortalTest.anotherMembersTokenNeverSeesThisMembership` |
+| WhatsApp code: dev mock only on the dev tenant; real sender fails loudly | ✅ | infra/auth0 `phone-sender.test.mjs` |
+| Real WhatsApp code; wrong/expired/reused code refused | ⏳ I9b | needs the client's WhatsApp sender (Q-202) |
+
+## 5. Google
+| Check | Status | Test |
+|---|---|---|
+| Google with a verified email equal to one member → linked, not duplicated; unverified → never linked | ✅ | infra/auth0 `guest-login.test.mjs`; guest `googleLinkedToAMemberFindsTheMembersRow` |
+| Staff ERP has no Google; website refuses the staff connection | ✅ | infra/auth0 `connections.test.mjs`, `staff-login.test.mjs` "the staff app only accepts the staff connection" |
+| Google sign-in in a real browser | ⏳ I9b | needs the resort's Google keys on the production tenant |
+
+## 6. Tenant security settings
+| Check | Status | Test |
+|---|---|---|
+| No password or implicit grant (browser apps: code + refresh only, no secret; services: client credentials only) | ✅ | infra/auth0 `tenant-rules.test.mjs`; `npm run deploy` refuses a file that breaks it |
+| Callback / logout / origin lists: https or local http only, no wildcards (D-143) | ✅ | same |
+| Brute-force protection on for staff and guest connections; staff self sign-up off | ✅ | same |
+| No secrets in the repo | ✅ | CI `secret-scan` (gitleaks) |
+| Invite email names the role and holds no password or OTP | ✅ | access `InviteMailerTest.theInviteNamesTheRoleAndHoldsNoPasswordOrCode` |
+
+## 7. Staff OTP (2.0 §2A)
+| Check | Status | Test |
+|---|---|---|
+| ADMIN OTP on every login; MANAGER / SALES_EXECUTIVE 7-day remember; strictest role wins | ✅ rules, 🌐 Admin | infra/auth0 `staff-login.test.mjs`; E2E sign-in |
+| First sign-in asks for authenticator enrolment | 🌐 | E2E onboarding test |
+| Risky action without a fresh OTP → 401 `step_up_required` | ✅ | access `StepUpTest.*`, `AccountManagementTest.riskyActionsNeedAnOtpFromTheLastFiveMinutes`; 🌐 E2E deactivate |
+| Reset OTP removes the factors and asks again | ✅ API, 🌐 browser | access `resetOtpRemovesTheEnrolmentsEndsSessionsAndIsAudited`, `resetOtpNeedsAReasonStepUpAdminAndNotYourself`; E2E |
+| Old invite link dead after a resend | 🌐 to verify | Auth0 may keep earlier tickets valid until used or expired; result recorded here |
+| Sales Executive on WhatsApp OTP | ⏳ I6b | today TOTP for all staff (D-366) |
+
+## 8. Failures and limits
+| Check | Status | Test |
+|---|---|---|
+| Redis down → 503 on signed-in staff paths (fail closed) | ✅ | gateway `StaffBlocklistFilterTest.redisDownIs503ForSignedInStaff`, `InquiryRateLimitFilterTest.redisDownRefusesTheInquiryWith503` |
+| Rate limits | ✅ | gateway `RateLimitTest`, `InquiryRateLimitTest` |
+| Auth0 down → 503 / job retried; nothing half-stored | ✅ | access `ProvisioningFailureTest.f1…`, `identityProviderDownOnDeactivateChangesNothing`; guest `auth0DownIs503AndNothingIsStored` |
+| Auth0 refuses a call (403) → 502, not 500 | ✅ | access `Auth0AdminTest.aMissingGrantIsUnavailableNotAServerError` (Q-210, D-405) |
+| All tests pass without internet | ✅ | CI jobs (no tenant access) |
+
+## 9. Later (I9b)
+§11 #7 migration rehearsal on staging, custom login domain and auth emails (Q-091, Q-093), and the E2E suite against staging.

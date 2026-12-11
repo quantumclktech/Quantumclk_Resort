@@ -24,14 +24,16 @@ cd ERP_DEV\infra\auth0
 npm ci              # once
 npm run deploy      # apply tenant/tenant.yaml to the tenant in ERP_DEV/.env
 npm run export      # write the live tenant to ./export/ (git-ignored) to compare or learn the format
-npm test            # tests for the post-login Action (Node's built-in runner, no extra packages)
+npm run drift       # export the live tenant and list where it differs from tenant.yaml (exit 1 on drift)
+npm test            # tests for the Actions, connection plan and security rules (Node's built-in runner)
 ```
 
-Expected end of `npm run deploy`: `Import Successful`. It also warns that `AUTH0_EXCLUDED_CLIENTS` is deprecated: kept on purpose (see below).
+Expected end of `npm run deploy`: `Import Successful`. Expected `npm run drift` on a tenant nobody edited by hand: `No drift: <domain> matches tenant.yaml (apps, connections, roles, APIs, action code).` It also warns that `AUTH0_EXCLUDED_CLIENTS` is deprecated: kept on purpose (see below).
 
 ## How the runner works (`scripts/run.mjs`)
 
 - Reads `ERP_DEV/.env`, passes the credentials to the CLI as environment variables only (never written or printed).
+- **Security rules before every deploy** ([scripts/tenant-rules.mjs](scripts/tenant-rules.mjs), 2.0-I9a): browser apps only code + refresh and no secret, services only client credentials, sign-in URLs https or local http with no wildcard, brute-force protection on, staff self sign-up off. A file that breaks one is not deployed. The same module drives `npm run drift` (apps, connections, roles, API permissions, action code; secrets are never compared or printed). Map of all sign-in security tests: [SECURITY-TESTS.md](../../docs/02-architecture/identity/SECURITY-TESTS.md).
 - **Never touches `deploy-cli`** (`AUTH0_EXCLUDED_CLIENTS`), so a bad file can't lock us out. This per-app exclusion is marked deprecated by Auth0; its replacement only excludes whole resource types, which would stop us managing apps. Pinned CLI version, so it keeps working; revisit when upgrading.
 - **Deletes are off.** Objects in the tenant that are not in the file are only reported. To remove them on purpose (dev only): `$env:AUTH0_ALLOW_DELETE="true"; npm run deploy; Remove-Item Env:AUTH0_ALLOW_DELETE`.
 - Per-tenant lists in `tenant.yaml` are `@@KEYWORDS@@`, filled from `.env` (comma-separated) or dev defaults:

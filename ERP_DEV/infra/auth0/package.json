@@ -5,6 +5,7 @@
   "scripts": {
     "export": "node scripts/run.mjs export",
     "deploy": "node scripts/run.mjs import",
+    "drift": "node scripts/run.mjs drift",
     "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
