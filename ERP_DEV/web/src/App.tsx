@@ -247,7 +247,8 @@ export function Dashboard({ loadMe, onSignOut, request }: { loadMe: () => Promis
           {!name ? (
             <p role="alert" className="erp-notice">Your sign-in works, but your ERP employee record is not set up yet. Ask an administrator.</p>
           ) : current === "employees" && request ? (
-            <Employees request={request} canManage={me.permissions.includes("employees.manage")} showPerformance={isSalesAdmin} />
+            <Employees request={request} canManage={me.permissions.includes("employees.manage")} showPerformance={isSalesAdmin}
+                       selfId={me.employee?.id} />
           ) : current === "memberships" && request ? (
             <Memberships me={me} request={request} />
           ) : current === "audit" && request ? (

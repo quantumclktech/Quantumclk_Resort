@@ -39,7 +39,8 @@ function getInitials(first: string, last: string) {
  * Employees page. With `showPerformance` (Sales Admin, D-137) it has two tabs: Team Roster and Sales Performance.
  * Routes: #employees, #employees/performance, #employees/performance/<username>.
  */
-export function Employees({ request, canManage, showPerformance = false }: { request: Request; canManage: boolean; showPerformance?: boolean }) {
+export function Employees({ request, canManage, showPerformance = false, selfId }:
+  { request: Request; canManage: boolean; showPerformance?: boolean; /** the signed-in employee: no Reset OTP on yourself (D-392) */ selfId?: string }) {
   const route = useRoute();
   const tab = showPerformance && route[0] === "employees" && route[1] === "performance" ? "performance" : "roster";
 
@@ -67,12 +68,12 @@ export function Employees({ request, canManage, showPerformance = false }: { req
 
       {tab === "performance"
         ? <SalesPerformance request={request} selected={route[2]} />
-        : <Roster request={request} canManage={canManage} showPerformance={showPerformance} />}
+        : <Roster request={request} canManage={canManage} showPerformance={showPerformance} selfId={selfId} />}
     </section>
   );
 }
 
-function Roster({ request, canManage, showPerformance }: { request: Request; canManage: boolean; showPerformance: boolean }) {
+function Roster({ request, canManage, showPerformance, selfId }: { request: Request; canManage: boolean; showPerformance: boolean; selfId?: string }) {
   const [list, setList] = useState<Employee[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -208,7 +209,7 @@ function Roster({ request, canManage, showPerformance }: { request: Request; can
                             Edit
                           </button>
                         )}
-                        {canManage && e.identityLinked && e.status === "ACTIVE" && (
+                        {canManage && e.identityLinked && e.status === "ACTIVE" && e.id !== selfId && (
                           <button className="btn-outline" aria-label={`Reset OTP for ${e.firstName} ${e.lastName}`} onClick={() => resetOtp(e)}>
                             Reset OTP
                           </button>

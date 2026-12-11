@@ -177,6 +177,10 @@ describe("Employees account actions", () => {
     await vi.waitFor(() => expect(sent).toEqual({ reason: "Lost phone" }));
     expect(await screen.findByText(/OTP reset for Ravi Kumar/)).toBeTruthy();
     prompt.mockRestore();
+    cleanup();
+    render(<Employees request={req} canManage selfId="e1" />);   // the signed-in admin's own row
+    await screen.findByRole("button", { name: "Edit Ivy Kumar" });
+    expect(screen.queryByRole("button", { name: /Reset OTP/ })).toBeNull();
   });
 
   it("offers Activate for disabled employees and Resend for invited ones", async () => {

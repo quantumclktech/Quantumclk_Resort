@@ -43,6 +43,13 @@ curl -s localhost:8091/api/v1/me              # ✅ 401 {"code":"AUTH_REQUIRED",
 - Keycloak Admin API via `KeycloakAdminClient` (plain RestClient, client credentials, 3 s connect / 15 s read timeouts). Needs `KC_ACCESS_SERVICE_CLIENT_SECRET`; optional `BOOTSTRAP_ADMIN_*`, `ERP_WEB_ORIGIN`.
 - Tests: 18 (`EmployeeOnboardingTest` starts real Keycloak 26.8.2 with `infra/keycloak/gh-staff-realm.json` + Mailpit; about 40 s).
 
+## 2.0-I4b: staff accounts on Auth0 (built)
+- `PATCH /{id}` edit (D-391): name, mobile, WhatsApp opt-in, PAN, with `version`; the row is flushed before Auth0 is called (duplicates fail first), the name goes to Auth0 in the same transaction (Auth0 down rolls back).
+- `POST /{id}/reset-otp {reason}` (D-392): step-up, not yourself; Auth0 `DELETE /users/{id}/authentication-methods` (grant `delete:authentication_methods`, D-394) then sessions + refresh tokens.
+- Statuses `PASSWORD_SET` / `INVITE_EXPIRED` (V6, D-393): `EmployeeService.derive` from Auth0 `logins_count`, `last_password_reset` and `employee.invite_sent_at` (+72 h); the sync job covers them; Resend works from `INVITE_EXPIRED`.
+- Tests: `DeriveStatusTest`, `AccountManagementTest` (edit, reset OTP, statuses), `Auth0AdminTest` (WireMock for every Auth0 call). 105 in total.
+- Stop a running access-service by its port (8091) before `./mvnw clean test` (LESSONS L-9).
+
 ## S6: account management (built)
 - `PATCH /{id}/status {active, reason}`, `POST /{id}/resend-invite` (`employees.manage`); `PUT /{id}/role {role, reason}` (`roles.assign`); `GET /api/v1/admin/audit` (`audit.read`).
 - Order is Keycloak first (disable + logout / role swap + logout), then the database. Guards: self, last admin (advisory lock), reason required, resend 3/hour.
