@@ -218,7 +218,7 @@ public class EmployeeService {
                 c.pan() == null ? null : IdentityNumbers.normalise(IdentityNumbers.PAN, c.pan()));
     }
 
-    private static ApiException duplicate(DataIntegrityViolationException e) {
+    static ApiException duplicate(DataIntegrityViolationException e) {
         String m = String.valueOf(e.getMostSpecificCause().getMessage());
         String field = m.contains("email") ? "email" : m.contains("username") ? "username" : m.contains("mobile") ? "mobile"
                 : m.contains("pan_hash") ? "PAN" : "field";

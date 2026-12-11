@@ -28,6 +28,9 @@ public interface IdentityAdmin {
     /** A one-time "set your password" link (72 h) that returns to the ERP sign-in page. Sending it is the caller's job. */
     String setupLink(String userId, String email);
 
+    /** Copies an edited name to the identity provider (D-391); email and username never change. */
+    void updateName(String userId, String firstName, String lastName);
+
     /** enabled=false blocks sign-in and token refresh at once (plus erp_status for the post-login Action). */
     void setEnabled(String userId, boolean enabled);
 

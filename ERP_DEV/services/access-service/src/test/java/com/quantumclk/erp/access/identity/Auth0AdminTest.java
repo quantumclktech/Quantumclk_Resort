@@ -117,6 +117,14 @@ class Auth0AdminTest {
     }
 
     @Test
+    void anEditedNameIsCopiedToTheAuth0User() {   // D-391
+        auth0.stubFor(patch(urlPathMatching("/api/v2/users/.+")).willReturn(okJson("{}")));
+        admin.updateName("auth0|abc", "Samir", "Rao");
+        auth0.verify(patchRequestedFor(urlPathMatching("/api/v2/users/.+"))
+                .withRequestBody(equalToJson("{\"given_name\":\"Samir\",\"family_name\":\"Rao\",\"name\":\"Samir Rao\"}")));
+    }
+
+    @Test
     void deactivationBlocksMarksDisabledAndEndsSessions() {
         auth0.stubFor(patch(urlPathMatching("/api/v2/users/.+")).willReturn(okJson("{}")));
         auth0.stubFor(delete(urlPathMatching("/api/v2/users/.+/(sessions|refresh-tokens)")).willReturn(aResponse().withStatus(202)));

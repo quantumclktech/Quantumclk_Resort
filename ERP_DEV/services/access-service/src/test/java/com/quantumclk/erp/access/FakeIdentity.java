@@ -9,10 +9,11 @@ import java.util.concurrent.ConcurrentHashMap;
 public class FakeIdentity implements IdentityAdmin {
     public final Map<String, UserState> users = new ConcurrentHashMap<>();
     public final Map<String, List<String>> roles = new ConcurrentHashMap<>();
+    public final Map<String, String> names = new ConcurrentHashMap<>();
     public final List<String> loggedOut = Collections.synchronizedList(new ArrayList<>());
     public volatile boolean down;
 
-    public void reset() { users.clear(); roles.clear(); loggedOut.clear(); down = false; }
+    public void reset() { users.clear(); roles.clear(); names.clear(); loggedOut.clear(); down = false; }
 
     /** The employee signs in for the first time (Auth0 would count the login). */
     public void signIn(String id) {
@@ -45,6 +46,10 @@ public class FakeIdentity implements IdentityAdmin {
         roles.computeIfAbsent(userId, k -> new ArrayList<>()).add(role);
     }
     @Override public String setupLink(String userId, String email) { check(); return "https://tenant.example/lo/reset?ticket=" + userId; }
+    @Override public void updateName(String userId, String firstName, String lastName) {
+        check();
+        names.put(userId, firstName + " " + lastName);
+    }
     @Override public void setEnabled(String userId, boolean enabled) {
         check();
         UserState u = users.get(userId);

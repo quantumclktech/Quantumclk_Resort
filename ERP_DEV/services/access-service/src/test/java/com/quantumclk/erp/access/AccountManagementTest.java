@@ -173,6 +173,63 @@ class AccountManagementTest extends IdentityStack {
                 .andExpect(status().isConflict());
     }
 
+    private String read(String id) throws Exception {
+        return mvc.perform(get("/api/v1/admin/employees/" + id).header("Authorization", ADMIN_TOKEN)).andReturn().getResponse().getContentAsString();
+    }
+
+    private org.springframework.test.web.servlet.ResultActions edit(String id, String token, String body) throws Exception {
+        return mvc.perform(patch("/api/v1/admin/employees/" + id).header("Authorization", token).contentType("application/json").content(body));
+    }
+
+    @Test
+    void adminEditsNameMobileWhatsappAndPanAndTheNameReachesAuth0() throws Exception {   // D-391
+        String id = createSales("edit.user");
+        int version = JSON.readTree(read(id)).get("version").asInt();
+        String newPan = TestSupport.pan("edit.user.new");
+        edit(id, ADMIN_TOKEN, """
+                {"version":%d,"firstName":" Samir ","lastName":"Rao","mobile":"+91 90000 11122","whatsappOptIn":true,"pan":"%s"}"""
+                .formatted(version, newPan.toLowerCase()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.firstName").value("Samir")).andExpect(jsonPath("$.lastName").value("Rao"))
+                .andExpect(jsonPath("$.mobile").value("+919000011122")).andExpect(jsonPath("$.whatsappOptIn").value(true))
+                .andExpect(jsonPath("$.panMasked").value(org.hamcrest.Matchers.endsWith(newPan.substring(6))))
+                .andExpect(jsonPath("$.email").value("edit.user@example.test")).andExpect(jsonPath("$.version").value(version + 1));
+        assertThat(IDP.names.get(idpSubject(id))).isEqualTo("Samir Rao");
+
+        var audit = jdbc.queryForMap("SELECT before_json::text AS b, after_json::text AS a, actor_label FROM audit_event "
+                + "WHERE entity_id = ?::uuid AND action = 'EMPLOYEE_UPDATED'", id);
+        assertThat((String) audit.get("a")).contains("Samir", "+919000011122").doesNotContain(newPan);
+        assertThat((String) audit.get("b")).contains("Sam", "Lee").doesNotContain(TestSupport.pan("edit.user"));
+
+        // Email and username are not editable: unknown to the request, so nothing changes.
+        edit(id, ADMIN_TOKEN, "{\"version\":%d,\"whatsappOptIn\":true,\"email\":\"other@example.test\",\"username\":\"other\"}".formatted(version + 1))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(version + 1));   // no change, no new version
+    }
+
+    @Test
+    void editIsRefusedForStaleVersionsDuplicatesBadInputAndNonAdmins() throws Exception {
+        String a = createSales("edit.a");
+        String b = createSales("edit.b");
+        String aMobile = JSON.readTree(read(a)).get("mobile").asString();
+        int vb = JSON.readTree(read(b)).get("version").asInt();
+
+        edit(b, ADMIN_TOKEN, "{\"version\":%d,\"firstName\":\"X\"}".formatted(vb + 5)).andExpect(status().isConflict());
+        edit(b, ADMIN_TOKEN, "{\"version\":%d,\"firstName\":\"Bee\",\"mobile\":\"%s\"}".formatted(vb, aMobile))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("An employee with this mobile already exists."));
+        assertThat(IDP.names).doesNotContainKey(idpSubject(b));   // the row failed first, Auth0 untouched
+        edit(b, ADMIN_TOKEN, "{\"version\":%d,\"pan\":\"AAACX1234Z\"}".formatted(vb)).andExpect(status().isBadRequest());   // company PAN
+        edit(b, ADMIN_TOKEN, "{\"version\":%d,\"firstName\":\"  \"}".formatted(vb)).andExpect(status().isBadRequest());
+        edit(b, ADMIN_TOKEN, "{\"firstName\":\"X\"}").andExpect(status().isBadRequest());   // version required
+        edit(b, token(List.of("MANAGER"), List.of("employees.read")), "{\"version\":%d,\"firstName\":\"X\"}".formatted(vb))
+                .andExpect(status().isForbidden());
+
+        IDP.down = true;
+        try {
+            edit(b, ADMIN_TOKEN, "{\"version\":%d,\"firstName\":\"Down\"}".formatted(vb)).andExpect(status().isBadGateway());
+        } finally { IDP.down = false; }
+        assertThat(JSON.readTree(read(b)).get("firstName").asString()).isEqualTo("Sam");   // rolled back with Auth0
+    }
+
     @Test
     void auditViewShowsWhoDidWhatAndWhyAndIsAdminOnly() throws Exception {
         String id = createSales("audit.user");

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Employees, type Employee } from "./Employees";
 import { ApiError } from "./api";
 
@@ -128,6 +128,38 @@ describe("Employees account actions", () => {
     expect(await screen.findByText("Password set — first sign-in pending")).toBeTruthy();
     expect(screen.getByText("Invite expired")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Resend invite" })).toHaveLength(1);   // the expired one
+  });
+
+  it("edits only the changed fields with the version, and never email or username (D-391)", async () => {
+    let sent: Record<string, unknown> | null = null;
+    const req = fakeRequest({
+      "/api/v1/admin/employees/e1": (init) => { sent = JSON.parse(String(init?.body)); expect(init?.method).toBe("PATCH"); return { ...ravi }; },
+      "/api/v1/admin/employees": () => ({ items: [{ ...ravi, version: 3, panMasked: "XXXXXX234F" }], page: 0, size: 100, total: 1 }),
+    });
+    render(<Employees request={req} canManage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Ravi Kumar" }));
+    expect(screen.getByRole("dialog", { name: "Edit Ravi Kumar" })).toBeTruthy();
+    expect(screen.getByText(/leave empty to keep XXXXXX234F/)).toBeTruthy();
+    expect(screen.queryByDisplayValue("ravi@example.test")).toBeNull();   // email is not an input
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Last name"), { target: { value: "Kumar Rao" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save changes" }));
+    await vi.waitFor(() => expect(sent).toEqual({ version: 3, lastName: "Kumar Rao" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("keeps the edit dialog open with the server's message on a conflict", async () => {
+    const req = fakeRequest({
+      "/api/v1/admin/employees/e1": () => { throw new ApiError(409, { code: "CONFLICT", message: "An employee with this mobile already exists." }); },
+      "/api/v1/admin/employees": () => ({ items: [{ ...ravi, version: 1 }], page: 0, size: 100, total: 1 }),
+    });
+    render(<Employees request={req} canManage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Ravi Kumar" }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Mobile (e.g. +91 98765 43210)"), { target: { value: "+91 90000 11122" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("An employee with this mobile already exists.")).toBeTruthy();
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
   it("offers Activate for disabled employees and Resend for invited ones", async () => {

@@ -123,6 +123,14 @@ public class Auth0Admin implements IdentityAdmin {
     }
 
     @Override
+    public void updateName(String userId, String firstName, String lastName) {
+        call(() -> http.patch().uri(api + "/users/{id}", userId).headers(h -> h.setBearerAuth(token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("given_name", firstName, "family_name", lastName, "name", (firstName + " " + lastName).strip()))
+                .retrieve().toBodilessEntity());
+    }
+
+    @Override
     public void setEnabled(String userId, boolean enabled) {
         // erp_status lets the post-login Action refuse a disabled employee even if "blocked" were missed (D-366/I3).
         Map<String, Object> metadata = new HashMap<>();
