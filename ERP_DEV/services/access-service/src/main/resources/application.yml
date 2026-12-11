@@ -1,4 +1,4 @@
-# Configuration names: docs/02-architecture/identity/KEYCLOAK-SETUP.md §9. Secrets come from the environment only.
+# Configuration names: infra/auth0/README.md and this service's README. Secrets come from the environment only.
 server:
   port: ${PORT:8091}
 
@@ -6,7 +6,7 @@ spring:
   application:
     name: access-service
   # Employee invite email (2.0 plan §2A step 2): through the resort's SMTP, which is Gmail SMTP for now (ERP_DEV/.env
-  # SMTP_*; resort domain later, Q-093). Same settings the Keycloak emails used.
+  # SMTP_*; resort domain later, Q-093). Same resort SMTP as the member welcome email.
   mail:
     host: ${SMTP_HOST:localhost}
     port: ${SMTP_PORT:1025}
@@ -71,7 +71,7 @@ erp:
     url: ${GUEST_SERVICE_URL:http://localhost:8092}
   sync:
     interval: ${ACCOUNT_SYNC_INTERVAL:PT5M}
-  bootstrap-admin:   # used only while no ADMIN exists (KEYCLOAK-SETUP §10)
+  bootstrap-admin:   # used only while no ADMIN exists (access-service README)
     email: ${BOOTSTRAP_ADMIN_EMAIL:}
     username: ${BOOTSTRAP_ADMIN_USERNAME:}
     first-name: ${BOOTSTRAP_ADMIN_FIRST_NAME:}

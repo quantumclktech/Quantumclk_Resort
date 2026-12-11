@@ -1,9 +1,9 @@
 # access-service
 
-- **Responsibility:** employee profiles; Keycloak Admin API provisioning (create user, role, invite email, enable/disable, logout); status sync; `GET /api/v1/me`; account audit. Blueprint "Access Control" service; SOW ERP-08.
+- **Responsibility:** employee profiles; Auth0 Management API provisioning (create user, role, invite email, edit name, block/unblock, sessions, Reset OTP); status sync; `GET /api/v1/me`; account audit. Blueprint "Access Control" service; SOW ERP-08.
 - **Owns:** `access_db`: `employee`, `audit_event` (append-only), `idempotency_key`. Never passwords or tokens.
 - **Port (dev):** 8091 · **Stack:** Java 21, Spring Boot 4.1.2, Flyway, PostgreSQL 18 (D-115)
-- **Design:** `docs/02-architecture/identity/AUTHENTICATION.md`, `KEYCLOAK-SETUP.md`, `api.md` §3.
+- **Design:** [2.0 plan §2A](../../docs/03-phases/phase-2/2.0-identity-auth0-PLAN.md), `infra/auth0/README.md`, `api.md` §3; `docs/02-architecture/identity/AUTHENTICATION.md` (Keycloak era, rewritten in 2.0-I9). First ADMIN: `BOOTSTRAP_ADMIN_*` (see `.env.example`) is invited through the normal flow on start while no usable ADMIN exists.
 
 ## Status (increment 1)
 | Slice | Done |
@@ -36,7 +36,7 @@ curl -s localhost:8091/api/v1/me              # ✅ 401 {"code":"AUTH_REQUIRED",
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | `localhost` / `6379` / empty | Gateway blocklist write on deactivation (D-370) |
 | `PORT` | `8091` |
 
-## S5: employee onboarding (built)
+## S5: employee onboarding (built on Keycloak; history, replaced in 2.0-I4)
 - `POST /api/v1/admin/employees` (`employees.manage`, `Idempotency-Key` required): saves the row, then provisions Keycloak (create or adopt user → map role → setup email). 201 `INVITED`, 202 if still pending, `INVITE_EMAIL_FAILED` if SMTP failed.
 - `GET /api/v1/admin/employees[?status&role&q&page&size]`, `GET /{id}` (`employees.read`); `POST /{id}/retry-provisioning` (`employees.manage`).
 - `AccountJobs`: every `ACCOUNT_SYNC_INTERVAL` (default 5 min) retries pending provisioning, syncs INVITED/ACTIVE from Keycloak, deletes idempotency keys older than 24 h; on start invites the bootstrap ADMIN while no ADMIN exists.
@@ -50,7 +50,7 @@ curl -s localhost:8091/api/v1/me              # ✅ 401 {"code":"AUTH_REQUIRED",
 - Tests: `DeriveStatusTest`, `AccountManagementTest` (edit, reset OTP, statuses), `Auth0AdminTest` (WireMock for every Auth0 call). 105 in total.
 - Stop a running access-service by its port (8091) before `./mvnw clean test` (LESSONS L-9).
 
-## S6: account management (built)
+## S6: account management (built on Keycloak; history, replaced in 2.0-I4)
 - `PATCH /{id}/status {active, reason}`, `POST /{id}/resend-invite` (`employees.manage`); `PUT /{id}/role {role, reason}` (`roles.assign`); `GET /api/v1/admin/audit` (`audit.read`).
 - Order is Keycloak first (disable + logout / role swap + logout), then the database. Guards: self, last admin (advisory lock), reason required, resend 3/hour.
 - Tests: 26 (`AccountManagementTest` shares the real Keycloak/Mailpit stack with `EmployeeOnboardingTest` via `KeycloakStack`).
@@ -60,6 +60,6 @@ curl -s localhost:8091/api/v1/me              # ✅ 401 {"code":"AUTH_REQUIRED",
 - Create: Auth0 user in `staff-db` (random unknown password, unverified) → role → **72-hour password-change ticket** → **our invite email** (`InviteMailer`; Golden Hills wording, sent through Gmail SMTP as the plan says). Adoption on conflict only by the same email and only if no other employee is linked.
 - Status: `ACTIVE` once Auth0 counts a login (first login includes the OTP enrolment).
 - Deactivate: `blocked` + `app_metadata.erp_status=DISABLED` + sessions and refresh tokens revoked + gateway blocklist `erp:blocklist:<sub>` (6 min). Deactivate/reactivate and role change need an OTP from the last 5 minutes (`StepUp`, 401 `STEP_UP_REQUIRED`).
-- Employees are linked by `employee.idp_subject` (V5; `keycloak_user_id` stays unused until I8). Existing dev employees have no subject yet: use **Retry** to create/adopt their Auth0 account.
+- Employees are linked by `employee.idp_subject` (V5; the old `keycloak_user_id` was dropped in V7, 2.0-I8a). Keycloak-era dev employees without a subject were set to DISABLED in 2.0-I8a (D-397).
 - Tests: 90 (`Auth0AdminTest` on WireMock; the flow tests use `FakeIdentity` + recorded mail + fake Redis; no Keycloak container, about 1.5 min).
 

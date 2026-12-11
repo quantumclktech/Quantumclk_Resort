@@ -28,7 +28,7 @@ resourceServers:
     # RBAC on + permissions in the access token (2.0 §4); the permission list itself comes in 2.0-I3.
     enforce_policies: true
     token_dialect: access_token_authz
-    # Permissions: the same names as the Keycloak erp-api client roles today (infra/keycloak/gh-staff-realm.json).
+    # Permissions: the same names as the former Keycloak erp-api client roles (removed in 2.0-I8a).
     scopes:
       - value: audit.read
         description: Read the audit log
@@ -90,7 +90,7 @@ clients:
     jwt_configuration:
       alg: RS256
       lifetime_in_seconds: 36000
-    # Same as today's Keycloak staff realm (gh-staff): signed out after 30 minutes idle, at most 10 hours.
+    # Same as the former Keycloak staff realm (gh-staff): signed out after 30 minutes idle, at most 10 hours.
     refresh_token:
       rotation_type: rotating
       expiration_type: expiring
@@ -123,7 +123,7 @@ clients:
       leeway: 0
       infinite_token_lifetime: false
       infinite_idle_token_lifetime: false
-      # Keycloak gh-guests today: 30 days idle and 30 days max. Auth0 needs idle < max, so idle is 1 hour shorter.
+      # As the former Keycloak gh-guests realm: 30 days idle and 30 days max. Auth0 needs idle < max, so idle is 1 hour shorter.
       token_lifetime: 2592000
       idle_token_lifetime: 2588400
 
@@ -200,7 +200,7 @@ clientGrants:
       - read:users
       - update:users
 
-# ERP job roles (2.0 §4): the same codes and permission bundles as Keycloak gh-staff today. 2.2 RBAC adds roles here.
+# ERP job roles (2.0 §4): the same codes and permission bundles as the former Keycloak gh-staff realm. 2.2 RBAC adds roles here.
 # MANAGER may not manage employees (D-113). Users get roles through access-service (Management API, 2.0-I4).
 roles:
   - name: ADMIN
@@ -350,7 +350,7 @@ phoneProviders:
 
 databases:
   # Staff accounts only. No self sign-up: the ERP creates employees (2.0 §2A). Password rules match the current
-  # Keycloak policy (12+ characters) plus Auth0's dictionary, history and personal-data checks.
+  # The former Keycloak policy (12+ characters) plus Auth0's dictionary, history and personal-data checks.
   - name: staff-db
     strategy: auth0
     enabled_clients:
@@ -361,7 +361,7 @@ databases:
       disable_signup: true
       requires_username: false
       brute_force_protection: true
-      # Keycloak today: length 12, max 128, not username/email, last 3 passwords. On the dev tenant's plan only the
+      # As Keycloak had: length 12, max 128, not username/email, last 3 passwords. On the dev tenant's plan only the
       # length rule is available; history and "no personal info" need the paid entitlement password-advanced-options
       # (found in the 2.0-I1 spike; production plan choice Q-090). Breached-password detection (below) is on.
       # Switch these on when the plan has the entitlement:

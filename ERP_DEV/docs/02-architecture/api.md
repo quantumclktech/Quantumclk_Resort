@@ -29,7 +29,7 @@
 | 409 | `CONFLICT` | Duplicate, optimistic-lock clash, lead already claimed, invalid transition |
 | 422 | `IDEMPOTENCY_MISMATCH` | Same Idempotency-Key, different body |
 | 429 | `RATE_LIMITED` | Gateway limit |
-| 502 | `UPSTREAM_FAILED` | Keycloak or another dependency failed; nothing was changed |
+| 502 | `UPSTREAM_FAILED` | The identity system (Auth0) or another dependency failed; nothing was changed |
 
 ## 2. Public portal contract — FROZEN (used by the unchanged landing page)
 
@@ -68,7 +68,7 @@ Errors (shared `ApiError` shape): `400 VALIDATION_FAILED` with `fields: { <field
 
 After the lead is saved, the guest gets an acknowledgement email with the reference (async, after commit; a mail failure never loses the lead; `lead.ack_sent_at` records success).
 
-**Decided (Q-003, D-114, 2026-11-15):** these two endpoints are served by `guest-service`, which passes them through to the Keycloak realm **`gh-guests`**:
+**Superseded** (D-119, then 2.0-I6a): guests sign in on Auth0 with a WhatsApp code or Google; these endpoints are not served. Historical note: **decided (Q-003, D-114, 2026-11-15):** these two endpoints are served by `guest-service`, which passes them through to the Keycloak realm **`gh-guests`**:
 - `register` → Admin API creates the user (email verification per Q-007) and the guest profile is linked by `keycloak_sub`;
 - `login` → token request with the password grant on a dedicated confidential client `guest-portal` (the only client in either realm with that grant enabled);
 - `token` in the response is the Keycloak access token.
@@ -84,13 +84,13 @@ Gateway routes: `/api/v1/portal/auth/**` → guest-service, `/api/v1/portal/inqu
 | `GET /api/v1/me` | any authenticated employee | Own profile + roles + permissions + permitted modules |
 | `GET /api/v1/admin/employees?status=&role=&q=` | `employees.read` | List with live account status |
 | `GET /api/v1/admin/employees/{id}` | `employees.read` | Detail |
-| `POST /api/v1/admin/employees` ⓘ | `employees.manage` | Create + provision in Keycloak + send invite → `201 {…, status:"INVITED"}` or `202 {…, status:"PENDING_PROVISIONING"}`. `jobRole` is optional and may only be `SALES_EXECUTIVE`; anything else → 400 `fields.jobRole` (D-138). `pan` is required: normalised (upper case, no spaces/hyphens), must be an individual's PAN (`[A-Z]{3}P[A-Z][0-9]{4}[A-Z]`) else 400 `fields.pan`; a PAN already used → 409 "An employee with this PAN already exists.". Responses carry only `panMasked` (`XXXXXX234F`) (D-139) |
+| `POST /api/v1/admin/employees` ⓘ | `employees.manage` | Create + provision in Auth0 + send invite → `201 {…, status:"INVITED"}` or `202 {…, status:"PENDING_PROVISIONING"}`. `jobRole` is optional and may only be `SALES_EXECUTIVE`; anything else → 400 `fields.jobRole` (D-138). `pan` is required: normalised (upper case, no spaces/hyphens), must be an individual's PAN (`[A-Z]{3}P[A-Z][0-9]{4}[A-Z]`) else 400 `fields.pan`; a PAN already used → 409 "An employee with this PAN already exists.". Responses carry only `panMasked` (`XXXXXX234F`) (D-139) |
 | `PATCH /api/v1/admin/employees/{id}` | `employees.manage` | Edit (2.0-I4b, D-391): `{ version, firstName?, lastName?, mobile?, whatsappOptIn?, pan? }`, only the fields that change; `version` from the last read (stale → 409). Email and username can't be changed (ignored if sent). A name change is copied to the Auth0 user. Duplicate mobile/PAN → 409; bad PAN → 400 `fields.pan`. Audit `EMPLOYEE_UPDATED` with before/after of the changed fields (PAN only masked) |
 | `POST /api/v1/admin/employees/{id}/reset-otp` | `employees.manage` | Lost phone (2.0-I4b, D-392): `{ reason }` required (400). Removes the employee's Auth0 MFA enrolments and ends their sessions; they enrol a new authenticator app at the next sign-in. Not on yourself (409). **Needs an OTP from the last 5 min** (401 `STEP_UP_REQUIRED`). Audit `EMPLOYEE_OTP_RESET` |
 | `PUT /api/v1/admin/employees/{id}/role` | `roles.assign` | `{ role, reason }`; only `SALES_EXECUTIVE` is accepted, `MANAGER`/`ADMIN` → 403 `ROLE_NOT_ALLOWED` (D-138). **Needs an OTP from the last 5 min** (401 `STEP_UP_REQUIRED`, 2.0-I4) |
 | `PATCH /api/v1/admin/employees/{id}/status` | `employees.manage` | `{ active: false|true, reason }` → block/unblock in the identity provider, revoke sessions, gateway blocklist (2.0-I4). **Needs an OTP from the last 5 min** (401 `STEP_UP_REQUIRED`, D-191) |
 | `POST /api/v1/admin/employees/{id}/resend-invite` | `employees.manage` | A new 72 h set-password link by email (3 per hour); allowed while `INVITED`, `INVITE_EXPIRED` or `INVITE_EMAIL_FAILED` |
-| `POST /api/v1/admin/employees/{id}/retry-provisioning` | `employees.manage` | Retry failed Keycloak steps |
+| `POST /api/v1/admin/employees/{id}/retry-provisioning` | `employees.manage` | Retry failed Auth0 provisioning steps |
 | `GET /api/v1/admin/audit?entityId=&actorId=&from=&to=` | `audit.read` | Account audit trail |
 
 Create request:
@@ -129,7 +129,7 @@ Module guide: [04-modules/membership.md](../04-modules/membership.md).
 | `POST /api/v1/admin/memberships/{id}/reject` | `memberships.verify` | `{ reason }` (required) → `REJECTED`; payment `REJECTED` with the reason |
 | `POST /api/v1/admin/memberships/{id}/resend-welcome` | `memberships.verify` | Active members only (else 409 `NOT_ACTIVE`): a new welcome email and one-time link; creates the customer account first if that failed at verification. Returns `MemberView` with the new `accountStatus` |
 
-Permissions per role (Keycloak `erp-api` client roles): SALES_EXECUTIVE `register`, `read_own`; MANAGER and ADMIN all four. `/api/v1/me` lists the `memberships` module when the caller has `register` or `read_all`.
+Permissions per role (Auth0 RBAC roles on the `erp-api` API, `infra/auth0/tenant/tenant.yaml`): SALES_EXECUTIVE `register`, `read_own`; MANAGER and ADMIN all four. `/api/v1/me` lists the `memberships` module when the caller has `register` or `read_all`.
 
 Registration form fields: `firstName`, `lastName`, `dob` (YYYY-MM-DD, in the past), `mobile` (`+91 98765 43210`; a bare 10-digit Indian mobile gets +91), `email`, `address` (≤ 500), `paymentType` (`CASH` | `CARD` | `SCAN_QR`), `amount` (rupees, > 0, at most 2 decimals, e.g. `25000` or `25000.50`), `transactionId` (required for `CARD`; the UPI UTR for `SCAN_QR` is optional), and the file part `proof` (JPEG/PNG/WebP, ≤ 5 MB; required for `SCAN_QR`). Example values are illustrative.
 

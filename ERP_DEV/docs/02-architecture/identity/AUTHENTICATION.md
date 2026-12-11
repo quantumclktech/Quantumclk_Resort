@@ -1,5 +1,7 @@
 # Employee Authentication & Account Management (Keycloak)
 
+> ⚠ **Keycloak was removed in 2.0-I8a (2026-12-11, D-399).** This document still describes the Keycloak setup and is rewritten for Auth0 in **2.0-I9**. Until then the current staff sign-in is described in: [2.0 plan §2A](../../03-phases/phase-2/2.0-identity-auth0-PLAN.md), `ERP_DEV/infra/auth0/README.md`, [api.md](../api.md) and the service READMEs.
+
 > **Changing to Auth0 (sub-phase 2.0).** On the integration branch `feature/2.0-auth0` (D-368) the services already check **Auth0** tokens (2.0-I2): see [ADR-006](../adr/ADR-006-auth0-identity.md), [`infra/auth0`](../../../infra/auth0/README.md) and [api.md §1](../api.md). Staff sign-in runs through Auth0 there since 2.0-I5 (invite email with a 72-hour link → password → authenticator app → ERP); the website still uses Keycloak until 2.0-I6. This document describes the Keycloak setup and is rewritten as AUTH0-SETUP in 2.0-I9.
 
 - Status: **Proposed. Waiting for Ashish's review** (Milestone 1, 2026-11-15). No code exists yet.

@@ -3,9 +3,9 @@ package com.quantumclk.erp.access.membership;
 import java.util.UUID;
 
 /**
- * The customer's account in Keycloak gh-guests, owned by guest-service (D-120). access-service asks for it when a
- * Loyalty Membership is verified; guest-service creates the account and Keycloak sends the welcome email with the
- * one-time set-password link (D-121, D-122). Real implementation: {@link GuestServiceClient}; tests use a fake.
+ * The customer's website account (Auth0, connection sms), owned by guest-service (D-120, D-378). access-service asks for it when a
+ * Loyalty Membership is verified; guest-service creates the account by mobile and sends the welcome email; the member
+ * signs in with a WhatsApp code or Google, no password (D-379, D-342). Real implementation: {@link GuestServiceClient}; tests use a fake.
  */
 public interface GuestAccounts {
 

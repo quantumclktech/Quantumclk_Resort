@@ -39,7 +39,7 @@ const PAYMENT_TYPES = [
   { value: "CARD", label: "Pine Labs", hint: "Pay at the Pine Labs terminal" },
   { value: "SCAN_QR", label: "UPI", hint: "Customer pays the resort UPI QR" },
 ];
-/** The customer's website account (Keycloak gh-guests) after verification (D-120…D-122). */
+/** The customer's website account (Auth0, via guest-service) after verification (D-120…D-122). */
 export const ACCOUNT_STATUS: Record<string, string> = {
   NOT_PROVISIONED: "Not created yet",
   INVITE_SENT: "Welcome email sent — waiting for the customer to set a password",

@@ -2705,7 +2705,7 @@
   will-change: width;
 }
 
-/* Sign-in through Keycloak (D-119, D-123): password typed on the secure page; OTP and booking lookup not built yet. */
+/* Sign-in on the secure Auth0 page (D-119, D-123, 2.0-I6a); booking lookup not built yet. */
 .login-secure-note {
   display: flex;
   align-items: center;

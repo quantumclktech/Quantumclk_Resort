@@ -1,7 +1,7 @@
 # Architecture Overview — Golden Hills Resort ERP (Phase 1)
 
 - Status: **Proposed. Waiting for Ashish's review** (Milestone 1, 2026-11-15).
-- Baseline: Phase 1 Blueprint (extract), which Ashish adopted on 2026-11-15. Decisions: [ADR-001](adr/ADR-001-microservices-and-stack.md), [ADR-002](adr/ADR-002-keycloak-employee-identity.md), [ADR-003](adr/ADR-003-fresh-start-archive.md).
+- Baseline: Phase 1 Blueprint (extract), which Ashish adopted on 2026-11-15. Decisions: [ADR-001](adr/ADR-001-microservices-and-stack.md), [ADR-002](adr/ADR-002-keycloak-employee-identity.md) (superseded by [ADR-006](adr/ADR-006-auth0-identity.md)), [ADR-003](adr/ADR-003-fresh-start-archive.md).
 - Audience: developers joining the project. Read [DAY-ONE](../00-onboarding/DAY-ONE.md) first.
 
 ## 1. What Phase 1 delivers
@@ -10,7 +10,7 @@ A working path from the public website to the sales team (Blueprint §8, §20):
 
 1. A visitor browses the **landing page** (`landing-page/`, Next.js, unchanged), registers or logs in as a guest, and submits an inquiry.
 2. The inquiry becomes a **lead**.
-3. **Employees** log in to the staff ERP with Keycloak, and an **Admin** onboards and deactivates employees.
+3. **Employees** sign in to the staff ERP with Auth0 (ADR-006; Keycloak removed in 2.0-I8a), and an **Admin** onboards and deactivates employees.
 4. A **Sales Executive** sees the lead queue and claims a lead. Only one executive can win a claim.
 
 Not in Phase 1 (Blueprint §8, confirmed by Ashish on 2026-11-15): confirmed bookings, room allocation, payment collection, OTA, folio, POS, housekeeping, membership/RFID and HR. The follow-ups, status machine, SLA escalation, notifications, reassignment, conversion requests and CMS are **Phase 1 features scheduled for a later increment** (see phase1_plan.md §6).
@@ -23,15 +23,15 @@ flowchart LR
     LP["landing-page (Next.js) :3000"]
     WEB["web — staff ERP (React+TS+Vite) :5173"]
   end
-  KC["Keycloak 26 :8081\nrealm gh-staff (employees)\nrealm gh-guests (guests, Q-003)"]
+  KC["Auth0 (hosted)\nstaff-db (employees) · sms + Google (guests)"]
   GW["api-gateway (Spring Cloud Gateway) :8082\nJWT check · rate limit · correlation id · CORS"]
   subgraph Services["Spring Boot services (each own DB + Flyway)"]
-    ACC["access-service :8091\nemployees · Keycloak Admin API · /me"]
-    GST["guest-service :8092\nmember accounts (gh-guests)"]
+    ACC["access-service :8091\nemployees · Auth0 Management API · /me"]
+    GST["guest-service :8092\nmember accounts (Auth0)"]
     LEAD["lead-service :8093\ninquiries · lead queue · claim · outbox"]
     NOTI["notification-service :8094\n(later increment)"]
   end
-  PG[("PostgreSQL 18\nkeycloak · access_db · guest_db · lead_db · notification_db")]
+  PG[("PostgreSQL 18\naccess_db · guest_db · lead_db · notification_db")]
   KAFKA[["Kafka 3.7 (KRaft)"]]
   REDIS[("Redis 8\ngateway rate limits")]
   SMTP["SMTP (Mailpit in dev)"]
@@ -55,8 +55,8 @@ flowchart LR
 | Service | Owns | Phase 1 increment | Port |
 |---|---|---|---|
 | `api-gateway` | Routing, JWT validation, rate limits (Redis), request-size limits, correlation IDs, CORS. **No business logic, no DB** | 1 | 8082 |
-| `access-service` | Employee profiles, Keycloak account provisioning and sync, `/me`, account audit. Blueprint "Access Control" service. Long-term ownership of employee records versus the future HR & Workforce service: Q-028 | 1 | 8091 |
-| `guest-service` | Guest and member accounts in Keycloak `gh-guests`, welcome email via the extension `gh-member-activation`, guest profile (Blueprint §6 Guest & CRM) | Loyalty Membership increment (D-119…D-122; supersedes D-114). See [MEMBER-LOGIN.md](identity/MEMBER-LOGIN.md) | 8092 |
+| `access-service` | Employee profiles, Auth0 account provisioning and status sync, `/me`, account audit. Blueprint "Access Control" service. Long-term ownership of employee records versus the future HR & Workforce service: Q-028 | 1 | 8091 |
+| `guest-service` | Guest and member accounts on Auth0 (by mobile; WhatsApp code or Google), welcome email, guest profile (Blueprint §6 Guest & CRM) | Loyalty Membership increment (D-119…D-122; supersedes D-114). See [MEMBER-LOGIN.md](identity/MEMBER-LOGIN.md) | 8092 |
 | `lead-service` | Inquiries/leads, public reference, activity history, atomic claim, transactional outbox | 2 | 8093 |
 | `notification-service` | Email adapter, delivery attempts, retries, dead-letter queue | Later increment (with SLA) | 8094 |
 | CMS | Public content | Not scaffolded. The landing page is static today; Blueprint Q-015 (CMS in Phase 1?) is open | — |
@@ -67,9 +67,8 @@ Each service is its own Maven project (its own `pom.xml`, Dockerfile, tests and 
 
 | Database | Owner | DB user | Contents |
 |---|---|---|---|
-| `keycloak` | Keycloak | `keycloak` | Credentials, sessions, identity: only Keycloak touches it |
 | `access_db` | access-service | `access_svc` | `employee`, `audit_event`, `idempotency_key` ([AUTHENTICATION §9](identity/AUTHENTICATION.md)) |
-| `guest_db` | guest-service | `guest_svc` | `guest_account` (Keycloak user id, email, names, mobile, source, welcome sent) + append-only `audit_event`. **No passwords, no membership data** (D-120); consent later |
+| `guest_db` | guest-service | `guest_svc` | `guest_account` (our `guest_id`, Auth0 `idp_subject`, email, names, mobile, source, welcome sent) + append-only `audit_event`. **No passwords, no membership data** (D-120); consent later |
 | `lead_db` | lead-service | `lead_svc` | `lead`, `lead_activity`, `outbox_event`, `idempotency_key` |
 | `notification_db` | notification-service | `notification_svc` | Delivery attempts (later) |
 
@@ -84,9 +83,9 @@ One PostgreSQL 18 cluster with a separate database and a separate least-privileg
 ## 6. Security architecture
 
 Full detail: [identity/AUTHENTICATION.md](identity/AUTHENTICATION.md).
-- Staff: Keycloak realm `gh-staff`, OIDC Authorization Code + PKCE, tokens kept in memory, 5-minute access tokens, refresh-token rotation.
-- Every service is an OAuth2 resource server: it checks the JWT signature (JWKS), `iss`, `exp`, and `aud=erp-api`. Permissions come from the `erp-api` client roles. Every request goes through the checks authenticated → permission → record scope → transition → audit.
-- Guests: a separate realm, `gh-guests`. How the unchanged landing-page login maps onto it is Q-003.
+- Staff: Auth0 database connection `staff-db`, OIDC Authorization Code + PKCE, tokens kept in memory, 5-minute access tokens, refresh-token rotation.
+- Every service is an OAuth2 resource server: it checks the JWT signature (JWKS), `iss`, `exp`, and `aud=erp-api`. Permissions come from the `permissions` claim (Auth0 RBAC). Every request goes through the checks authenticated → permission → record scope → transition → audit.
+- Guests: separate Auth0 connections (`sms` WhatsApp code, Google) and API `guest-api` (2.0-I6a).
 - Secrets come only from environment variables or a secrets manager; gitleaks runs in CI.
 - HTTPS everywhere outside local dev.
 
@@ -102,7 +101,7 @@ ERP_Resort/
 │   │   ├── guest-service/             member accounts + welcome email (Loyalty Membership)
 │   │   └── lead-service/              README now; code in increment 2
 │   ├── web/                           staff ERP (React) — README now; code in increment 1
-│   ├── infra/                         README now; docker-compose + Keycloak realm in increment 1
+│   ├── infra/                         docker-compose, Auth0 tenant config (auth0/), DB init, proxy
 │   └── docs/
 │       ├── README.md                  documentation index
 │       ├── 00-onboarding/             DAY-ONE, GLOSSARY
@@ -123,7 +122,7 @@ ERP_Resort/
 docker compose --env-file ERP_DEV/.env -f ERP_DEV/infra/docker-compose.yml up -d --wait
 ```
 
-This starts PostgreSQL 18 (host port **5433**, because a system PostgreSQL often owns 5432), Keycloak 26.8.2 (:8081, realm `gh-staff` imported), Redis 8 (:6379, password required) and Mailpit (SMTP :1025, UI http://localhost:8025). All ports bind to 127.0.0.1. Kafka joins in increment 2. Exact steps: [DAY-ONE §5](../00-onboarding/DAY-ONE.md).
+This starts PostgreSQL 18 (host port **5433**, because a system PostgreSQL often owns 5432), Redis 8 (:6379, password required) and Mailpit (SMTP :1025, UI http://localhost:8025) and the Caddy proxy (:8088). Sign-in is on the Auth0 dev tenant (hosted). All ports bind to 127.0.0.1. Kafka joins in increment 2. Exact steps: [DAY-ONE §5](../00-onboarding/DAY-ONE.md).
 
 ## 9. Observability (Blueprint ADR-014, increment 1 baseline)
 

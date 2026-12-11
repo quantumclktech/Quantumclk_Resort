@@ -8,7 +8,7 @@
 ## Status (increment 1)
 | Slice | Done |
 |---|---|
-| S4 shell | ✅ sign-in page (no password field in the ERP), Keycloak redirect, `/me` dashboard + module menu, "ERP record not set up" message, sign-out |
+| S4 shell | ✅ sign-in page (no password field in the ERP), sign-in redirect (Keycloak then, Auth0 since 2.0-I5), `/me` dashboard + module menu, "ERP record not set up" message, sign-out |
 | S5 Employees screen | ✅ list with readable account status, Add employee (Idempotency-Key per submission, server field errors inline), Retry for stuck invites; add/retry hidden without `employees.manage` |
 | S6 account actions | ✅ Deactivate/Activate and role change ask for a reason (stored in the audit); Resend invite; role selector only with `roles.assign`; Audit log page (`#audit`, ADMIN) |
 
