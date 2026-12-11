@@ -950,3 +950,10 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
   - web: "Reset OTP" for ACTIVE linked employees (ADMIN), reason prompt, then a confirmation line; step-up handled by api.ts as for deactivate. Employees.test +1. vitest 77/77, tsc 0, lint 0.
   - access-service restarted (Started …); reset-otp without a token → 401. Real reset on a test employee = slice 6 live check.
 - 2026-12-11T14:24:14+05:30: Ashish: "continue" (to: commit slice 4, keep 502, leave the 403 point for later, start slice 5). D-395 recorded; Q-210 opened for the 403 mapping.
+- 2026-12-11T14:28:53+05:30: Committed slice 4 as f452973 (not pushed).
+- 2026-12-11T14:28:53+05:30: I4b slice 5 — readable app names in the audit (plan §3.4):
+  - Checked live first: access_db audit labels are usernames / SYSTEM_* / MEMBER_PORTAL (no client ids; access-service never builds a label from azp). guest_db had a raw Auth0 client id (guest-web's) on GUEST_SIGNED_IN. So only guest-service changes.
+  - guest-service: new security/AppNames (ids from erp.auth0.internal-clients → "access-service", erp.auth0.guest-clients → "guest-web", i.e. AUTH0_ACCESS_SVC_CLIENT_ID / AUTH0_GUEST_WEB_CLIENT_ID from .env; unknown ids unchanged). GuestController uses it for the provision/resend caller ("access-service/<requestedBy>") and the sign-in app. Old rows stay as written (audit is append-only).
+  - Tests: AppNamesTest (new), GuestProvisioningTest expectations now "access-service/mohan.mgr" and "guest-web". `mvnw clean test` → 29, 0 failures.
+  - Interruption: the laptop restarted at 14:12 (boot time from Windows). Docker Desktop, all services and both dev servers were down. git log intact, `git fsck` clean. Started Docker Desktop, postgres + redis (compose), the 4 services (all "Started …") and web/landing (200).
+  - Live check of the new labels needs a real member sign-in or an ERP verification → slice 6 with Ashish.

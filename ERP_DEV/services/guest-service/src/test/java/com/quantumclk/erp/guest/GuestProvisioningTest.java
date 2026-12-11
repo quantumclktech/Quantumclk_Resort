@@ -116,7 +116,7 @@ class GuestProvisioningTest {
         assertThat(jdbc.queryForList("SELECT action FROM audit_event WHERE entity_id = ? ORDER BY occurred_at", String.class, id))
                 .containsExactly("GUEST_PROVISIONED", "GUEST_WELCOME_SENT");
         assertThat(jdbc.queryForObject("SELECT actor_label FROM audit_event WHERE entity_id = ? LIMIT 1", String.class, id))
-                .isEqualTo(TestSupport.ACCESS_SVC_APP + "/mohan.mgr");
+                .isEqualTo("access-service/mohan.mgr");   // the app by name, not its Auth0 client id (2.0-I4b)
     }
 
     @Test
@@ -302,7 +302,7 @@ class GuestProvisioningTest {
         assertThat(jdbc.queryForList("SELECT action FROM audit_event WHERE entity_id = ? AND action = 'GUEST_SIGNED_IN'", String.class, id))
                 .hasSize(2);
         assertThat(jdbc.queryForObject("SELECT actor_label FROM audit_event WHERE entity_id = ? AND action = 'GUEST_SIGNED_IN' LIMIT 1", String.class, id))
-                .isEqualTo(TestSupport.GUEST_APP);
+                .isEqualTo("guest-web");   // not the Auth0 client id (2.0-I4b)
     }
 
     @Test
