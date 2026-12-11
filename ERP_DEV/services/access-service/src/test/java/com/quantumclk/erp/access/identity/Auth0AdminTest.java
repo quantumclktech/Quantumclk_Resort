@@ -76,6 +76,17 @@ class Auth0AdminTest {
         assertThat(u.id()).isEqualTo("auth0|7");
         assertThat(u.loginsCount()).isEqualTo(3);
         assertThat(u.enabled()).isTrue();
+        assertThat(u.lastPasswordReset()).isNull();
+    }
+
+    @Test
+    void readsWhenTheInviteLinkWasUsed() {   // D-393: the used ticket sets last_password_reset, logins stay 0
+        auth0.stubFor(get(urlPathMatching("/api/v2/users/.+")).willReturn(okJson("""
+                {"user_id":"auth0|9","email":"b@example.test","email_verified":true,"logins_count":0,
+                 "last_password_reset":"2026-12-11T06:30:12.345Z"}""")));
+        IdentityAdmin.UserState u = admin.getUser("auth0|9").orElseThrow();
+        assertThat(u.loginsCount()).isZero();
+        assertThat(u.lastPasswordReset()).isEqualTo(java.time.Instant.parse("2026-12-11T06:30:12.345Z"));
     }
 
     @Test
@@ -103,6 +114,21 @@ class Auth0AdminTest {
                 .withRequestBody(matchingJsonPath("$.ttl_sec", equalTo("259200")))
                 .withRequestBody(matchingJsonPath("$.mark_email_as_verified", equalTo("true")))
                 .withRequestBody(matchingJsonPath("$.result_url", equalTo("http://localhost:8088/erp/?login_hint=ravi@example.test"))));
+    }
+
+    @Test
+    void resetOtpDeletesAllAuthenticationMethods() {   // D-392/D-394
+        auth0.stubFor(delete(urlPathMatching("/api/v2/users/.+/authentication-methods")).willReturn(aResponse().withStatus(204)));
+        admin.resetMfa("auth0|abc");
+        auth0.verify(deleteRequestedFor(urlPathMatching("/api/v2/users/auth0(%7C|.)abc/authentication-methods")));
+    }
+
+    @Test
+    void anEditedNameIsCopiedToTheAuth0User() {   // D-391
+        auth0.stubFor(patch(urlPathMatching("/api/v2/users/.+")).willReturn(okJson("{}")));
+        admin.updateName("auth0|abc", "Samir", "Rao");
+        auth0.verify(patchRequestedFor(urlPathMatching("/api/v2/users/.+"))
+                .withRequestBody(equalToJson("{\"given_name\":\"Samir\",\"family_name\":\"Rao\",\"name\":\"Samir Rao\"}")));
     }
 
     @Test

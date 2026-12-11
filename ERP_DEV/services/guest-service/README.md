@@ -2,6 +2,7 @@
 
 - **Responsibility:** guest and member accounts on **Auth0** (since 2.0-I6a, D-378…D-385). When access-service verifies a Loyalty Membership, guest-service finds or creates the member's account in the WhatsApp-code connection `sms` by mobile number (no password), stores our `guest_id`, the member email and Member ID in the account's `app_metadata`, and sends the welcome email (Member ID + "View my card" link to `/membership?login_hint=<mobile>`) through the resort SMTP (D-379). Also serves the signed-in guest's own profile.
 - **Owns:** `guest_db`: `guest_account` (key `guest_id`, our own UUID; `idp_subject` = Auth0 user id, D-378; a copy of the Member ID for Resend welcome, D-383; email optional when there is a mobile, D-384) and an append-only `audit_event`. **Never passwords**; memberships live in access-service (D-120).
+- **Audit names (2.0-I4b):** `actor_label` names the calling app (`access-service/<staff username>`, `guest-web`) instead of its Auth0 client id, via `security/AppNames` (ids from `AUTH0_ACCESS_SVC_CLIENT_ID` / `AUTH0_GUEST_WEB_CLIENT_ID`); unknown ids stay as they are.
 - **Port (dev):** 8092
 - **Design:** MEMBER-LOGIN.md, api.md §3b (dev repo docs)
 

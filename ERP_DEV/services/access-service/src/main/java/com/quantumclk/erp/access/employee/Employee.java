@@ -28,6 +28,7 @@ public class Employee {
     @Column(name = "pan_hash") private String panHash;
     private String status;
     @Column(name = "status_reason") private String statusReason;
+    @Column(name = "invite_sent_at") private Instant inviteSentAt;
     @Column(name = "created_by") private UUID createdBy;
     @Column(name = "updated_by") private UUID updatedBy;
     @Column(name = "created_at") private Instant createdAt;
@@ -54,6 +55,18 @@ public class Employee {
         this.status = status; this.statusReason = reason; this.updatedBy = actor; this.updatedAt = now;
     }
 
+    /** Edit (D-391): name, mobile, WhatsApp opt-in, PAN. Email, username and role are changed elsewhere or not at all. */
+    public void edit(String firstName, String lastName, String mobileE164, boolean whatsappOptIn, String panMasked, String panHash,
+                     UUID actor, Instant now) {
+        this.firstName = firstName; this.lastName = lastName; this.mobileE164 = mobileE164; this.whatsappOptIn = whatsappOptIn;
+        this.panMasked = panMasked; this.panHash = panHash; this.updatedBy = actor; this.updatedAt = now;
+    }
+
+    /** A new set-password link went out; it expires 72 h from now (D-393). */
+    public void inviteSent(Instant now) { this.inviteSentAt = now; }
+
+    public Instant getInviteSentAt() { return inviteSentAt; }
+    String getPanHash() { return panHash; }
     public UUID getId() { return id; }
     public String getIdpSubject() { return idpSubject; }
     public String getFirstName() { return firstName; }

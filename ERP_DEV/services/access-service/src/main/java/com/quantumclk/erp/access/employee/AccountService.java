@@ -4,7 +4,9 @@ import com.quantumclk.erp.access.employee.AuditLog.Actor;
 import com.quantumclk.erp.access.identity.Blocklist;
 import com.quantumclk.erp.access.identity.IdentityAdmin;
 import com.quantumclk.erp.access.identity.InviteMailer;
+import com.quantumclk.erp.access.membership.IdentityNumbers;
 import com.quantumclk.erp.access.web.ApiException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -12,8 +14,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -33,9 +37,16 @@ public class AccountService {
     private final AuditLog audit;
     private final TransactionTemplate tx;
     private final JdbcTemplate jdbc;
+    private final IdentityNumbers ids;
+
+    /** Fields an Admin may edit (D-391); null = unchanged. pan is the normalised full PAN, never stored or logged. */
+    public record EditCommand(int version, String firstName, String lastName, String mobile, Boolean whatsappOptIn, String pan) {
+        @Override public String toString() { return "EditCommand[v" + version + "]"; }
+    }
 
     AccountService(EmployeeRepository employees, IdentityAdmin identity, InviteMailer invites, Blocklist blocklist, AuditLog audit,
-                   TransactionTemplate tx, JdbcTemplate jdbc) {
+                   TransactionTemplate tx, JdbcTemplate jdbc, IdentityNumbers ids) {
+        this.ids = ids;
         this.employees = employees;
         this.identity = identity;
         this.invites = invites;
@@ -60,7 +71,8 @@ public class AccountService {
                 return change(e, "DISABLED", reason, "EMPLOYEE_DEACTIVATED", actor);
             }
             upstream(() -> identity.setEnabled(kc, true));
-            String next = upstream(() -> identity.getUser(kc)).map(u -> EmployeeService.derive("INVITED", u)).orElse("INVITED");
+            String next = upstream(() -> identity.getUser(kc))
+                    .map(u -> EmployeeService.derive("INVITED", e.getInviteSentAt(), u, Instant.now())).orElse("INVITED");
             return change(e, next, reason, "EMPLOYEE_REACTIVATED", actor);
         });
     }
@@ -70,7 +82,7 @@ public class AccountService {
         Object outcome = tx.execute(s -> {
             Employee e = locked(id);
             String kc = linked(e);
-            if (!List.of("INVITED", "INVITE_EMAIL_FAILED").contains(e.getStatus()))
+            if (!List.of("INVITED", "INVITE_EXPIRED", "INVITE_EMAIL_FAILED").contains(e.getStatus()))
                 throw conflict("Only employees who haven't finished setting up can get a new invite.");
             Integer recent = jdbc.queryForObject("""
                     SELECT count(*) FROM audit_event WHERE entity_id = ? AND action = 'EMPLOYEE_INVITE_RESENT'
@@ -84,11 +96,69 @@ public class AccountService {
                 change(e, "INVITE_EMAIL_FAILED", "Invite email could not be sent", "EMPLOYEE_INVITE_FAILED", actor);
                 return Boolean.FALSE;
             }
+            e.inviteSent(Instant.now()); // a fresh 72 h link
             return change(e, "INVITED", null, "EMPLOYEE_INVITE_RESENT", actor);
         });
         if (Boolean.FALSE.equals(outcome))
             throw new ApiException(HttpStatus.BAD_GATEWAY, "UPSTREAM_FAILED", "The invite email could not be sent. Try again later.");
         return (EmployeeView) outcome;
+    }
+
+    /**
+     * Edit (D-391). The row is flushed first so a duplicate mobile/PAN fails before Auth0 is touched; the name is then copied
+     * to Auth0 inside the same transaction, so an Auth0 failure rolls the row back too. Audit has before/after of the changed
+     * fields only; the PAN appears masked, as everywhere else.
+     */
+    public EmployeeView edit(UUID id, EditCommand c, Actor actor) {
+        try {
+            return tx.execute(s -> {
+                Employee e = locked(id);
+                if (c.version() != e.getVersion()) throw conflict("Someone else changed this employee; reload and try again.");
+                String first = c.firstName() == null ? e.getFirstName() : c.firstName().strip();
+                String last = c.lastName() == null ? e.getLastName() : c.lastName().strip();
+                String mobile = c.mobile() == null ? e.getMobileE164() : c.mobile().replaceAll("[\\s-]", "");
+                boolean whatsapp = c.whatsappOptIn() == null ? e.isWhatsappOptIn() : c.whatsappOptIn();
+                String panHash = c.pan() == null ? e.getPanHash() : ids.hash(IdentityNumbers.PAN, c.pan());
+                String panMasked = c.pan() == null ? e.getPanMasked() : IdentityNumbers.mask(IdentityNumbers.PAN, c.pan());
+
+                Map<String, Object> before = new LinkedHashMap<>(), after = new LinkedHashMap<>();
+                track(before, after, "firstName", e.getFirstName(), first);
+                track(before, after, "lastName", e.getLastName(), last);
+                track(before, after, "mobile", e.getMobileE164(), mobile);
+                track(before, after, "whatsappOptIn", e.isWhatsappOptIn(), whatsapp);
+                if (!Objects.equals(e.getPanHash(), panHash)) { before.put("pan", e.getPanMasked()); after.put("pan", panMasked); }
+                if (after.isEmpty()) return EmployeeView.of(e);
+
+                boolean nameChanged = after.containsKey("firstName") || after.containsKey("lastName");
+                e.edit(first, last, mobile, whatsapp, panMasked, panHash, actor.idOrNil(), Instant.now());
+                employees.saveAndFlush(e);
+                if (nameChanged && e.getIdpSubject() != null) upstream(() -> identity.updateName(e.getIdpSubject(), first, last));
+                audit.record(actor, "EMPLOYEE_UPDATED", id, before, after, null, true);
+                return EmployeeView.of(e);
+            });
+        } catch (DataIntegrityViolationException ex) {
+            throw EmployeeService.duplicate(ex);
+        }
+    }
+
+    private static void track(Map<String, Object> before, Map<String, Object> after, String field, Object was, Object now) {
+        if (!Objects.equals(was, now)) { before.put(field, was); after.put(field, now); }
+    }
+
+    /**
+     * Reset OTP (2.0 §2A step 6, D-392): for a lost phone. Removes the MFA enrolments and ends every session; the employee
+     * signs in with their password and enrols a new OTP app. Never on yourself (you'd lock yourself out mid-action).
+     */
+    public EmployeeView resetOtp(UUID id, String reason, Actor actor) {
+        requireReason(reason);
+        return tx.execute(s -> {
+            Employee e = locked(id);
+            String kc = linked(e);
+            if (e.getId().equals(actor.id())) throw conflict("You can't reset your own OTP; ask another administrator.");
+            upstream(() -> { identity.resetMfa(kc); identity.logout(kc); });
+            audit.record(actor, "EMPLOYEE_OTP_RESET", id, null, null, reason, true);
+            return EmployeeView.of(e);
+        });
     }
 
     public EmployeeView changeRole(UUID id, JobRole role, String reason, Actor actor) {

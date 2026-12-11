@@ -123,6 +123,21 @@ public class Auth0Admin implements IdentityAdmin {
     }
 
     @Override
+    public void resetMfa(String userId) {
+        // Needs delete:authentication_methods on the access-service machine app (D-394, spike 2026-12-11).
+        call(() -> http.delete().uri(api + "/users/{id}/authentication-methods", userId).headers(h -> h.setBearerAuth(token()))
+                .retrieve().toBodilessEntity());
+    }
+
+    @Override
+    public void updateName(String userId, String firstName, String lastName) {
+        call(() -> http.patch().uri(api + "/users/{id}", userId).headers(h -> h.setBearerAuth(token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("given_name", firstName, "family_name", lastName, "name", (firstName + " " + lastName).strip()))
+                .retrieve().toBodilessEntity());
+    }
+
+    @Override
     public void setEnabled(String userId, boolean enabled) {
         // erp_status lets the post-login Action refuse a disabled employee even if "blocked" were missed (D-366/I3).
         Map<String, Object> metadata = new HashMap<>();
@@ -195,7 +210,8 @@ public class Auth0Admin implements IdentityAdmin {
     private static UserState state(Map<String, Object> u) {
         Object logins = u.get("logins_count");
         return new UserState(String.valueOf(u.get("user_id")), (String) u.get("email"), !Boolean.TRUE.equals(u.get("blocked")),
-                Boolean.TRUE.equals(u.get("email_verified")), logins instanceof Number n ? n.intValue() : 0);
+                Boolean.TRUE.equals(u.get("email_verified")), logins instanceof Number n ? n.intValue() : 0,
+                u.get("last_password_reset") instanceof String t ? java.time.Instant.parse(t) : null); // set when the invite link is used
     }
 
     private static String randomPassword() {

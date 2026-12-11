@@ -13,7 +13,7 @@ public interface IdentityAdmin {
     record NewUser(String email, String firstName, String lastName) { }
 
     /** loginsCount > 0 = the employee has signed in at least once (with their OTP). */
-    record UserState(String id, String email, boolean enabled, boolean emailVerified, int loginsCount) { }
+    record UserState(String id, String email, boolean enabled, boolean emailVerified, int loginsCount, java.time.Instant lastPasswordReset) { }
 
     /** Creates the staff account with an unknown random password. @throws Conflict if the email exists. */
     String createUser(NewUser user);
@@ -27,6 +27,12 @@ public interface IdentityAdmin {
 
     /** A one-time "set your password" link (72 h) that returns to the ERP sign-in page. Sending it is the caller's job. */
     String setupLink(String userId, String email);
+
+    /** Removes every MFA enrolment (OTP app etc.); the user enrols again at the next sign-in (D-392). */
+    void resetMfa(String userId);
+
+    /** Copies an edited name to the identity provider (D-391); email and username never change. */
+    void updateName(String userId, String firstName, String lastName);
 
     /** enabled=false blocks sign-in and token refresh at once (plus erp_status for the post-login Action). */
     void setEnabled(String userId, boolean enabled);

@@ -2,6 +2,7 @@ package com.quantumclk.erp.guest.guest;
 
 import com.quantumclk.erp.guest.guest.GuestService.Provision;
 import com.quantumclk.erp.guest.guest.GuestService.Result;
+import com.quantumclk.erp.guest.security.AppNames;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -39,8 +40,11 @@ public class GuestController {
 
     private final GuestService guests;
 
-    GuestController(GuestService guests) {
+    private final AppNames apps;
+
+    GuestController(GuestService guests, AppNames apps) {
         this.guests = guests;
+        this.apps = apps;
     }
 
     @PostMapping("/internal/guests/provision")
@@ -64,7 +68,7 @@ public class GuestController {
     Map<String, Object> me(JwtAuthenticationToken auth) {
         var t = auth.getToken();
         return guests.me(new GuestService.Caller(t.getSubject(), uuid(t.getClaimAsString(NS + "guest_id")), t.getClaimAsString(NS + "sid"),
-                t.getClaimAsString("azp"), t.getClaimAsString(NS + "email"), t.getClaimAsBoolean(NS + "email_verified"),
+                apps.of(t.getClaimAsString("azp")), t.getClaimAsString(NS + "email"), t.getClaimAsBoolean(NS + "email_verified"),
                 t.getClaimAsString(NS + "phone"), t.getClaimAsString(NS + "given_name"), t.getClaimAsString(NS + "family_name")));
     }
 
@@ -76,8 +80,9 @@ public class GuestController {
         }
     }
 
-    private static String caller(JwtAuthenticationToken auth) {
-        String azp = auth.getToken().getClaimAsString("azp");
+    /** The calling app by name for the audit (access-service, guest-web); the token subject if there is no azp. */
+    private String caller(JwtAuthenticationToken auth) {
+        String azp = apps.of(auth.getToken().getClaimAsString("azp"));
         return azp != null ? azp : auth.getToken().getSubject();
     }
 }

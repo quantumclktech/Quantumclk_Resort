@@ -85,10 +85,11 @@ Gateway routes: `/api/v1/portal/auth/**` → guest-service, `/api/v1/portal/inqu
 | `GET /api/v1/admin/employees?status=&role=&q=` | `employees.read` | List with live account status |
 | `GET /api/v1/admin/employees/{id}` | `employees.read` | Detail |
 | `POST /api/v1/admin/employees` ⓘ | `employees.manage` | Create + provision in Keycloak + send invite → `201 {…, status:"INVITED"}` or `202 {…, status:"PENDING_PROVISIONING"}`. `jobRole` is optional and may only be `SALES_EXECUTIVE`; anything else → 400 `fields.jobRole` (D-138). `pan` is required: normalised (upper case, no spaces/hyphens), must be an individual's PAN (`[A-Z]{3}P[A-Z][0-9]{4}[A-Z]`) else 400 `fields.pan`; a PAN already used → 409 "An employee with this PAN already exists.". Responses carry only `panMasked` (`XXXXXX234F`) (D-139) |
-| `PATCH /api/v1/admin/employees/{id}` | `employees.manage` | Edit name, mobile, WhatsApp preference; email change triggers re-verification. Needs the `If-Match: <version>` header |
+| `PATCH /api/v1/admin/employees/{id}` | `employees.manage` | Edit (2.0-I4b, D-391): `{ version, firstName?, lastName?, mobile?, whatsappOptIn?, pan? }`, only the fields that change; `version` from the last read (stale → 409). Email and username can't be changed (ignored if sent). A name change is copied to the Auth0 user. Duplicate mobile/PAN → 409; bad PAN → 400 `fields.pan`. Audit `EMPLOYEE_UPDATED` with before/after of the changed fields (PAN only masked) |
+| `POST /api/v1/admin/employees/{id}/reset-otp` | `employees.manage` | Lost phone (2.0-I4b, D-392): `{ reason }` required (400). Removes the employee's Auth0 MFA enrolments and ends their sessions; they enrol a new authenticator app at the next sign-in. Not on yourself (409). **Needs an OTP from the last 5 min** (401 `STEP_UP_REQUIRED`). Audit `EMPLOYEE_OTP_RESET` |
 | `PUT /api/v1/admin/employees/{id}/role` | `roles.assign` | `{ role, reason }`; only `SALES_EXECUTIVE` is accepted, `MANAGER`/`ADMIN` → 403 `ROLE_NOT_ALLOWED` (D-138). **Needs an OTP from the last 5 min** (401 `STEP_UP_REQUIRED`, 2.0-I4) |
 | `PATCH /api/v1/admin/employees/{id}/status` | `employees.manage` | `{ active: false|true, reason }` → block/unblock in the identity provider, revoke sessions, gateway blocklist (2.0-I4). **Needs an OTP from the last 5 min** (401 `STEP_UP_REQUIRED`, D-191) |
-| `POST /api/v1/admin/employees/{id}/resend-invite` | `employees.manage` | Re-send the Keycloak action email (3 per hour) |
+| `POST /api/v1/admin/employees/{id}/resend-invite` | `employees.manage` | A new 72 h set-password link by email (3 per hour); allowed while `INVITED`, `INVITE_EXPIRED` or `INVITE_EMAIL_FAILED` |
 | `POST /api/v1/admin/employees/{id}/retry-provisioning` | `employees.manage` | Retry failed Keycloak steps |
 | `GET /api/v1/admin/audit?entityId=&actorId=&from=&to=` | `audit.read` | Account audit trail |
 
@@ -104,7 +105,9 @@ Create request:
 
 (Example values are illustrative, not client data. Extra fields such as staff code and joining date: Q-017.)
 
-Account changes return the updated `EmployeeView`. Errors: 400 without a reason; 409 for the guards (self, last admin, not set up yet, row busy); 429 after 3 resends in an hour; 502 `UPSTREAM_FAILED` if Keycloak is down (nothing changed) or the email failed (status kept as `INVITE_EMAIL_FAILED`).
+Account changes return the updated `EmployeeView`. Errors: 400 without a reason; 409 for the guards (self, last admin, not set up yet, row busy); 429 after 3 resends in an hour; 502 `UPSTREAM_FAILED` if the identity system (Auth0) is down (nothing changed, D-395) or the email failed (status kept as `INVITE_EMAIL_FAILED`).
+
+Account `status` (2.0 §2A, D-393): `PENDING_PROVISIONING` → `INVITED` (setup link sent, valid 72 h) → `PASSWORD_SET` (link used, not signed in yet) → `ACTIVE` (signed in once, OTP app enrolled). `INVITE_EXPIRED`: still `INVITED` 72 h after the last link; Resend gives a new one. `INVITE_EMAIL_FAILED`: the email couldn't be sent. `DISABLED`: deactivated. The 5-minute sync job reads these from Auth0.
 
 Audit response: page of `{ id, occurredAt, actorId, actor, actorIp, action, entityType, entityId, before, after, reason, correlationId, outcome }`, newest first; `size` at most 200.
 

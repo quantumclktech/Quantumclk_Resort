@@ -52,6 +52,16 @@ public class EmployeeController {
         static <T> PageView<T> of(Page<T> p) { return new PageView<>(p.getContent(), p.getNumber(), p.getSize(), p.getTotalElements()); }
     }
 
+    /** D-391: any subset of these; version from the last read (optimistic locking). Email and username can't change. */
+    public record EditRequest(
+            @NotNull Integer version,
+            @Size(min = 1, max = 100) @Pattern(regexp = ".*\\S.*", message = "must not be blank") String firstName,
+            @Size(min = 1, max = 100) @Pattern(regexp = ".*\\S.*", message = "must not be blank") String lastName,
+            @Pattern(regexp = "^\\+[1-9][0-9 -]{7,18}$", message = "international format, e.g. +91 98765 43210") String mobile,
+            Boolean whatsappOptIn,
+            @Size(max = 20) String pan) { }
+
+    public record ReasonRequest(String reason) { }
     public record StatusRequest(@NotNull Boolean active, String reason) { }
     public record RoleRequest(@NotNull JobRole role, String reason) { }
 
@@ -106,11 +116,32 @@ public class EmployeeController {
         return service.get(id);
     }
 
+    @org.springframework.web.bind.annotation.PatchMapping("/{id}")
+    @PreAuthorize("hasAuthority('PERM_employees.manage')")
+    EmployeeView edit(@PathVariable UUID id, @Valid @RequestBody EditRequest r, JwtAuthenticationToken auth, HttpServletRequest http) {
+        String pan = null;
+        if (r.pan() != null) {
+            pan = IdentityNumbers.normalise(IdentityNumbers.PAN, r.pan());
+            String panProblem = IdentityNumbers.problem(IdentityNumbers.PAN, pan);
+            if (panProblem != null) throw new FieldErrorsException(Map.of("pan", panProblem));
+        }
+        return accounts.edit(id, new AccountService.EditCommand(r.version(), r.firstName(), r.lastName(), r.mobile(),
+                r.whatsappOptIn(), pan), actor(auth, http));
+    }
+
     @org.springframework.web.bind.annotation.PatchMapping("/{id}/status")
     @PreAuthorize("hasAuthority('PERM_employees.manage')")
     EmployeeView status(@PathVariable UUID id, @Valid @RequestBody StatusRequest r, JwtAuthenticationToken auth, HttpServletRequest http) {
         stepUp.require(auth.getToken());   // risky: needs an OTP from the last 5 minutes (D-191)
         return accounts.setActive(id, r.active(), r.reason(), actor(auth, http));
+    }
+
+    @PostMapping("/{id}/reset-otp")
+    @PreAuthorize("hasAuthority('PERM_employees.manage')")
+    EmployeeView resetOtp(@PathVariable UUID id, @RequestBody(required = false) ReasonRequest r, JwtAuthenticationToken auth,
+                          HttpServletRequest http) {
+        stepUp.require(auth.getToken());   // risky: needs an OTP from the last 5 minutes (D-191, D-392)
+        return accounts.resetOtp(id, r == null ? null : r.reason(), actor(auth, http));
     }
 
     @PostMapping("/{id}/resend-invite")

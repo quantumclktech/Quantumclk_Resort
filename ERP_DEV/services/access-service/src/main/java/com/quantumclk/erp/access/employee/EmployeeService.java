@@ -23,6 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
@@ -115,6 +116,7 @@ public class EmployeeService {
                 identity.assignRole(e.getIdpSubject(), e.getJobRole());
                 invites.send(e.getEmail(), e.getFirstName(), e.getJobRole(), actor.label(), identity.setupLink(e.getIdpSubject(), e.getEmail()));
                 e.setStatus("INVITED", null, actor.idOrNil(), Instant.now());
+                e.inviteSent(Instant.now());
                 audit.record(actor, "EMPLOYEE_INVITED", id, Map.of("status", before), Map.of("status", "INVITED"), null, true);
             } catch (IdentityAdmin.EmailFailed ex) {
                 e.setStatus("INVITE_EMAIL_FAILED", "Invite email could not be sent", actor.idOrNil(), Instant.now());
@@ -136,7 +138,7 @@ public class EmployeeService {
         tx.executeWithoutResult(s -> employees.lockById(id).ifPresent(e -> {
             if (e.getIdpSubject() == null) return;
             identity.getUser(e.getIdpSubject()).ifPresent(u -> {
-                String next = derive(e.getStatus(), u);
+                String next = derive(e.getStatus(), e.getInviteSentAt(), u, Instant.now());
                 if (!next.equals(e.getStatus())) {
                     audit.record(actor, "EMPLOYEE_STATUS_SYNCED", id, Map.of("status", e.getStatus()), Map.of("status", next), null, true);
                     e.setStatus(next, null, actor.idOrNil(), Instant.now());
@@ -146,10 +148,22 @@ public class EmployeeService {
         }));
     }
 
-    /** ACTIVE once the employee has signed in (Auth0 counts logins; the first one includes OTP enrolment, 2.0 §2A). */
-    static String derive(String current, UserState u) {
+    /** The set-password ticket's lifetime (Auth0Admin.setupLink); after it an unused invite is INVITE_EXPIRED. */
+    static final Duration INVITE_TTL = Duration.ofHours(72);
+    private static final List<String> SETTING_UP = List.of("INVITED", "PASSWORD_SET", "INVITE_EXPIRED");
+
+    /**
+     * Status from Auth0 (2.0 §2A, D-393): DISABLED wins; ACTIVE once signed in (Auth0 counts logins; the first one
+     * includes OTP enrolment); PASSWORD_SET once the invite link was used; INVITE_EXPIRED when an INVITED link is older
+     * than 72 h. Password changes only count while the employee is still setting up, and only after the latest invite.
+     */
+    static String derive(String current, Instant inviteSentAt, UserState u, Instant now) {
         if (!u.enabled()) return "DISABLED";
         if (u.loginsCount() > 0) return "ACTIVE";
+        if (!SETTING_UP.contains(current)) return current;
+        Instant reset = u.lastPasswordReset();
+        if (reset != null && (inviteSentAt == null || reset.isAfter(inviteSentAt))) return "PASSWORD_SET";
+        if ("INVITED".equals(current) && inviteSentAt != null && now.isAfter(inviteSentAt.plus(INVITE_TTL))) return "INVITE_EXPIRED";
         return current;
     }
 
@@ -204,7 +218,7 @@ public class EmployeeService {
                 c.pan() == null ? null : IdentityNumbers.normalise(IdentityNumbers.PAN, c.pan()));
     }
 
-    private static ApiException duplicate(DataIntegrityViolationException e) {
+    static ApiException duplicate(DataIntegrityViolationException e) {
         String m = String.valueOf(e.getMostSpecificCause().getMessage());
         String field = m.contains("email") ? "email" : m.contains("username") ? "username" : m.contains("mobile") ? "mobile"
                 : m.contains("pan_hash") ? "PAN" : "field";

@@ -147,6 +147,134 @@ class AccountManagementTest extends IdentityStack {
     }
 
     @Test
+    void inviteStatusFollowsTheLinkAndExpiresAfter72Hours() throws Exception {   // D-393, 2.0 §2A
+        String used = createSales("link.used");
+        assertThat(jdbc.queryForObject("SELECT invite_sent_at FROM employee WHERE id = ?::uuid", java.time.Instant.class, used)).isNotNull();
+        IDP.setPassword(idpSubject(used));
+        jobs.sync();
+        mvc.perform(get("/api/v1/admin/employees/" + used).header("Authorization", ADMIN_TOKEN)).andExpect(jsonPath("$.status").value("PASSWORD_SET"));
+        IDP.signIn(idpSubject(used));
+        jobs.sync();
+        mvc.perform(get("/api/v1/admin/employees/" + used).header("Authorization", ADMIN_TOKEN)).andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        String unused = createSales("link.unused");
+        jdbc.update("UPDATE employee SET invite_sent_at = now() - interval '73 hours' WHERE id = ?::uuid", unused);
+        jobs.sync();
+        mvc.perform(get("/api/v1/admin/employees/" + unused).header("Authorization", ADMIN_TOKEN)).andExpect(jsonPath("$.status").value("INVITE_EXPIRED"));
+
+        mvc.perform(post("/api/v1/admin/employees/" + unused + "/resend-invite").header("Authorization", ADMIN_TOKEN))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("INVITED"));
+        jobs.sync();   // the new link is fresh, so it stays INVITED
+        mvc.perform(get("/api/v1/admin/employees/" + unused).header("Authorization", ADMIN_TOKEN)).andExpect(jsonPath("$.status").value("INVITED"));
+        assertThat(MAIL.to("link.unused@example.test")).hasSize(2);
+
+        // Resend is only for people who haven't set a password yet.
+        mvc.perform(post("/api/v1/admin/employees/" + used + "/resend-invite").header("Authorization", ADMIN_TOKEN))
+                .andExpect(status().isConflict());
+    }
+
+    private String read(String id) throws Exception {
+        return mvc.perform(get("/api/v1/admin/employees/" + id).header("Authorization", ADMIN_TOKEN)).andReturn().getResponse().getContentAsString();
+    }
+
+    private org.springframework.test.web.servlet.ResultActions edit(String id, String token, String body) throws Exception {
+        return mvc.perform(patch("/api/v1/admin/employees/" + id).header("Authorization", token).contentType("application/json").content(body));
+    }
+
+    @Test
+    void adminEditsNameMobileWhatsappAndPanAndTheNameReachesAuth0() throws Exception {   // D-391
+        String id = createSales("edit.user");
+        int version = JSON.readTree(read(id)).get("version").asInt();
+        String newPan = TestSupport.pan("edit.user.new");
+        edit(id, ADMIN_TOKEN, """
+                {"version":%d,"firstName":" Samir ","lastName":"Rao","mobile":"+91 90000 11122","whatsappOptIn":true,"pan":"%s"}"""
+                .formatted(version, newPan.toLowerCase()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.firstName").value("Samir")).andExpect(jsonPath("$.lastName").value("Rao"))
+                .andExpect(jsonPath("$.mobile").value("+919000011122")).andExpect(jsonPath("$.whatsappOptIn").value(true))
+                .andExpect(jsonPath("$.panMasked").value(org.hamcrest.Matchers.endsWith(newPan.substring(6))))
+                .andExpect(jsonPath("$.email").value("edit.user@example.test")).andExpect(jsonPath("$.version").value(version + 1));
+        assertThat(IDP.names.get(idpSubject(id))).isEqualTo("Samir Rao");
+
+        var audit = jdbc.queryForMap("SELECT before_json::text AS b, after_json::text AS a, actor_label FROM audit_event "
+                + "WHERE entity_id = ?::uuid AND action = 'EMPLOYEE_UPDATED'", id);
+        assertThat((String) audit.get("a")).contains("Samir", "+919000011122").doesNotContain(newPan);
+        assertThat((String) audit.get("b")).contains("Sam", "Lee").doesNotContain(TestSupport.pan("edit.user"));
+
+        // Email and username are not editable: unknown to the request, so nothing changes.
+        edit(id, ADMIN_TOKEN, "{\"version\":%d,\"whatsappOptIn\":true,\"email\":\"other@example.test\",\"username\":\"other\"}".formatted(version + 1))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(version + 1));   // no change, no new version
+    }
+
+    @Test
+    void editIsRefusedForStaleVersionsDuplicatesBadInputAndNonAdmins() throws Exception {
+        String a = createSales("edit.a");
+        String b = createSales("edit.b");
+        String aMobile = JSON.readTree(read(a)).get("mobile").asString();
+        int vb = JSON.readTree(read(b)).get("version").asInt();
+
+        edit(b, ADMIN_TOKEN, "{\"version\":%d,\"firstName\":\"X\"}".formatted(vb + 5)).andExpect(status().isConflict());
+        edit(b, ADMIN_TOKEN, "{\"version\":%d,\"firstName\":\"Bee\",\"mobile\":\"%s\"}".formatted(vb, aMobile))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("An employee with this mobile already exists."));
+        assertThat(IDP.names).doesNotContainKey(idpSubject(b));   // the row failed first, Auth0 untouched
+        edit(b, ADMIN_TOKEN, "{\"version\":%d,\"pan\":\"AAACX1234Z\"}".formatted(vb)).andExpect(status().isBadRequest());   // company PAN
+        edit(b, ADMIN_TOKEN, "{\"version\":%d,\"firstName\":\"  \"}".formatted(vb)).andExpect(status().isBadRequest());
+        edit(b, ADMIN_TOKEN, "{\"firstName\":\"X\"}").andExpect(status().isBadRequest());   // version required
+        edit(b, token(List.of("MANAGER"), List.of("employees.read")), "{\"version\":%d,\"firstName\":\"X\"}".formatted(vb))
+                .andExpect(status().isForbidden());
+
+        IDP.down = true;
+        try {
+            edit(b, ADMIN_TOKEN, "{\"version\":%d,\"firstName\":\"Down\"}".formatted(vb)).andExpect(status().isBadGateway());
+        } finally { IDP.down = false; }
+        assertThat(JSON.readTree(read(b)).get("firstName").asString()).isEqualTo("Sam");   // rolled back with Auth0
+    }
+
+    private org.springframework.test.web.servlet.ResultActions resetOtp(String id, String token, String body) throws Exception {
+        var r = post("/api/v1/admin/employees/" + id + "/reset-otp").header("Authorization", token);
+        return mvc.perform(body == null ? r : r.contentType("application/json").content(body));
+    }
+
+    @Test
+    void resetOtpRemovesTheEnrolmentsEndsSessionsAndIsAudited() throws Exception {   // D-392, 2.0 §2A step 6
+        String id = createSales("otp.user");
+        String sub = idpSubject(id);
+        IDP.signIn(sub);
+        jobs.sync();   // ACTIVE: only a signed-in employee has an OTP app enrolled
+        resetOtp(id, ADMIN_TOKEN, "{\"reason\":\"Lost phone\"}").andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+        assertThat(IDP.calls.stream().filter(c -> c.endsWith(sub)).toList()).containsExactly("resetMfa:" + sub, "logout:" + sub);
+        var audit = jdbc.queryForMap("SELECT reason, outcome FROM audit_event WHERE entity_id = ?::uuid AND action = 'EMPLOYEE_OTP_RESET'", id);
+        assertThat(audit).containsEntry("reason", "Lost phone").containsEntry("outcome", "SUCCESS");
+        mvc.perform(get("/api/v1/admin/employees/" + id).header("Authorization", ADMIN_TOKEN)).andExpect(jsonPath("$.status").value("ACTIVE"));
+    }
+
+    @Test
+    void resetOtpNeedsAReasonStepUpAdminAndNotYourself() throws Exception {
+        String id = createSales("otp.guard");
+        resetOtp(id, ADMIN_TOKEN, null).andExpect(status().isBadRequest());
+        resetOtp(id, ADMIN_TOKEN, "{\"reason\":\" \"}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("A reason is required."));
+
+        String stale = "Bearer " + TestSupport.sign(TestSupport.claims(ADMIN, List.of("ADMIN"), List.of("employees.read", "employees.manage"))
+                .claim("auth_time", java.time.Instant.now().minusSeconds(600).getEpochSecond()).build());
+        resetOtp(id, stale, "{\"reason\":\"x\"}").andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("STEP_UP_REQUIRED"));
+        resetOtp(id, token(List.of("MANAGER"), List.of("employees.read")), "{\"reason\":\"x\"}").andExpect(status().isForbidden());
+
+        String self = "Bearer " + TestSupport.sign(TestSupport.claims(idpSubject(id), List.of("ADMIN"),
+                List.of("employees.read", "employees.manage")).build());
+        resetOtp(id, self, "{\"reason\":\"x\"}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("You can't reset your own OTP; ask another administrator."));
+
+        IDP.down = true;
+        try {
+            resetOtp(id, ADMIN_TOKEN, "{\"reason\":\"x\"}").andExpect(status().isBadGateway()).andExpect(jsonPath("$.code").value("UPSTREAM_FAILED"));
+        } finally { IDP.down = false; }
+        String sub = idpSubject(id);
+        assertThat(IDP.calls.stream().filter(c -> c.endsWith(sub)).toList()).isEmpty();   // nothing reached Auth0
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_event WHERE entity_id = ?::uuid AND action = 'EMPLOYEE_OTP_RESET'",
+                Integer.class, id)).isZero();
+    }
+
+    @Test
     void auditViewShowsWhoDidWhatAndWhyAndIsAdminOnly() throws Exception {
         String id = createSales("audit.user");
         mvc.perform(patch("/api/v1/admin/employees/" + id + "/status").header("Authorization", ADMIN_TOKEN)

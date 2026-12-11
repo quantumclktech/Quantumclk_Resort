@@ -181,6 +181,8 @@ clientGrants:
       - create:user_tickets
       - delete:sessions
       - delete:refresh_tokens
+      # Reset OTP (2.0-I4b, D-392/D-394): removes all MFA enrolments of one user; named by the I4b spike.
+      - delete:authentication_methods
   - client_id: access-service
     audience: erp-api
     scope:

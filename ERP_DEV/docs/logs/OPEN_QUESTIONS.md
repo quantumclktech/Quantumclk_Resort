@@ -366,3 +366,4 @@ Earlier questions: `archive/hotel-draft:ERP_DEV/docs/logs/OPEN_QUESTIONS.md`.
 
 | Q-208 | Duplicate guest rows after D-385 (a member and an unlinked Google guest with the same email): who merges them and where? Plan §5 says "CRM suggestion", which comes with 2.6 | 2.0-I6a, 2.6 CRM | Logged as a warning in guest-service; staff merge manually until 2.6 |
 | Q-209 | Website Create-account form asks name + email but nothing stores them (Keycloak re-asked; Auth0 sign-up takes only the mobile). Store them on the guest record (2.6 CRM) or remove the fields? | 2.6 CRM, DPDP data minimisation | Fields kept, values not stored (D-389) |
+| Q-210 | access-service Auth0Admin.call maps only 401/429/5xx/timeouts to "identity unavailable"; a 403 from the Management API (e.g. a missing grant) surfaces as a 500 for every call. Map 403 to 502 UPSTREAM_FAILED too? | access-service, all Auth0 calls | Found in 2.0-I4b slice 4; left unchanged (outside the plan), Ashish chose later |

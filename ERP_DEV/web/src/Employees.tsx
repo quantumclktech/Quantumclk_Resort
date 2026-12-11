@@ -4,13 +4,16 @@ import { ApiError } from "./api";
 import { navigate, useRoute } from "./route";
 import { SalesPerformance } from "./SalesPerformance";
 import { maskPan, panNormalised, panProblem } from "./smartFields";
-import { BarChart3, RefreshCw, Search, Shield, UserPlus, Users } from "lucide-react";
+import { BarChart3, Pencil, RefreshCw, Search, Shield, UserPlus, Users, X } from "lucide-react";
 
 export interface Employee {
   id: string; firstName: string; lastName: string; email: string; username: string; mobile: string;
   jobRole: string; status: string; statusReason: string | null; identityLinked: boolean;
   /** XXXXXX234F; the full PAN is never returned or stored (D-139). Null for employees added before PAN. */
   panMasked?: string | null;
+  whatsappOptIn?: boolean;
+  /** Optimistic locking: sent back with an edit (D-391). */
+  version?: number;
 }
 interface Page<T> { items: T[]; page: number; size: number; total: number }
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
@@ -19,6 +22,8 @@ export const STATUS_LABELS: Record<string, string> = {
   PENDING_PROVISIONING: "Setting up",
   INVITED: "Invited",
   INVITE_EMAIL_FAILED: "Invite email failed",
+  PASSWORD_SET: "Password set — first sign-in pending",
+  INVITE_EXPIRED: "Invite expired",
   ACTIVE: "Active",
   DISABLED: "Disabled",
 };
@@ -34,7 +39,8 @@ function getInitials(first: string, last: string) {
  * Employees page. With `showPerformance` (Sales Admin, D-137) it has two tabs: Team Roster and Sales Performance.
  * Routes: #employees, #employees/performance, #employees/performance/<username>.
  */
-export function Employees({ request, canManage, showPerformance = false }: { request: Request; canManage: boolean; showPerformance?: boolean }) {
+export function Employees({ request, canManage, showPerformance = false, selfId }:
+  { request: Request; canManage: boolean; showPerformance?: boolean; /** the signed-in employee: no Reset OTP on yourself (D-392) */ selfId?: string }) {
   const route = useRoute();
   const tab = showPerformance && route[0] === "employees" && route[1] === "performance" ? "performance" : "roster";
 
@@ -62,25 +68,28 @@ export function Employees({ request, canManage, showPerformance = false }: { req
 
       {tab === "performance"
         ? <SalesPerformance request={request} selected={route[2]} />
-        : <Roster request={request} canManage={canManage} showPerformance={showPerformance} />}
+        : <Roster request={request} canManage={canManage} showPerformance={showPerformance} selfId={selfId} />}
     </section>
   );
 }
 
-function Roster({ request, canManage, showPerformance }: { request: Request; canManage: boolean; showPerformance: boolean }) {
+function Roster({ request, canManage, showPerformance, selfId }: { request: Request; canManage: boolean; showPerformance: boolean; selfId?: string }) {
   const [list, setList] = useState<Employee[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState<Employee | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(() => {
     request<Page<Employee>>("/api/v1/admin/employees?size=100").then((p) => setList(p.items), (e: Error) => setError(e.message));
   }, [request]);
   useEffect(load, [load]);
 
-  async function act(path: string, init: RequestInit = { method: "POST" }) {
-    setError(null);
+  async function act(path: string, init: RequestInit = { method: "POST" }, done?: string) {
+    setError(null); setNotice(null);
     try {
       await request(path, init);
+      if (done) setNotice(done);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -95,6 +104,11 @@ function Roster({ request, canManage, showPerformance }: { request: Request; can
   const setActive = (e: Employee, active: boolean) => withReason(
     active ? `Why reactivate ${e.firstName} ${e.lastName}?` : `Why deactivate ${e.firstName} ${e.lastName}? They will be signed out everywhere.`,
     (reason) => void act(`${base(e.id)}/status`, { method: "PATCH", body: JSON.stringify({ active, reason }) }));
+  // D-392: lost phone. Removes their OTP app and signs them out; they set up a new one at the next sign-in.
+  const resetOtp = (e: Employee) => withReason(
+    `Why reset the OTP for ${e.firstName} ${e.lastName}? They will be signed out and set up a new authenticator app at their next sign-in.`,
+    (reason) => void act(`${base(e.id)}/reset-otp`, { method: "POST", body: JSON.stringify({ reason }) },
+      `OTP reset for ${e.firstName} ${e.lastName}. They will set up a new authenticator app at their next sign-in.`));
   const filtered = list?.filter((e) => {
     if (!search.trim()) return true;
     const q = search.toLowerCase();
@@ -107,8 +121,11 @@ function Roster({ request, canManage, showPerformance }: { request: Request; can
   return (
     <>
       {canManage && <AddEmployee request={request} onCreated={load} />}
+      {editing && <EditEmployee request={request} employee={editing} onClose={() => setEditing(null)}
+                                onSaved={() => { setEditing(null); load(); }} />}
 
       {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
 
       {!list ? (
         <p>Loading…</p>
@@ -182,9 +199,19 @@ function Roster({ request, canManage, showPerformance }: { request: Request; can
                             Retry
                           </button>
                         )}
-                        {canManage && e.identityLinked && (e.status === "INVITED" || e.status === "INVITE_EMAIL_FAILED") && (
+                        {canManage && e.identityLinked && ["INVITED", "INVITE_EXPIRED", "INVITE_EMAIL_FAILED"].includes(e.status) && (
                           <button className="btn-outline" onClick={() => void act(`${base(e.id)}/resend-invite`)}>
                             Resend invite
+                          </button>
+                        )}
+                        {canManage && (
+                          <button className="btn-outline" aria-label={`Edit ${e.firstName} ${e.lastName}`} onClick={() => setEditing(e)}>
+                            Edit
+                          </button>
+                        )}
+                        {canManage && e.identityLinked && e.status === "ACTIVE" && e.id !== selfId && (
+                          <button className="btn-outline" aria-label={`Reset OTP for ${e.firstName} ${e.lastName}`} onClick={() => resetOtp(e)}>
+                            Reset OTP
                           </button>
                         )}
                         {canManage && e.identityLinked && e.status !== "DISABLED" && (
@@ -213,6 +240,83 @@ function Roster({ request, canManage, showPerformance }: { request: Request; can
         </div>
       )}
     </>
+  );
+}
+
+/** D-391: name, mobile, WhatsApp opt-in and PAN. Email and username can't change (email is the sign-in). */
+function EditEmployee({ request, employee: e, onClose, onSaved }: { request: Request; employee: Employee; onClose: () => void; onSaved: () => void }) {
+  const [form, setForm] = useState({ firstName: e.firstName, lastName: e.lastName, mobile: e.mobile, whatsappOptIn: !!e.whatsappOptIn, pan: "" });
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function save(ev: FormEvent) {
+    ev.preventDefault();
+    const changes: Record<string, unknown> = {};
+    if (form.firstName.trim() !== e.firstName) changes.firstName = form.firstName.trim();
+    if (form.lastName.trim() !== e.lastName) changes.lastName = form.lastName.trim();
+    if (form.mobile.replace(/[\s-]/g, "") !== e.mobile) changes.mobile = form.mobile;
+    if (form.whatsappOptIn !== !!e.whatsappOptIn) changes.whatsappOptIn = form.whatsappOptIn;
+    if (form.pan) {
+      const pan = panProblem(form.pan);
+      if (pan) { setFields({ pan }); return; }   // the server checks it too
+      changes.pan = form.pan;
+    }
+    if (Object.keys(changes).length === 0) { onClose(); return; }
+    setBusy(true); setFields({}); setMessage(null);
+    try {
+      await request<Employee>(`/api/v1/admin/employees/${e.id}`, { method: "PATCH", body: JSON.stringify({ version: e.version, ...changes }) });
+      onSaved();
+    } catch (err) {
+      if (err instanceof ApiError) setFields((err.body as { fields?: Record<string, string> } | null)?.fields ?? {});
+      setMessage((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const input = (k: "firstName" | "lastName" | "mobile", label: string, type = "text") => (
+    <label>{label}
+      <input type={type} required value={form[k]} onChange={(ev) => setForm({ ...form, [k]: ev.target.value })} aria-invalid={!!fields[k]} />
+      {fields[k] && <small role="alert">{fields[k]}</small>}
+    </label>
+  );
+
+  return (
+    <div className="mem-overlay" onClick={onClose}>
+      <aside className="mem-drawer" role="dialog" aria-modal="true" aria-label={`Edit ${e.firstName} ${e.lastName}`} onClick={(ev) => ev.stopPropagation()}>
+        <div className="mem-drawer-head">
+          <div>
+            <span className="mem-tag-label">{e.username} · {e.email}</span>
+            <h2><Pencil size={18} aria-hidden="true" /> Edit employee</h2>
+          </div>
+          <button type="button" className="btn-outline" onClick={onClose} aria-label="Close">
+            <X size={16} />
+          </button>
+        </div>
+        <form onSubmit={(ev) => void save(ev)} aria-label="Edit employee">
+          {input("firstName", "First name")}
+          {input("lastName", "Last name")}
+          {input("mobile", "Mobile (e.g. +91 98765 43210)", "tel")}
+          <label>New PAN (leave empty to keep {e.panMasked ?? "none"})
+            <input type="text" aria-label="New PAN" value={form.pan} maxLength={14} autoComplete="off" spellCheck={false}
+                   style={{ textTransform: "uppercase", letterSpacing: "0.08em" }} aria-invalid={!!fields.pan}
+                   onChange={(ev) => setForm({ ...form, pan: panNormalised(ev.target.value) })} />
+            {fields.pan && <small role="alert">{fields.pan}</small>}
+          </label>
+          <label className="checkbox-label">
+            <input type="checkbox" checked={form.whatsappOptIn} onChange={(ev) => setForm({ ...form, whatsappOptIn: ev.target.checked })} />
+            <span>WhatsApp notifications</span>
+          </label>
+          <small>Email and username can't be changed: to use a different email, deactivate this employee and add a new one.</small>
+          {message && <p role="alert">{message}</p>}
+          <div className="mem-drawer-actions">
+            <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
+            <button type="submit" disabled={busy}>{busy ? "Saving…" : "Save changes"}</button>
+          </div>
+        </form>
+      </aside>
+    </div>
   );
 }
 
