@@ -1,7 +1,7 @@
 # Day One — new developer guide
 
 - Last checked: 2026-11-15, end of increment 1: **followed literally from a clean clone** (landing page, infrastructure, both services, web app, first-admin sign-in, and every README test command). Commands marked ✅ were run.
-- Sign-in steps rewritten for Auth0 on 2026-12-11 (2.0-I9a); the clean-clone run of the new steps is still to do (next phase gate).
+- Sign-in steps rewritten for Auth0 and checked from a clean clone on 2026-12-11 (2.0-I9a): landing typecheck, compose config, AUTH0-SETUP §A4 drift, web tests + build, e2e unit tests, gateway and access-service tests, sign-in page up to the Auth0 email step. Not re-run: the first-admin steps on a fresh database (would wipe the shared dev data) and §5c.
 
 ## 1. What you are working on
 The Golden Hills Resort ERP, built by QuantumCLK Technologies. Phase 1 connects the public website (guest registers and inquires) to the staff ERP (employees sign in with Auth0, a hosted service; Sales Executives claim leads). Read in this order: `docs/README.md` → `phase1_plan.md` → `ARCHITECTURE.md` → `identity/AUTHENTICATION.md` (staff sign-in) → `identity/AUTH0-SETUP.md` (connect your laptop) → `identity/MEMBER-LOGIN.md` (website members).
@@ -17,12 +17,13 @@ The Golden Hills Resort ERP, built by QuantumCLK Technologies. Phase 1 connects 
 
 ## 3. Get the code
 ```bash
-git clone https://github.com/AshishBevinakatti/QCl_repo.git
-cd QCl_repo
-git switch feature/phase1-fresh-start   # until it is merged into main
+git clone https://github.com/quantumclktech/Quantumclk_Resort.git
+cd Quantumclk_Resort
+git switch develop                      # work branches start here
+git switch feature/2.0-auth0            # the Auth0 sign-in work, until it is merged into develop
 ```
 
-## 4. Landing page (the only runnable app today)
+## 4. Landing page (public website)
 ```bash
 cd landing-page
 npm ci
@@ -30,23 +31,25 @@ npm run typecheck     # ✅ exit 0 on 2026-11-15
 npm run dev           # http://localhost:3000
 ```
 - `npm run lint` currently reports 4 errors that were already there (Q-004). Don't fix them as a side job, because the landing page is frozen in Phase 1.
-- Guest register/login/inquiry calls go to `http://localhost:8082/api/v1/portal` (the gateway, increment 1/2). Until then those forms show a connection error. That is expected.
+- Website calls go to the gateway (:8082) through the proxy (`landing-page/.env.example`). Until §5b is running, member sign-in and inquiry forms show a connection error. That is expected.
 - If `node_modules` is a symlink to a folder outside the project, `npm run build` fails with *"Symlink … points out of the filesystem root"*. Use a real `npm ci` install instead.
 
 ## 5. Local infrastructure (increment 1, slice S1)
 1. Copy the variable names from `ERP_DEV/.env.example` into `ERP_DEV/.env` (git-ignored; create it if missing) and give every secret a value:
    ```bash
-   python3 -c "import secrets; print(secrets.token_hex(32))"   # run once per secret
+   python -c "import secrets; print(secrets.token_hex(32))"    # passwords; on Linux/macOS: python3
+   openssl rand -base64 32                                      # MEMBERSHIP_PROOF_KEY, MEMBERSHIP_ID_HASH_KEY (must be base64)
    ```
+   Leave the `AUTH0_*`, `WHATSAPP_*`, `BOOTSTRAP_ADMIN_*` and `E2E_*` lines empty for now: they come from AUTH0-SETUP (step 3 below).
 2. Start everything from the repo root:
    ```bash
    docker compose --env-file ERP_DEV/.env -f ERP_DEV/infra/docker-compose.yml up -d --wait
    ```
-   ✅ Expected: `postgres`, `redis`, `mailpit` and `proxy` (Caddy, one public origin split by path) `Healthy`. A missing secret stops compose with `required variable … is missing a value`.
+   ✅ Expected: `postgres`, `redis` and `mailpit` `Healthy`; `proxy` (Caddy, one public origin split by path) `Up` (it has no health check). The project name is fixed (`golden-hills-erp`): a second clone on the same machine shares these containers. A missing secret stops compose with `required variable … is missing a value`.
 3. Look around:
    - Sign-in (staff and members) runs on the Auth0 dev tenant. Follow [AUTH0-SETUP §A](../02-architecture/identity/AUTH0-SETUP.md): ask Ashish for the `AUTH0_*` values by name, fill `web/.env` and `landing-page/.env.local`, then `npm run drift` in `ERP_DEV/infra/auth0` must say `No drift`.
    - Mailpit (all dev emails land here): http://localhost:8025
-   - PostgreSQL: `localhost:5433` (not 5432); databases `access_db` (user `access_svc`) and `guest_db` (user `guest_svc`). A volume created before 2026-11-16 has no `guest_db`; create it once: `docker exec golden-hills-erp-postgres-1 psql -U postgres -c "CREATE ROLE guest_svc LOGIN PASSWORD '<GUEST_DB_PASSWORD>'" -c "CREATE DATABASE guest_db OWNER guest_svc"`.
+   - PostgreSQL: `localhost:5433` (not 5432); databases `access_db` (user `access_svc`), `guest_db` (user `guest_svc`) and `lead_db` (user `lead_svc`). A volume created before 2026-11-16 has no `guest_db`; create it once: `docker exec golden-hills-erp-postgres-1 psql -U postgres -c "CREATE ROLE guest_svc LOGIN PASSWORD '<GUEST_DB_PASSWORD>'" -c "CREATE DATABASE guest_db OWNER guest_svc"`.
 4. Stop: `docker compose --env-file ERP_DEV/.env -f ERP_DEV/infra/docker-compose.yml down`. Add `-v` to also delete the dev data, (the init script then recreates the databases on the next start).
 
 ## 5b. Run the ERP locally (after §5)
@@ -57,7 +60,7 @@ In four terminals, with `set -a; . ERP_DEV/.env; set +a` first in each backend t
 (cd ERP_DEV/services/api-gateway   && ./mvnw spring-boot:run)    # :8082
 (cd ERP_DEV/web && npm ci && npm run dev)                        # http://localhost:5173/erp/
 ```
-On Windows the same, one PowerShell window each: `ERP_DEV\run-access-service.ps1`, `ERP_DEV\run-guest-service.ps1`, `ERP_DEV\run-api-gateway.ps1`, `ERP_DEV\run-lead-service.ps1` (adds dev sample leads), `run-landing-page.ps1` (they load `ERP_DEV/.env`). `ERP_DEV\check-stack.ps1` then prints OK/DOWN for Docker, Postgres, each service and each proxy path; it changes nothing. Phone testing: `ngrok http 127.0.0.1:8088 --url=<host>` (infra/proxy/Caddyfile; add the host to the Auth0 app URLs, infra/auth0/README.md).
+On Windows the same, one PowerShell window each: `ERP_DEV\run-access-service.ps1`, `ERP_DEV\run-guest-service.ps1`, `ERP_DEV\run-api-gateway.ps1`, `ERP_DEV\run-lead-service.ps1` (adds dev sample leads), `run-landing-page.ps1` (they load `ERP_DEV/.env`). `ERP_DEV\check-stack.ps1` then prints OK/DOWN for Docker, Postgres, each service and each proxy path; it changes nothing. Known issue: if Vite listens only on `[::1]` (IPv6), the script and the proxy `/erp/` path report the staff ERP DOWN although http://localhost:5173/erp/ works in the browser (Q-213, no decision yet). Phone testing: `ngrok http 127.0.0.1:8088 --url=<host>` (infra/proxy/Caddyfile; add the host to the Auth0 app URLs, infra/auth0/README.md).
 **First admin (once per fresh database):** set `BOOTSTRAP_ADMIN_EMAIL`, `_USERNAME`, `_FIRST_NAME`, `_LAST_NAME` and `_MOBILE` in `ERP_DEV/.env` before starting access-service. On start it logs `Bootstrap ADMIN <username> is INVITED`.
 1. Open the email "You've been added to the Golden Hills ERP". It goes through the SMTP in `ERP_DEV/.env`, which is Mailpit at http://localhost:8025 with the `.env.example` defaults.
 2. Click the link and set a password (12+ characters).
