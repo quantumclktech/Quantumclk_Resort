@@ -14,7 +14,7 @@ import java.util.UUID;
 @Table(name = "employee")
 public class Employee {
     @Id private UUID id;
-    /** Identity-provider subject (Auth0 "auth0|…", 2.0-I4). The old keycloak_user_id column stays unmapped until I8. */
+    /** Identity-provider subject (Auth0 "auth0|…", 2.0-I4). (The old keycloak_user_id column was dropped in V7, 2.0-I8.) */
     @Column(name = "idp_subject") private String idpSubject;
     @Column(name = "first_name") private String firstName;
     @Column(name = "last_name") private String lastName;

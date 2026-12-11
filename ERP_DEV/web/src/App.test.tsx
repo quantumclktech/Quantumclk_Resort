@@ -23,7 +23,7 @@ describe("SignIn", () => {
     expect(titles).toEqual(["Sales Admin", "Sales Executive"]);
   });
 
-  it("starts the same Keycloak sign-in from every card", () => {
+  it("starts the same Auth0 sign-in from every card", () => {
     const onSignIn = vi.fn();
     render(<SignIn onSignIn={onSignIn} />);
     fireEvent.click(screen.getByRole("button", { name: /Sales Executive/ }));

@@ -1,4 +1,4 @@
-# Configuration names: docs/02-architecture/identity/KEYCLOAK-SETUP.md §9. Secrets come from the environment only.
+# Configuration names: infra/auth0/README.md and this service's README. Secrets come from the environment only.
 server:
   port: ${PORT:8082}   # the unchanged landing page calls :8082 (ARCHITECTURE §2)
 

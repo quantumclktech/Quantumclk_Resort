@@ -49,5 +49,3 @@ Thumbs.db
 /logs/
 /services/erp-app/logs/
 
-# Built Keycloak extension jars (infra/keycloak-extensions/*, mounted into Keycloak)
-infra/keycloak-providers/

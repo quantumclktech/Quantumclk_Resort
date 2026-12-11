@@ -13,8 +13,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Workflow 1 against a real Keycloak 26.8.2 importing infra/keycloak/gh-staff-realm.json, real Mailpit and real
- * PostgreSQL (REQ-IAM-002…005, 011, 012; D-113).
+ * Workflow 1 against the fake identity provider (FakeIdentity; the Auth0 calls are covered by Auth0AdminTest), a
+ * recording mail sender and real PostgreSQL (REQ-IAM-002…005, 011, 012; D-113).
  */
 class EmployeeOnboardingTest extends IdentityStack {
 

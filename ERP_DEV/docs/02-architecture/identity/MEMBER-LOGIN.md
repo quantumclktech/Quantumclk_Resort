@@ -1,5 +1,7 @@
 # Member login: welcome email, set the password once, arrive signed in
 
+> ⚠ **Keycloak was removed in 2.0-I8a (2026-12-11, D-399).** This document still describes the Keycloak setup and is rewritten for Auth0 in **2.0-I9**. Until then the current member sign-in is described in: [2.0 plan §2A](../../03-phases/phase-2/2.0-identity-auth0-PLAN.md), `ERP_DEV/infra/auth0/README.md`, [api.md](../api.md) and the service READMEs.
+
 Customers of the Golden Hills Privilege Club (Loyalty Members, SOW ERP-05). Decisions D-119…D-122 (2026-11-16, Ashish). This **supersedes D-114** (password pass-through) for guests and members. Staff login is unchanged ([AUTHENTICATION.md](AUTHENTICATION.md), realm `gh-staff`).
 
 ## 1. The customer journey

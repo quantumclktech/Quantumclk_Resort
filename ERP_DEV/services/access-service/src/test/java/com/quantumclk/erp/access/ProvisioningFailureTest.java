@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** AUTHENTICATION §10 F1–F4 and the first-ADMIN bootstrap (KEYCLOAK-SETUP §10), with the fake identity provider. */
+/** AUTHENTICATION §10 F1–F4 and the first-ADMIN bootstrap (access-service README), with the fake identity provider. */
 @SpringBootTest(properties = {
         "BOOTSTRAP_ADMIN_EMAIL=Owner@Example.test", "BOOTSTRAP_ADMIN_USERNAME=owner",
         "BOOTSTRAP_ADMIN_FIRST_NAME=Resort", "BOOTSTRAP_ADMIN_LAST_NAME=Owner", "BOOTSTRAP_ADMIN_MOBILE=+919800000010"})

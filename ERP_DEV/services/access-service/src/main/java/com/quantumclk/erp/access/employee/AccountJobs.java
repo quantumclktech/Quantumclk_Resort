@@ -52,7 +52,7 @@ public class AccountJobs {
         jdbc.update("DELETE FROM idempotency_key WHERE created_at < ?", Timestamp.from(Instant.now().minus(24, ChronoUnit.HOURS)));
     }
 
-    /** KEYCLOAK-SETUP §10: while no usable ADMIN exists, invite the configured person through the normal flow. */
+    /** First-ADMIN bootstrap (access-service README, BOOTSTRAP_ADMIN_*): while no usable ADMIN exists, invite the configured person through the normal flow. */
     @EventListener(ApplicationReadyEvent.class)
     public void bootstrapFirstAdmin() {
         if (!bootstrap.configured() || employees.existsByJobRoleAndStatusNot("ADMIN", "DISABLED")) return;

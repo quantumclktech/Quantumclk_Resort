@@ -13,7 +13,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** REQ-IAM-010 and account management against real Keycloak (AUTHENTICATION §7). */
+/** REQ-IAM-010 and account management against the fake identity provider (FakeIdentity; Auth0 calls are covered by Auth0AdminTest). */
 class AccountManagementTest extends IdentityStack {
 
     private String createSales(String username) throws Exception {

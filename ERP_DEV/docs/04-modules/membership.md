@@ -1,5 +1,7 @@
 # Module: Loyalty Membership (SOW ERP-05 Membership & Loyalty)
 
+> **Since 2.0-I6a / I8a:** customer accounts are on **Auth0** (sign-in by WhatsApp code or Google, no password; D-378…D-390). The Keycloak `gh-guests` realm and the `gh-member-activation` extension mentioned below are removed. Current flow: `services/guest-service/README.md`, [2.7a plan §4](../03-phases/phase-2/2.7a-gold-membership-hardening-PLAN.md).
+
 Status: **S1, S5 built; S3 built and tested** (customer account + welcome email + automatic sign-in: guest-service, Keycloak realm `gh-guests`, extension `gh-member-activation`; see [MEMBER-LOGIN.md](../02-architecture/identity/MEMBER-LOGIN.md)). **S4 built:** `GET /api/v1/portal/membership/me` (api.md §3c). **S6 built:** the landing page signs members in with Keycloak and shows their real card (below).
 Decisions: D-116…D-125 (DECISIONS.md). Open questions: Q-030…Q-037. API: [api.md §3a](../02-architecture/api.md).
 

@@ -39,7 +39,7 @@ export const ROLE_LABELS: Record<string, string> = {
   SALES_EXECUTIVE: "Sales Executive",
 };
 
-/** The workspaces offered on the start screen. Both open the same Keycloak login: the card only
+/** The workspaces offered on the start screen. Both open the same Auth0 sign-in: the card only
  *  starts the flow, the account's role decides what loads (backend enforces every request). */
 const WORKSPACES = [
   { role: "ADMIN", title: "Sales Admin", detail: "Sales team, lead performance and the audit log" },

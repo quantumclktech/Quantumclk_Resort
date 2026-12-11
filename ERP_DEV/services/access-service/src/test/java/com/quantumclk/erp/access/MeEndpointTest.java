@@ -72,7 +72,7 @@ class MeEndpointTest {
     }
 
     @Test
-    void keycloakUserWithoutErpRecordGetsNullEmployee() throws Exception {
+    void signedInUserWithoutErpRecordGetsNullEmployee() throws Exception {
         String t = TestSupport.sign(TestSupport.claims(UUID.randomUUID(), List.of("SALES_EXECUTIVE"),
                 List.of("leads.read_queue")).build());
         me(t).andExpect(status().isOk())

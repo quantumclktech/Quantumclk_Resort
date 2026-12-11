@@ -1,7 +1,6 @@
-# One public origin for every app, split by path (D-124; KEYCLOAK-SETUP §1.1).
+# One public origin for every app, split by path (D-124). Sign-in is on Auth0 (hosted), not behind this proxy.
 # ngrok (or any tunnel / TLS terminator) forwards https://<public host> -> http://localhost:8088 -> here.
 #
-#   /realms/*, /resources/*  -> Keycloak       (paths unchanged: issuer, cookies and email links stay valid)
 #   /api/*                   -> api-gateway    (same origin for both apps, so no CORS)
 #   /erp/*                   -> staff ERP      (Vite dev server, base "/erp/")
 #   everything else          -> landing page   (Next.js dev server)
@@ -13,17 +12,12 @@
 	auto_https off
 	servers {
 		# The tunnel agent connects from the host (a private address). Trust its X-Forwarded-* headers so
-		# Keycloak and the apps see the original https scheme and public host.
+		# the apps see the original https scheme and public host.
 		trusted_proxies static private_ranges
 	}
 }
 
 :8088 {
-	@keycloak path /realms/* /resources/*
-	handle @keycloak {
-		reverse_proxy {$KEYCLOAK_UPSTREAM:keycloak:8081}
-	}
-
 	handle /api/* {
 		reverse_proxy {$GATEWAY_UPSTREAM:host.docker.internal:8082}
 	}

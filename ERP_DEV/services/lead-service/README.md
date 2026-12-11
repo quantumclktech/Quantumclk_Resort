@@ -12,7 +12,7 @@
 .\run-lead-service.ps1
 ```
 
-Needs the compose stack (`infra/docker-compose.yml`: Postgres on 5433, Keycloak on 8081, Mailpit on 1025/8025). The guest acknowledgement emails appear in Mailpit at http://localhost:8025.
+Needs the compose stack (`infra/docker-compose.yml`: Postgres on 5433, Mailpit on 1025/8025). The guest acknowledgement emails appear in Mailpit at http://localhost:8025.
 
 ## Settings (environment)
 

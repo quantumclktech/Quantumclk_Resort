@@ -57,7 +57,7 @@ export default function LoginPortal() {
 
   const heroScene = getScene("dusk-pool-candidate-p38");
 
-  // A real sign-in (Keycloak, gh-guests; D-119) shows the same signed-in card.
+  // A real sign-in (Auth0, 2.0-I6a; D-119) shows the same signed-in card.
   const session = useSession();
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -65,7 +65,7 @@ export default function LoginPortal() {
   }, [session]);
 
   // -------------------------------------------------------------------------
-  // Sign In: opens the secure Golden Hills (Keycloak) page
+  // Sign In: opens the secure Golden Hills (Auth0) page
   // -------------------------------------------------------------------------
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,7 +76,7 @@ export default function LoginPortal() {
       setErrorMsg("Please enter a valid guest email address.");
       return;
     }
-    // The password is typed on the secure Golden Hills page (Keycloak), never here.
+    // The password is typed on the secure Golden Hills page (Auth0), never here.
     setIsLoading(true);
     try {
       await signIn(loginEmail.trim(), "/membership?welcome=1");
@@ -87,7 +87,7 @@ export default function LoginPortal() {
   };
 
   // -------------------------------------------------------------------------
-  // Register: account is created on the Keycloak registration page
+  // Register: account is created on the Auth0 sign-up page
   // -------------------------------------------------------------------------
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,7 +112,7 @@ export default function LoginPortal() {
       return;
     }
 
-    // The account (with its password) is created on the secure Golden Hills page (Keycloak registration).
+    // The account is created on the secure Golden Hills page (Auth0 sign-up).
     setIsLoading(true);
     try {
       await auth0Register(regPhone.trim(), "/membership?welcome=1");
@@ -126,7 +126,7 @@ export default function LoginPortal() {
   // Sign Out Handler
   // -------------------------------------------------------------------------
   const handleSignOut = () => {
-    endSession();   // also ends a Keycloak session and clears old browser data (guest-session.ts)
+    endSession();   // also ends the Auth0 session and clears old browser data (guest-session.ts)
     setCurrentUser(null);
     setSuccessMsg("You have signed out safely.");
     setErrorMsg("");
@@ -435,10 +435,10 @@ export default function LoginPortal() {
                 </form>
               ) : (
                 /* =============================================================
-                   VIEW 2: SIGN IN (email → Keycloak; D-142 removed the preview-only options)
+                   VIEW 2: SIGN IN (email → Auth0; D-142 removed the preview-only options)
                    ============================================================= */
                 <>
-                  {/* Email sign-in: the password is typed on the secure Golden Hills (Keycloak) page */}
+                  {/* Email sign-in: the password is typed on the secure Golden Hills (Auth0) page */}
                   <form onSubmit={handleLoginSubmit} className="login-form" noValidate>
                       <div className="login-field-group">
                         <label htmlFor="login-email" className="login-label">
