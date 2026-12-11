@@ -13,18 +13,27 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Step-up for risky actions (2.0 plan §2A, D-191): deactivate/reactivate, role change, Reset OTP, last-admin operations
- * need an OTP from the last 5 minutes. Auth0 puts "mfa" in amr and the sign-in time in auth_time.
+ * need an OTP from the last 5 minutes. The Auth0 staff-login Action puts the OTP time in https://goldenhills/mfa_time
+ * (Auth0 keeps amr/auth_time out of access tokens, Q-211).
  */
 class StepUpTest {
 
     static final Instant NOW = Instant.parse("2026-12-02T10:00:00Z");
     static final StepUp STEP_UP = new StepUp(Clock.fixed(NOW, ZoneOffset.UTC));
 
-    static Jwt token(List<String> amr, Instant authTime) {
+    static Jwt token(List<String> amr, Instant mfaTime) {
         Jwt.Builder b = Jwt.withTokenValue("t").header("alg", "none").subject("auth0|admin").issuedAt(NOW);
         if (amr != null) b.claim("amr", amr);
-        if (authTime != null) b.claim("auth_time", authTime.getEpochSecond());
+        if (mfaTime != null && amr != null && amr.contains("mfa")) b.claim(StepUp.MFA_TIME_CLAIM, mfaTime.getEpochSecond());
         return b.build();
+    }
+
+    @Test
+    void theStandardAmrAndAuthTimeAloneAreNotEnough() {
+        // What a real Auth0 access token would need but never has: only the Action's claim counts.
+        Jwt standardOnly = Jwt.withTokenValue("t").header("alg", "none").subject("auth0|admin").issuedAt(NOW)
+                .claim("amr", List.of("mfa")).claim("auth_time", NOW.getEpochSecond()).build();
+        assertThatThrownBy(() -> STEP_UP.require(standardOnly)).isInstanceOf(StepUpRequiredException.class);
     }
 
     @Test

@@ -27,6 +27,8 @@ import java.util.UUID;
 @Service
 public class AccountService {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AccountService.class);
+
     static final int RESEND_LIMIT_PER_HOUR = 3;
     private static final List<String> JOB_ROLES = Arrays.stream(JobRole.values()).map(Enum::name).toList();
 
@@ -230,6 +232,9 @@ public class AccountService {
         try {
             return s.get();
         } catch (IdentityAdmin.Unavailable e) {
+            // Logged with Auth0's HTTP status (e.g. 429 rate limit, 403 missing grant) so a "try again" can be explained.
+            log.warn("Identity system call failed for an admin action: {} ({})", e.getMessage(),
+                    e.getCause() == null ? "no cause" : e.getCause().getMessage());
             throw new ApiException(HttpStatus.BAD_GATEWAY, "UPSTREAM_FAILED", "The identity system is unavailable; nothing was changed. Try again.");
         }
     }

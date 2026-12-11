@@ -59,9 +59,9 @@ class AccountManagementTest extends IdentityStack {
         String id = createSales("stepup.user");
         long tenMinutesAgo = java.time.Instant.now().minusSeconds(600).getEpochSecond();
         String stale = "Bearer " + TestSupport.sign(TestSupport.claims(ADMIN, List.of("ADMIN"),
-                List.of("employees.read", "employees.manage", "roles.assign")).claim("auth_time", tenMinutesAgo).build());
+                List.of("employees.read", "employees.manage", "roles.assign")).claim(com.quantumclk.erp.access.security.StepUp.MFA_TIME_CLAIM, tenMinutesAgo).build());
         String noOtp = "Bearer " + TestSupport.sign(TestSupport.claims(ADMIN, List.of("ADMIN"),
-                List.of("employees.read", "employees.manage", "roles.assign")).claim("amr", List.of("pwd")).build());
+                List.of("employees.read", "employees.manage", "roles.assign")).claim(com.quantumclk.erp.access.security.StepUp.MFA_TIME_CLAIM, null).build());
         for (String t : List.of(stale, noOtp)) {
             mvc.perform(patch("/api/v1/admin/employees/" + id + "/status").header("Authorization", t)
                     .contentType("application/json").content("{\"active\":false,\"reason\":\"x\"}"))
@@ -255,7 +255,7 @@ class AccountManagementTest extends IdentityStack {
         resetOtp(id, ADMIN_TOKEN, "{\"reason\":\" \"}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("A reason is required."));
 
         String stale = "Bearer " + TestSupport.sign(TestSupport.claims(ADMIN, List.of("ADMIN"), List.of("employees.read", "employees.manage"))
-                .claim("auth_time", java.time.Instant.now().minusSeconds(600).getEpochSecond()).build());
+                .claim(com.quantumclk.erp.access.security.StepUp.MFA_TIME_CLAIM, java.time.Instant.now().minusSeconds(600).getEpochSecond()).build());
         resetOtp(id, stale, "{\"reason\":\"x\"}").andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("STEP_UP_REQUIRED"));
         resetOtp(id, token(List.of("MANAGER"), List.of("employees.read")), "{\"reason\":\"x\"}").andExpect(status().isForbidden());
 

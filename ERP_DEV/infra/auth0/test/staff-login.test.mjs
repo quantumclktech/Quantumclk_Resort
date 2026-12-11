@@ -9,13 +9,15 @@ const action = require("../tenant/actions/staff-login/code.js");
 const ROLES = "https://goldenhills/roles";
 
 /** A login event shaped like Auth0's post-login event (only the fields the Action reads). */
-function event({ client = "erp-web", connection = "staff-db", roles = [], appMetadata = {}, mfaDone = false } = {}) {
+function event({ client = "erp-web", connection = "staff-db", roles = [], appMetadata = {}, mfaDone = false,
+  mfaAt = null, acr = [], protocol = "oidc-basic-profile" } = {}) {
   return {
+    transaction: { acr_values: acr, protocol },
     client: { name: client, client_id: "id-" + client },
     connection: { name: connection, strategy: connection === "staff-db" ? "auth0" : "sms" },
     authorization: { roles },
     user: { user_id: "auth0|u1", app_metadata: appMetadata },
-    authentication: { methods: mfaDone ? [{ name: "pwd" }, { name: "mfa" }] : [{ name: "pwd" }] },
+    authentication: { methods: mfaDone ? [{ name: "pwd" }, { name: "mfa", ...(mfaAt ? { timestamp: mfaAt } : {}) }] : [{ name: "pwd" }] },
   };
 }
 
@@ -100,4 +102,40 @@ test("machine-to-machine and unknown apps are not touched", async () => {
   const r = await run(event({ client: "deploy-cli", connection: "staff-db", roles: [] }));
   assert.equal(r.denied, null);
   assert.deepEqual(r.accessClaims, {});
+});
+
+// Step-up (D-191, Q-211): access-service reads the OTP time from https://goldenhills/mfa_time in the access token.
+const MFA_TIME = "https://goldenhills/mfa_time";
+const MFA_ACR = "http://schemas.openid.net/pape/policies/2007/06/multi-factor";
+const nowSec = () => Math.floor(Date.now() / 1000);
+
+test("an ADMIN sign-in always has an OTP, so its token says when: now", async () => {
+  const before = nowSec();
+  const r = await run(event({ roles: ["ADMIN"] }));
+  assert.ok(r.accessClaims[MFA_TIME] >= before && r.accessClaims[MFA_TIME] <= nowSec());
+  assert.equal(r.idClaims[MFA_TIME], undefined);
+});
+
+test("a step-up sign-in forces the OTP even on a remembered browser and gets the time", async () => {
+  const r = await run(event({ roles: ["MANAGER"], acr: [MFA_ACR] }));
+  assert.equal(r.mfa.allowRememberBrowser, false);
+  assert.ok(r.accessClaims[MFA_TIME] >= nowSec() - 1);
+});
+
+test("a remembered browser without an OTP gets no time; an earlier OTP in the session keeps its own time", async () => {
+  const plain = await run(event({ roles: ["SALES_EXECUTIVE"] }));
+  assert.equal(plain.accessClaims[MFA_TIME], undefined);
+  const earlier = await run(event({ roles: ["SALES_EXECUTIVE"], mfaDone: true, mfaAt: "2026-12-11T10:00:00.000Z" }));
+  assert.equal(earlier.accessClaims[MFA_TIME], Date.parse("2026-12-11T10:00:00.000Z") / 1000);
+});
+
+test("a token refresh never claims a fresh OTP, not even for an ADMIN", async () => {
+  const r = await run(event({ roles: ["ADMIN"], protocol: "oauth2-refresh-token" }));
+  assert.equal(r.accessClaims[MFA_TIME], undefined);
+  assert.deepEqual(r.accessClaims["https://goldenhills/roles"], ["ADMIN"]);
+});
+
+test("website logins never get the OTP time", async () => {
+  const r = await run(event({ client: "guest-web", connection: "sms" }));
+  assert.equal(r.accessClaims[MFA_TIME], undefined);
 });

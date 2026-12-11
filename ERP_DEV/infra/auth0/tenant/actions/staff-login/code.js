@@ -9,12 +9,19 @@
  *      permissions arrive separately in the standard "permissions" claim, because erp-api has RBAC on);
  *   5. asks for the OTP per role: ADMIN every login; MANAGER and SALES_EXECUTIVE on a new device or after 7 days.
  *      Sales Executives use the authenticator app until the WhatsApp phone factor exists (2.0-I6, D-366).
+ *      A step-up sign-in (the ERP asks with acr_values multi-factor, D-191) always asks for the OTP, remembered or not;
+ *   6. puts https://goldenhills/mfa_time (epoch seconds) into the access token when this sign-in includes an OTP, so
+ *      access-service can check "OTP in the last 5 minutes" for risky actions. Auth0 keeps amr/auth_time out of
+ *      access tokens (found by the 2.0-I9a browser test, Q-211); a refresh never gets the claim.
  * Website (guest-web) and machine-to-machine logins pass through untouched.
  * Tests: infra/auth0/test/staff-login.test.mjs (npm test).
  */
 const STAFF_APP = "erp-web";
 const STAFF_CONNECTION = "staff-db";
 const ROLES_CLAIM = "https://goldenhills/roles";
+const MFA_TIME_CLAIM = "https://goldenhills/mfa_time";
+/** What the ERP sends for a step-up sign-in (web/src/auth.ts stepUp). */
+const MFA_ACR = "http://schemas.openid.net/pape/policies/2007/06/multi-factor";
 /** ERP job roles known to this tenant (2.2 adds more through tenant.yaml). */
 const STAFF_ROLES = ["ADMIN", "MANAGER", "SALES_EXECUTIVE"];
 /** OTP rule per role, strictest first. remember = may skip the OTP on a known device (7 days, guardianSettings). */
@@ -50,7 +57,22 @@ exports.onExecutePostLogin = async (event, api) => {
   api.idToken.setCustomClaim(ROLES_CLAIM, roles);
 
   const rule = MFA_RULES.find((r) => roles.includes(r.role));
+  const transaction = event.transaction || {};
+  const stepUp = (transaction.acr_values || []).includes(MFA_ACR);
   if (rule) {
-    api.multifactor.enable("any", { allowRememberBrowser: rule.remember });
+    api.multifactor.enable("any", { allowRememberBrowser: rule.remember && !stepUp });
   }
+
+  // When did this sign-in pass an OTP? Never claimed on a refresh: no one typed a code then.
+  if (transaction.protocol === "oauth2-refresh-token") return;
+  let mfaTime = null;
+  if (rule && (!rule.remember || stepUp)) {
+    // The OTP is forced right after this Action; Auth0 issues no token unless it is passed. So "now" is its time.
+    mfaTime = Math.floor(Date.now() / 1000);
+  } else {
+    // A remembered browser may skip the OTP: only an OTP already done in this session counts, with its own time.
+    const done = ((event.authentication && event.authentication.methods) || []).filter((m) => m.name === "mfa" && m.timestamp);
+    if (done.length) mfaTime = Math.max(...done.map((m) => Math.floor(Date.parse(m.timestamp) / 1000)));
+  }
+  if (mfaTime) api.accessToken.setCustomClaim(MFA_TIME_CLAIM, mfaTime);
 };

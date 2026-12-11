@@ -369,3 +369,7 @@ Earlier questions: `archive/hotel-draft:ERP_DEV/docs/logs/OPEN_QUESTIONS.md`.
 | Q-210 | access-service Auth0Admin.call maps only 401/429/5xx/timeouts to "identity unavailable"; a 403 from the Management API (e.g. a missing grant) surfaces as a 500 for every call. Map 403 to 502 UPSTREAM_FAILED too? | access-service, all Auth0 calls | Found in 2.0-I4b slice 4; left unchanged (outside the plan), Ashish chose later |
 
 **Answer 2026-12-11 (Ashish, D-405):** Q-210 yes: a 403 from the Auth0 Management API is treated as "identity unavailable" (502 UPSTREAM_FAILED / retried job). Fixed in 2.0-I9a.
+| Q-211 | Step-up (D-191) never passes with real Auth0 tokens: the access token has no `amr`/`auth_time` (only the ID token has amr). Proposed fix: staff-login Action adds a namespaced claim with the time of this sign-in's OTP; access-service StepUp reads it; deploy to the dev tenant; E2E proves it | 2.0-I9a E2E, access-service StepUp, infra/auth0 staff-login | Risky staff actions blocked live |
+
+**Answer 2026-12-11 (Ashish, D-409):** Q-211 fixed as proposed: staff-login Action claim `https://goldenhills/mfa_time`, StepUp reads it, deployed to the dev tenant (drift clean), e2e Reset OTP + Deactivate pass live.
+| Q-212 | After **Resend invite**, does the earlier unused setup link stop working? Auth0 password-change tickets may stay valid until used or expired (72 h). Plan §11 #9 says "dead after a resend". Test in I9b, or revoke old tickets on resend (Auth0 has no ticket revoke; option: change the password on resend) | 2.0 §11 #9 | Unknown; not tested |
