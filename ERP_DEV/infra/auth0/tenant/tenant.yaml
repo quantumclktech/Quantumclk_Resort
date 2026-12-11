@@ -475,13 +475,27 @@ themes:
 # Our wording instead of Auth0's defaults (${companyName} = the tenant's friendly_name "Golden Hills Resort").
 prompts:
   universal_login_experience: new
-  identifier_first: false
+  identifier_first: true   # passwordless phone (guests) on Universal Login needs Identifier First (Auth0 docs, D-390); staff: email, then password
   customText:
     en:
-      login:
-        login:
+      # Identifier First (D-390): the first screen is shared by staff (email) and guests (phone), so its text suits
+      # both; the password screen is staff only, the code and sign-up screens guests only (texts approved 2026-12-11).
+      login-id:
+        login-id:
+          title: Golden Hills Resort
+          description: Sign in to continue.
+      login-password:
+        login-password:
           title: Golden Hills staff console
-          description: Sign in with the email and password you set from your invite.
+          description: Enter the password you set from your invite.
+      login-passwordless:
+        login-passwordless-sms-otp:
+          title: Enter your 6-digit code
+          description: "We sent a code on WhatsApp to:"
+      signup-id:
+        signup-id:
+          title: Create your Golden Hills account
+          description: Enter your mobile number. We'll send a 6-digit code on WhatsApp.
       mfa-otp:
         mfa-otp-enrollment-qr:
           title: Protect your account
