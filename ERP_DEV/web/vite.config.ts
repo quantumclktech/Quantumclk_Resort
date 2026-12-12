@@ -16,6 +16,9 @@ export default defineConfig(({ mode }) => {
     base: "/erp/",
     plugins: [react()],
     server: {
+      // 127.0.0.1, not "localhost": on some Node versions "localhost" binds IPv6 [::1] only, and then the proxy
+      // (Caddy in Docker, host.docker.internal) and check-stack.ps1 cannot reach the dev server (Q-213).
+      host: "127.0.0.1",
       port: 5173,
       strictPort: true, // the Auth0 erp-web app only allows this origin in dev (infra/auth0 @@ERP_WEB_ORIGINS@@)
       allowedHosts: [".ngrok-free.dev", ...extraHosts], // a tunnel/proxy forwards its own Host header

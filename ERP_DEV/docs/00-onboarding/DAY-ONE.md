@@ -45,7 +45,7 @@ npm run dev           # http://localhost:3000
    ```bash
    docker compose --env-file ERP_DEV/.env -f ERP_DEV/infra/docker-compose.yml up -d --wait
    ```
-   ✅ Expected: `postgres`, `redis` and `mailpit` `Healthy`; `proxy` (Caddy, one public origin split by path) `Up` (it has no health check). The project name is fixed (`golden-hills-erp`): a second clone on the same machine shares these containers. A missing secret stops compose with `required variable … is missing a value`.
+   ✅ Expected: `postgres`, `redis`, `mailpit` and `proxy` (Caddy, one public origin split by path) `Healthy` (checked 2026-12-12; `docker compose ps` shows the proxy as `Up` only, because it has no health check of its own). The project name is fixed (`golden-hills-erp`): a second clone on the same machine shares these containers. A missing secret stops compose with `required variable … is missing a value`.
 3. Look around:
    - Sign-in (staff and members) runs on the Auth0 dev tenant. Follow [AUTH0-SETUP §A](../02-architecture/identity/AUTH0-SETUP.md): ask Ashish for the `AUTH0_*` values by name, fill `web/.env` and `landing-page/.env.local`, then `npm run drift` in `ERP_DEV/infra/auth0` must say `No drift`.
    - Mailpit (all dev emails land here): http://localhost:8025
@@ -60,7 +60,7 @@ In four terminals, with `set -a; . ERP_DEV/.env; set +a` first in each backend t
 (cd ERP_DEV/services/api-gateway   && ./mvnw spring-boot:run)    # :8082
 (cd ERP_DEV/web && npm ci && npm run dev)                        # http://localhost:5173/erp/
 ```
-On Windows the same, one PowerShell window each: `ERP_DEV\run-access-service.ps1`, `ERP_DEV\run-guest-service.ps1`, `ERP_DEV\run-api-gateway.ps1`, `ERP_DEV\run-lead-service.ps1` (adds dev sample leads), `run-landing-page.ps1` (they load `ERP_DEV/.env`). `ERP_DEV\check-stack.ps1` then prints OK/DOWN for Docker, Postgres, each service and each proxy path; it changes nothing. Known issue: if Vite listens only on `[::1]` (IPv6), the script and the proxy `/erp/` path report the staff ERP DOWN although http://localhost:5173/erp/ works in the browser (Q-213, no decision yet). Phone testing: `ngrok http 127.0.0.1:8088 --url=<host>` (infra/proxy/Caddyfile; add the host to the Auth0 app URLs, infra/auth0/README.md).
+On Windows the same, one PowerShell window each: `ERP_DEV\run-access-service.ps1`, `ERP_DEV\run-guest-service.ps1`, `ERP_DEV\run-api-gateway.ps1`, `ERP_DEV\run-lead-service.ps1` (adds dev sample leads), `run-landing-page.ps1` (they load `ERP_DEV/.env`). `ERP_DEV\check-stack.ps1` then prints OK/DOWN for Docker, Postgres, each service and each proxy path; it changes nothing. The staff ERP dev server listens on `127.0.0.1:5173` (Q-213, D-410), so the proxy `/erp/` path and this script can reach it; open it as http://localhost:5173/erp/ as before. Phone testing: `ngrok http 127.0.0.1:8088 --url=<host>` (infra/proxy/Caddyfile; add the host to the Auth0 app URLs, infra/auth0/README.md).
 **First admin (once per fresh database):** set `BOOTSTRAP_ADMIN_EMAIL`, `_USERNAME`, `_FIRST_NAME`, `_LAST_NAME` and `_MOBILE` in `ERP_DEV/.env` before starting access-service. On start it logs `Bootstrap ADMIN <username> is INVITED`.
 1. Open the email "You've been added to the Golden Hills ERP". It goes through the SMTP in `ERP_DEV/.env`, which is Mailpit at http://localhost:8025 with the `.env.example` defaults.
 2. Click the link and set a password (12+ characters).
