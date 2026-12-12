@@ -376,3 +376,5 @@ Earlier questions: `archive/hotel-draft:ERP_DEV/docs/logs/OPEN_QUESTIONS.md`.
 | Q-213 | Staff web `npm run dev` listens on `[::1]` only on this Node, so Caddy `/erp/` (and phone testing through ngrok) and `check-stack.ps1` see the staff ERP as DOWN while http://localhost:5173/erp/ works. Seen 2026-11-30 (DEVLOG) and again in the 2.0-I9a fresh-developer check. Option: Vite `server.host: '127.0.0.1'` (or start with `--host 127.0.0.1`). Needs Ashish's decision | DAY-ONE §5b, infra/proxy | Open |
 
 **Answer 2026-12-12 (Ashish, D-410):** Q-213 fixed: web/vite.config.ts `server.host: "127.0.0.1"`. Proven: the server listens on 127.0.0.1:5173; localhost and 127.0.0.1 both 200; Sales Admin still opens the Auth0 sign-in page; proxy `/erp/` 200; check-stack `staff ERP :5173 OK`, `proxy /erp/ OK`.
+
+**Answer 2026-12-12 (Ashish, D-411):** Q-204 closed: the `dependency-review` CI job is removed (Dependency graph can only be turned on by the repo owner).
