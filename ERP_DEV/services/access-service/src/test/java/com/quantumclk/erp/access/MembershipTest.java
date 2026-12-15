@@ -116,7 +116,8 @@ class MembershipTest {
     static String se1() { return token(SE1, "SALES_EXECUTIVE", SE_PERMS); }
     static String se2() { return token(SE2, "SALES_EXECUTIVE", SE_PERMS); }
     static String mgr() { return token(MGR, "MANAGER", MGR_PERMS); }
-    static String admin() { return token(ADMIN, "ADMIN", MGR_PERMS); }
+    /** ADMIN = the manager set + the Sales Performance permission (tenant.yaml, D-420). */
+    static String admin() { return token(ADMIN, "ADMIN", java.util.stream.Stream.concat(MGR_PERMS.stream(), java.util.stream.Stream.of("memberships.report")).toList()); }
 
     /** A unique customer per call so tests don't collide on the live-uniqueness indexes. */
     static Map<String, String> customer() {
@@ -545,6 +546,9 @@ class MembershipTest {
         // Sales Admin only: a manager (who can verify) and an executive are refused.
         mvc.perform(get("/api/v1/admin/memberships/summary").header("Authorization", "Bearer " + mgr())).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/admin/memberships/summary").header("Authorization", "Bearer " + sita)).andExpect(status().isForbidden());
+        // The permission decides, not the role name (D-420): ADMIN without memberships.report is refused.
+        mvc.perform(get("/api/v1/admin/memberships/summary").header("Authorization", "Bearer " + token(ADMIN, "ADMIN", MGR_PERMS)))
+                .andExpect(status().isForbidden());
     }
 
     // --- Verification ------------------------------------------------------------------------------------------------

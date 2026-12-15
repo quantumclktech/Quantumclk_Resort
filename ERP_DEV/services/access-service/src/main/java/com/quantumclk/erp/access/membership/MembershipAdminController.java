@@ -47,9 +47,9 @@ public class MembershipAdminController {
         return service.list(status, q, enrolledBy, from, to, page, size);
     }
 
-    /** Memberships each executive brought in, for Employees → Sales Performance. Sales Admin only (D-137, D-140). */
+    /** Memberships each executive brought in, for Employees → Sales Performance (D-137, D-140). Permission memberships.report (D-420). */
     @GetMapping("/summary")
-    @PreAuthorize("hasRole('ADMIN') and hasAuthority('PERM_memberships.read_all')")
+    @PreAuthorize("hasAuthority('PERM_memberships.report')")
     MemberView.MembershipSummary summary(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to) {

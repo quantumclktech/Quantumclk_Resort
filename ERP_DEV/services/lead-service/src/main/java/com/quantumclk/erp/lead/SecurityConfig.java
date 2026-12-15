@@ -80,8 +80,9 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/actuator/health/**", "/actuator/health").permitAll()
-                // Executive lead performance is for the Sales Admin only (D-137); the controller checks it too.
-                .requestMatchers("/api/v1/sales/leads/**").hasRole("ADMIN")
+                // Executive lead performance (Sales Performance, D-137): permission leads.report, ADMIN only until
+                // SALES_ADMIN exists (D-420). The controller checks it too.
+                .requestMatchers("/api/v1/sales/leads/**").hasAuthority("PERM_leads.report")
                 .anyRequest().authenticated()
             )
             .oauth2ResourceServer(o -> o

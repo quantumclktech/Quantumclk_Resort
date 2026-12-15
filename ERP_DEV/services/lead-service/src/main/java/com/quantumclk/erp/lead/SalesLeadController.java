@@ -12,10 +12,10 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
 
-/** Sales Admin's view of executive lead performance (D-137). Sales Admin (ADMIN) only. */
+/** Sales Admin's view of executive lead performance (D-137). Permission leads.report (D-420). */
 @RestController
 @RequestMapping("/api/v1/sales/leads")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAuthority('PERM_leads.report')")
 public class SalesLeadController {
 
     /** Open ends of the period ("all time"). */

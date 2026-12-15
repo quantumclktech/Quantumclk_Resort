@@ -28,7 +28,7 @@ How employees get an account, sign in, and lose access again. **Staff only**: me
 | **web** (React, `@auth0/auth0-spa-js`) | Sign-in page whose cards start the Auth0 sign-in. Tokens and the rotating refresh token are kept **in memory only**. On `STEP_UP_REQUIRED` it signs in again with the OTP. Menus follow `/me` (cosmetic) |
 
 ## 3. Roles and permissions
-Job roles are **Auth0 roles**, defined in `infra/auth0/tenant/tenant.yaml`. Permissions belong to the API `erp-api`; with RBAC on, Auth0 puts them in the standard `permissions` claim. The `staff-login` Action adds the job roles as `https://goldenhills/roles`. The services map roles → `ROLE_x` and permissions → `PERM_x`.
+Job roles are **Auth0 roles**, defined in `infra/auth0/tenant/tenant.yaml`. Permissions belong to the API `erp-api`; with RBAC on, Auth0 puts them in the standard `permissions` claim. The `staff-login` Action adds the job roles as `https://goldenhills/roles`. The services map roles → `ROLE_x` and permissions → `PERM_x` (shared library `erp-security`, 2.2-R2). **Access checks use permissions only** (`hasAuthority('PERM_x')`); role names are for display (ADR-007, D-420). The target role list (nine more roles, created module by module) is in [ADR-007](../adr/ADR-007-rbac-model.md).
 
 | Role | Who (SOW §22 / SRS §11.1) |
 |---|---|
@@ -47,6 +47,7 @@ Job roles are **Auth0 roles**, defined in `infra/auth0/tenant/tenant.yaml`. Perm
 | `leads.claim` | | ✓ | ✓ |
 | `memberships.register`, `memberships.read_own` | ✓ | ✓ | ✓ |
 | `memberships.read_all`, `memberships.verify` (never one's own registration, D-118) | ✓ | ✓ | |
+| `leads.report`, `memberships.report` (Sales Performance: leads and memberships per executive, D-137/D-140; SALES_ADMIN from 2.2-R5, D-420) | ✓ | | |
 
 `guests.provision` on `erp-api` is held only by the **access-service machine app**, for its calls to guest-service.
 
