@@ -41,3 +41,21 @@ Design and test columns get filled in as increments are built. "TBD" means not b
 | REQ-MEM-010 | SOW ERP-05 (member registration); Discovery Call [22:56]; D-131 | `IdentityNumbers`; `V3__member_smart_fields.sql` (masked + HMAC, `resort_member_id_live`); `web/src/smartFields.ts`; Memberships form ID proof | `IdentityNumbersTest` 4/4; `MembershipTest` (storesOnlyTheMasked…, aadhaarMustHave12Digits…, aDrivingLicence…, oneIdProofHoldsOneLive…) ✅; web Aadhaar format/typo/mask test ✅ |
 | REQ-MEM-011 | SOW ERP-05; D-132 | `MembershipService.validate` (IST, 18 years); DB CHECK `resort_member_form2_complete`; form `max` + age pill | `MembershipTest` (customerMustBe18…, theDatabaseRefusesAnUnder18…) ✅; web age pill / disabled Register ✅ |
 | REQ-MEM-012 | SOW ERP-05; D-133 | Structured address (pincode, city, state, country), `IndianStates`, pincode lookup (India Post data, Q-040), mobile/name normalisation, config fee chips | `MembershipTest` (addressNeeds…, mobileAccepts…, namesAreTitleCased) ✅; web pincode auto-fill, mobile, chips, drawer tests ✅ |
+
+## Staff roles (2.2 RBAC, ADR-007)
+
+| REQ | Source | Design | Test |
+|---|---|---|---|
+| REQ-RBAC-001 | SOW §22 permission controls; SRS §11.1 | ADR-007 §1 (permissions only, `erp-security`, ArchUnit) | TBD (2.2-R2) |
+| REQ-RBAC-002 | SOW §22 Super Admin; SRS §11.1 (delete only Owner/MD) | ADR-007 §3, §4 rule 4: ADMIN | exists; delete-only-ADMIN tests TBD (2.2-R8) |
+| REQ-RBAC-003 | SOW §22 Resort Manager; SRS §2, §5.1, §6 | ADR-007 §3, §6: MANAGER approvals | TBD (per module, 2.2-R8) |
+| REQ-RBAC-004 | SOW §22 Reception; SRS §5.1, §6 | ADR-007: RECEPTION | TBD (2.1-A5) |
+| REQ-RBAC-005 | SOW §22 Membership | ADR-007: MEMBERSHIP | TBD (2.2-R5) |
+| REQ-RBAC-006 | SOW §22 Accounts; SRS §6 | ADR-007: ACCOUNTS | TBD (2.5-B2) |
+| REQ-RBAC-007 | SOW §22 Housekeeping; SRS §11.1 | ADR-007: HOUSEKEEPING_SUPERVISOR | TBD (2.3-M5) |
+| REQ-RBAC-008 | SOW §22 Spa/Facilities | ADR-007: SPA_FACILITIES | TBD (2.8-O8) |
+| REQ-RBAC-009 | CR-002 (pending, Q-050) | ADR-007: OWNER | TBD (2.9-P6) |
+| REQ-RBAC-010 | CR-002 (pending, Q-050); SRS §2 | ADR-007: RESERVATIONS_MANAGER | TBD (2.1-A3) |
+| REQ-RBAC-011 | CR-002 (pending, Q-050); SRS §11.1 | ADR-007: HOUSEKEEPER | TBD (2.3-M5) |
+| REQ-RBAC-012 | CR-002 (pending, Q-050); SOW §18 | ADR-007: MAINTENANCE | TBD (2.8-O2) |
+| REQ-RBAC-013 | CR-001 note (pending, Q-027); D-221 | ADR-007: SALES_ADMIN | TBD (2.2-R5) |

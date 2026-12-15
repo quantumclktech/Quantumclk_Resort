@@ -17,6 +17,9 @@ Items outside the signed SOW. Each one needs the client's approval before it is 
 - SOW reference: §22 role table and permission controls; §18 maintenance; §19 housekeeping.
 - Impact: more roles and permission tests; no new screens beyond the modules themselves. A role is only created when its module is built.
 
+### CR-002 note — 2026-12-15
+- Internally approved by Ashish for the target design (D-415, ADR-007): `OWNER`, `RESERVATIONS_MANAGER`, `HOUSEKEEPER`, `MAINTENANCE`. `DINING_MANAGER` / `DINING_STAFF` are not covered (ERP-11 add-on). **Client approval still pending (Q-050)**; status above unchanged. If the client rejects a split, its permissions fold back into the SOW role it came from (ADR-007, Consequences).
+
 ### CR-001 note — 2026-11-30
 - Adds role **`SALES_ADMIN`** (sales oversight: Sales Performance, lead reassign, fallback membership verification, creates Sales Executives only), split from `ADMIN`, which becomes the SOW §22 Super Admin only (D-221, `03-phases/phase-2/2.2-rbac-PLAN.md` §12). Still needs client confirmation with the rest of CR-001 (Q-027).
 

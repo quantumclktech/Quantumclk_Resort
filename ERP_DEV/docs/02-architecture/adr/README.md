@@ -10,5 +10,6 @@ One file per decision: context → decision → consequences. A record is never 
 | [ADR-004](ADR-004-data-and-platform.md) | Data & platform architecture: Postgres as system of record, JSONB content, object storage, Redis non-durable, no MongoDB | Accepted (2026-11-30) |
 | [ADR-005](ADR-005-hosting-backup-monitoring-cicd.md) | Hosting (VPS + Compose, staging on the 8 GB VPS), files on a volume, pgBackRest + restic, Prometheus/Grafana/Loki, CI/CD to private GHCR, k6 | Accepted (2026-11-30) |
 | [ADR-006](ADR-006-auth0-identity.md) | Auth0 for staff and guests, one tenant per environment, config as code (`infra/auth0`), I1 spike evidence | Proposed (2026-12-02, 2.0-I1) |
+| [ADR-007](ADR-007-rbac-model.md) | Staff RBAC on Auth0: permission checks only, nine approved staff roles, ownership rules (request/approve/execute), roles created with their first module | Accepted (2026-12-15, 2.2-R1) |
 
 Records of the previous ERP (ADR-001/002 in the archive) are on branch `archive/hotel-draft` and do not apply to this baseline.

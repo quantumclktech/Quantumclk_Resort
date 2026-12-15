@@ -378,3 +378,12 @@ Earlier questions: `archive/hotel-draft:ERP_DEV/docs/logs/OPEN_QUESTIONS.md`.
 **Answer 2026-12-12 (Ashish, D-410):** Q-213 fixed: web/vite.config.ts `server.host: "127.0.0.1"`. Proven: the server listens on 127.0.0.1:5173; localhost and 127.0.0.1 both 200; Sales Admin still opens the Auth0 sign-in page; proxy `/erp/` 200; check-stack `staff ERP :5173 OK`, `proxy /erp/ OK`.
 
 **Answer 2026-12-12 (Ashish, D-411):** Q-204 closed: the `dependency-review` CI job is removed (Dependency graph can only be turned on by the repo owner).
+
+### 2026-12-15 (2.2-R1, ADR-007)
+| ID | Question | Blocks | Default until answered |
+|---|---|---|---|
+| Q-214 | SRS §11.1 gives housekeeping staff "View only" (supervisor Create/Approve), but the room-status flow (2.3 §4.3) lets a housekeeper mark their own room CLEANING → CLEAN. May housekeepers update their own tasks? | 2.3-M5, 2.4-H2 | Yes, own tasks only; the supervisor inspects |
+| Q-215 | SRS §2: only the GM or Super Admin may create or modify room tariffs. May RESERVATIONS_MANAGER (CR-002) change tariffs, or only prepare them for the GM? | 2.1-A3 | Prepares (`rates.propose`); the GM publishes |
+| Q-216 | SRS §11.1 gives Reception "Approve: Yes" and "Edit: No", while SRS §5.1 lets the Receptionist create, edit and cancel reservations. What may Reception approve, and may it edit reservations? | 2.1-A5 | Reception edits and cancels reservations (§5.1) and approves nothing that involves money |
+
+**Note 2026-12-15 (Ashish, D-415):** Q-050 — Ashish approved the nine roles internally for the target design (ADR-007). The client still has to confirm the role list and the matrix (now ADR-007 §5); Q-050 stays open.
