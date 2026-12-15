@@ -28,7 +28,7 @@ How employees get an account, sign in, and lose access again. **Staff only**: me
 | **web** (React, `@auth0/auth0-spa-js`) | Sign-in page whose cards start the Auth0 sign-in. Tokens and the rotating refresh token are kept **in memory only**. On `STEP_UP_REQUIRED` it signs in again with the OTP. Menus follow `/me` (cosmetic) |
 
 ## 3. Roles and permissions
-Job roles are **Auth0 roles**, defined in `infra/auth0/tenant/tenant.yaml`. Permissions belong to the API `erp-api`; with RBAC on, Auth0 puts them in the standard `permissions` claim. The `staff-login` Action adds the job roles as `https://goldenhills/roles`. The services map roles → `ROLE_x` and permissions → `PERM_x`.
+Job roles are **Auth0 roles**, defined in `infra/auth0/tenant/tenant.yaml`. Permissions belong to the API `erp-api`; with RBAC on, Auth0 puts them in the standard `permissions` claim. The `staff-login` Action adds the job roles as `https://goldenhills/roles`. The services map roles → `ROLE_x` and permissions → `PERM_x` (shared library `erp-security`, 2.2-R2). **Access checks use permissions only** (`hasAuthority('PERM_x')`); role names are for display (ADR-007, D-420). The target role list (nine more roles, created module by module) is in [ADR-007](../adr/ADR-007-rbac-model.md).
 
 | Role | Who (SOW §22 / SRS §11.1) |
 |---|---|
@@ -47,10 +47,13 @@ Job roles are **Auth0 roles**, defined in `infra/auth0/tenant/tenant.yaml`. Perm
 | `leads.claim` | | ✓ | ✓ |
 | `memberships.register`, `memberships.read_own` | ✓ | ✓ | ✓ |
 | `memberships.read_all`, `memberships.verify` (never one's own registration, D-118) | ✓ | ✓ | |
+| `leads.report`, `memberships.report` (Sales Performance: leads and memberships per executive, D-137/D-140; SALES_ADMIN from 2.2-R5, D-420) | ✓ | | |
 
 `guests.provision` on `erp-api` is held only by the **access-service machine app**, for its calls to guest-service.
 
 In the ERP, an Admin can create **Sales Executives only**, and can change a role only to Sales Executive (D-138). The first Admin comes from the bootstrap (§4 step 6).
+
+**Every endpoint declares its check** (2.2-R2, D-421): `@PreAuthorize("hasAuthority('PERM_x')")`, or `@PreAuthorize("isAuthenticated()")` for a caller's own data, or `@PublicEndpoint(reason = …)`. The `EndpointRulesTest` in each service fails the build otherwise, and also on any role-name check. Public endpoints today: `POST /api/v1/portal/inquiries` only (anonymous website inquiries; gateway rate limit, honeypot, 24 h duplicate check). Own-data endpoints: `GET /api/v1/me`, `GET /api/v1/portal/membership/me`, `GET /api/v1/portal/me`, `GET /api/v1/portal/inquiries/me`.
 
 Authorization order in every service (Blueprint §11):
 1. No valid token → **401**.

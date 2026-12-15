@@ -1,0 +1,22 @@
+# erp-security
+
+Shared security code for every ERP service (2.2-R2, [ADR-007](../../docs/02-architecture/adr/ADR-007-rbac-model.md) §1, D-419). SOW §22 role-based access.
+
+## What it holds
+| Class | What | Used by |
+|---|---|---|
+| `TokenRules` | which Auth0 tokens are accepted: expiry (60 s skew), issuer, audience, `azp` allow-list (empty list accepts nothing); servlet decoder with lazy JWKS | access, guest, lead (servlet); api-gateway (validator only) |
+| `Authorities` | `permissions` → `PERM_x` (the only thing access checks use); `https://goldenhills/roles` → `ROLE_x` (display in `/api/v1/me` only) | access, guest, lead |
+| `SecurityErrors` | 401 `AUTH_REQUIRED` and 403 `FORBIDDEN` bodies; each service passes its own `ApiError` factory, so the JSON is unchanged | access, guest, lead |
+| `@PublicEndpoint` | marks an endpoint open without a token, with a reason | lead-service `POST /api/v1/portal/inquiries` |
+
+`erp-security-test` (test scope only): `TestTokens` signs Auth0-shaped tokens with a local key and builds decoders with the production rules. `EndpointRules` (ArchUnit 1.5.1, D-230/D-421): every `@RestController` request mapping has `@PreAuthorize` or `@PublicEndpoint`, and no `hasRole`/`hasAnyRole` in annotations or filter chains (servlet and WebFlux); each service runs them in its `EndpointRulesTest`.
+
+## What it does not hold
+Filter chains and paths (each service owns its `SecurityConfig`), scope/departments (2.2-R3), `perm_version` (2.2-R5).
+
+## Build
+From `ERP_DEV/services`: `./mvnw -pl erp-security,erp-security-test -am verify` (CI job `service (erp-security)`). Services: `./mvnw -pl <service> -am verify`. The run scripts install both jars before `spring-boot:run`.
+
+## Changing a rule
+A change here changes every service: add a test in `src/test` first, run all modules (`./mvnw verify` from `ERP_DEV/services`), and record the decision in `docs/logs/DECISIONS.md`.

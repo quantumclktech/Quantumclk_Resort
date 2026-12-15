@@ -12,4 +12,6 @@ export ACCOUNT_SYNC_INTERVAL=PT15S ERP_SYNC_INITIALDELAY=PT10S
 # The tests use the local ERP (the .env values may point at a remote host): links and CORS must match it.
 export ERP_WEB_URL=http://localhost:5173/erp/ ERP_WEB_ORIGIN=http://localhost:5173 LANDING_PUBLIC_URL=http://localhost:3000
 cd "$here/../services/access-service"
+# Shared security library first (2.2-R2, D-419): spring-boot:run needs it in the local Maven repository.
+(cd .. && ./mvnw -q -pl erp-security,erp-security-test install -DskipTests)
 exec ./mvnw spring-boot:run

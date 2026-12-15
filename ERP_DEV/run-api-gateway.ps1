@@ -9,4 +9,10 @@ if (Test-Path $envFile) {
     }
 }
 Set-Location "$PSScriptRoot\services\api-gateway"
+# Shared security library first (2.2-R2, D-419): spring-boot:run needs it in the local Maven repository.
+Push-Location ..
+& .\mvnw.cmd -q -pl erp-security,erp-security-test install -DskipTests
+$code = $LASTEXITCODE
+Pop-Location
+if ($code -ne 0) { exit $code }
 & .\mvnw.cmd spring-boot:run

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!--
+    Build aggregator only (2.2-R2, D-419): lists the modules so a service can be built together with the shared
+    security library: ./mvnw -pl access-service -am verify. Not a parent: every service keeps
+    spring-boot-starter-parent and its own settings.
+  -->
+  <groupId>com.quantumclk.erp</groupId>
+  <artifactId>erp-services</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>erp-services</name>
+
+  <modules>
+    <module>erp-security</module>
+    <module>erp-security-test</module>
+    <module>access-service</module>
+    <module>guest-service</module>
+    <module>lead-service</module>
+    <module>api-gateway</module>
+  </modules>
+</project>

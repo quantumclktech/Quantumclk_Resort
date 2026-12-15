@@ -175,7 +175,8 @@ export function Dashboard({ loadMe, onSignOut, request }: { loadMe: () => Promis
   const current = page && me.modules.includes(page) ? page : home;
   const label = (m: string) => (m === home && m === "memberships" ? "Dashboard" : MODULE_LABELS[m] ?? m);
   const icon = (m: string) => (m === home && m === "memberships" ? LayoutDashboard : MODULE_ICONS[m] ?? LayoutDashboard);
-  const isSalesAdmin = me.roles.includes("ADMIN");
+  // Sales Performance (D-137) follows the permission, never the role name (ADR-007, D-420).
+  const isSalesAdmin = me.permissions.includes("leads.report");
 
   const navigateTo = (mod: string) => { window.location.hash = `#${mod}`; };
   const today = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });

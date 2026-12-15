@@ -51,7 +51,7 @@ class MeEndpointTest {
 
     private static String admin() {
         return TestSupport.sign(TestSupport.claims(ADMIN_SUB, List.of("ADMIN"),
-                List.of("employees.read", "employees.manage", "audit.read")).build());
+                List.of("employees.read", "employees.manage", "audit.read", "leads.report")).build());
     }
 
     @Test
@@ -59,14 +59,14 @@ class MeEndpointTest {
         me(admin()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.employee.username").value("asha.rao"))
                 .andExpect(jsonPath("$.roles", contains("ADMIN")))
-                .andExpect(jsonPath("$.permissions", containsInAnyOrder("employees.read", "employees.manage", "audit.read")))
+                .andExpect(jsonPath("$.permissions", containsInAnyOrder("employees.read", "employees.manage", "audit.read", "leads.report")))
                 .andExpect(jsonPath("$.modules", contains("employees", "audit")));
     }
 
     @Test
     void adminWithLeadsPermissionDoesNotSeeLeadsModule() throws Exception {
         String t = TestSupport.sign(TestSupport.claims(ADMIN_SUB, List.of("ADMIN"),
-                List.of("employees.read", "employees.manage", "leads.read_team", "audit.read")).build());
+                List.of("employees.read", "employees.manage", "leads.read_team", "leads.report", "audit.read")).build());
         me(t).andExpect(status().isOk())
                 .andExpect(jsonPath("$.modules", contains("employees", "audit")));
     }

@@ -381,7 +381,7 @@ class PortalInquiryIntakeTest {
 
     @Test
     void aStaffTokenFromTheErpReachesTheSalesApi() throws Exception {
-        mvc.perform(get("/api/v1/sales/leads").header("Authorization", "Bearer " + TestSupport.staff("ADMIN", "leads.read_team")))
+        mvc.perform(get("/api/v1/sales/leads").header("Authorization", "Bearer " + TestSupport.staff("ADMIN", "leads.read_team", "leads.report")))
                 .andExpect(status().isOk());
     }
 

@@ -36,6 +36,12 @@
   </dependencyManagement>
 
   <dependencies>
+    <!-- Shared token rules (2.2-R2, D-419): the gateway uses TokenRules only, never the servlet parts. -->
+    <dependency>
+      <groupId>com.quantumclk.erp</groupId>
+      <artifactId>erp-security</artifactId>
+      <version>0.1.0-SNAPSHOT</version>
+    </dependency>
     <dependency>
       <groupId>org.springframework.cloud</groupId>
       <artifactId>spring-cloud-starter-gateway-server-webflux</artifactId>
@@ -71,6 +77,12 @@
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>testcontainers-junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.quantumclk.erp</groupId>
+      <artifactId>erp-security-test</artifactId>
+      <version>0.1.0-SNAPSHOT</version>
       <scope>test</scope>
     </dependency>
   </dependencies>

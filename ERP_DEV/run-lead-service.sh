@@ -11,4 +11,6 @@ if [ -z "${LEAD_FLYWAY_LOCATIONS:-}" ] && [ -d "$dev_seed" ]; then
   export LEAD_FLYWAY_LOCATIONS="classpath:db/migration,classpath:db/dev-seed"
 fi
 cd "$here/services/lead-service"
+# Shared security library first (2.2-R2, D-419): spring-boot:run needs it in the local Maven repository.
+(cd .. && ./mvnw -q -pl erp-security,erp-security-test install -DskipTests)
 exec ./mvnw spring-boot:run

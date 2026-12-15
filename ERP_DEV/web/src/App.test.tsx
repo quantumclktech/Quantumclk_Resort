@@ -7,7 +7,8 @@ afterEach(cleanup);
 
 const admin: Me = {
   employee: { id: "1", firstName: "Asha", lastName: "Rao", email: "a@example.test", username: "asha.rao", jobRole: "ADMIN", status: "ACTIVE" },
-  roles: ["ADMIN"], permissions: ["employees.read"], modules: ["employees", "audit"],
+  // Real ADMIN bundle includes leads.report (Sales Performance, D-420); only what these tests need is listed.
+  roles: ["ADMIN"], permissions: ["employees.read", "leads.report"], modules: ["employees", "audit"],
 };
 
 describe("SignIn", () => {
@@ -41,6 +42,15 @@ describe("Dashboard", () => {
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Employees", "Audit log"]);
     expect(screen.getByRole("tab", { name: "Sales Performance" })).toBeTruthy();
     expect(screen.queryByText("Keycloak Verified")).toBeNull();
+  });
+
+  it("Sales Performance follows the leads.report permission, not the ADMIN role name (D-420)", async () => {
+    window.location.hash = "";
+    const request = vi.fn(async () => ({ items: [], page: 0, size: 100, total: 0 })) as never;
+    const withoutReport: Me = { ...admin, permissions: ["employees.read"] };
+    render(<Dashboard loadMe={() => Promise.resolve(withoutReport)} onSignOut={() => {}} request={request} />);
+    expect(await screen.findByRole("heading", { name: "Employees" })).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "Sales Performance" })).toBeNull();
   });
 
   it("opens Sales Performance for an executive from the hash route", async () => {

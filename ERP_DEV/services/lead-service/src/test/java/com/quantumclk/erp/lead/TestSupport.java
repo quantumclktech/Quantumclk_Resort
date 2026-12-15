@@ -1,5 +1,6 @@
 package com.quantumclk.erp.lead;
 
+import com.quantumclk.erp.security.test.TestTokens;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
@@ -28,11 +29,11 @@ import java.util.UUID;
 @TestConfiguration(proxyBeanMethods = false)
 public class TestSupport {
 
-    public static final String ISSUER = "https://test-tenant.example/";
+    public static final String ISSUER = TestTokens.ISSUER;
     public static final String STAFF_APP = "erp-web-test";
     public static final String GUEST_APP = "guest-web-test";
-    static final RSAKey KEY = generate();
-    static final RSAKey OTHER_KEY = generate();
+    static final RSAKey KEY = TestTokens.newKey();
+    static final RSAKey OTHER_KEY = TestTokens.newKey();
 
     @Bean
     @ServiceConnection
@@ -43,17 +44,13 @@ public class TestSupport {
     @Bean
     @Primary
     JwtDecoder testStaffDecoder() throws Exception {
-        NimbusJwtDecoder d = NimbusJwtDecoder.withPublicKey(KEY.toRSAPublicKey()).build();
-        d.setJwtValidator(SecurityConfig.validator(ISSUER, SecurityConfig.STAFF_AUDIENCE, List.of(STAFF_APP)));
-        return d;
+        return TestTokens.decoder(KEY, SecurityConfig.STAFF_AUDIENCE, List.of(STAFF_APP));
     }
 
     @Bean
     @Primary
     SecurityConfig.PortalDecoder testPortalDecoder() throws Exception {
-        NimbusJwtDecoder d = NimbusJwtDecoder.withPublicKey(KEY.toRSAPublicKey()).build();
-        d.setJwtValidator(SecurityConfig.validator(ISSUER, SecurityConfig.GUEST_AUDIENCE, List.of(GUEST_APP)));
-        return new SecurityConfig.PortalDecoder(d);
+        return new SecurityConfig.PortalDecoder(TestTokens.decoder(KEY, SecurityConfig.GUEST_AUDIENCE, List.of(GUEST_APP)));
     }
 
     /** A signed-in website guest (guest-web, aud guest-api). Auth0 subjects look like "sms|…" or "google-oauth2|…". */
@@ -70,26 +67,11 @@ public class TestSupport {
 
     /** Any token shape, for negative tests (wrong app, wrong audience, wrong issuer). */
     public static JWTClaimsSet.Builder claims(String sub, String audience, String azp) {
-        Instant now = Instant.now();
-        return new JWTClaimsSet.Builder().issuer(ISSUER).subject(sub).audience(audience).claim("azp", azp)
-                .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300)));
+        return TestTokens.claims(sub, audience, azp);
     }
 
     static String sign(JWTClaimsSet claims, RSAKey key) {
-        try {
-            SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(), claims);
-            jwt.sign(new RSASSASigner(key));
-            return jwt.serialize();
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
+        return TestTokens.sign(claims, key);
     }
 
-    private static RSAKey generate() {
-        try {
-            return new RSAKeyGenerator(2048).keyID(UUID.randomUUID().toString()).generate();
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
-    }
 }

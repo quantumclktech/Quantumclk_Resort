@@ -1,5 +1,6 @@
 package com.quantumclk.erp.access.web;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.quantumclk.erp.access.employee.Employee;
 import com.quantumclk.erp.access.employee.EmployeeRepository;
 import org.springframework.security.core.GrantedAuthority;
@@ -30,6 +31,7 @@ public class MeController {
     /** employee is null when a signed-in user has no ERP record yet (e.g. created outside the ERP). */
     public record Me(Profile employee, List<String> roles, List<String> permissions, List<String> modules) { }
 
+    @PreAuthorize("isAuthenticated()")   // own data of the signed-in caller; any valid token of this chain (D-421)
     @GetMapping("/api/v1/me")
     Me me(JwtAuthenticationToken auth) {
         List<String> roles = strip(auth, "ROLE_");
@@ -42,10 +44,12 @@ public class MeController {
     static List<String> modules(List<String> roles, List<String> permissions) {
         // A Sales Executive's ERP is their Loyalty Membership work only; the web app shows it as their "Dashboard"
         // (owner decision D-135, 2026-11-16). Leads come back here when increment 2 builds that screen.
-        if (roles.equals(List.of("SALES_EXECUTIVE")) && permissions.contains("memberships.register")) return List.of("memberships");
-        // Sales Admin (ADMIN) has no Dashboard and no Leads tab: executive lead performance lives inside Employees
-        // (D-137), so Employees opens first.
-        boolean admin = roles.contains("ADMIN");
+        // Decided from permissions, never role names (ADR-007, D-420): registers memberships but can't see all of them
+        // = a Sales Executive.
+        if (permissions.contains("memberships.register") && !permissions.contains("memberships.read_all")) return List.of("memberships");
+        // Sales Performance holders (today ADMIN) have no Dashboard and no Leads tab: executive lead performance lives
+        // inside Employees (D-137), so Employees opens first.
+        boolean admin = permissions.contains("leads.report");
         List<String> m = new ArrayList<>(admin ? List.of() : List.of("dashboard"));
         if (permissions.contains("employees.read")) m.add("employees");
         if (!admin && (permissions.contains("leads.read_queue") || permissions.contains("leads.read_team"))) m.add("leads");

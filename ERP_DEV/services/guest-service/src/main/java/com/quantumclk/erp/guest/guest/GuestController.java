@@ -64,6 +64,7 @@ public class GuestController {
     static final String NS = "https://goldenhills/";
 
     /** No id in the path: a guest can only ever read their own profile. */
+    @PreAuthorize("isAuthenticated()")   // own data of the signed-in caller; any valid token of this chain (D-421)
     @GetMapping("/api/v1/portal/me")
     Map<String, Object> me(JwtAuthenticationToken auth) {
         var t = auth.getToken();

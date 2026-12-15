@@ -53,7 +53,7 @@ class SalesLeadSecurityTest {
     @Test
     void salesAdminCanReadTheSummary() throws Exception {
         when(leads.executiveStats(any(), any())).thenReturn(List.of());
-        Jwt t = token("ADMIN", "leads.read_team");
+        Jwt t = token("ADMIN", "leads.read_team", "leads.report");
         mvc.perform(get("/api/v1/sales/leads/summary").with(jwt().jwt(t).authorities(SecurityConfig.authenticationConverter().convert(t).getAuthorities())))
                 .andExpect(status().isOk());
     }
@@ -67,6 +67,14 @@ class SalesLeadSecurityTest {
                             .with(jwt().jwt(t).authorities(SecurityConfig.authenticationConverter().convert(t).getAuthorities())))
                     .andExpect(status().isForbidden());
         }
+    }
+
+    /** The permission decides, not the role name (D-420): an ADMIN token without leads.report is refused. */
+    @Test
+    void theRoleNameAloneIsNotEnough() throws Exception {
+        Jwt t = token("ADMIN", "leads.read_team");
+        mvc.perform(get("/api/v1/sales/leads/summary").with(jwt().jwt(t).authorities(SecurityConfig.authenticationConverter().convert(t).getAuthorities())))
+                .andExpect(status().isForbidden());
     }
 
     @Test

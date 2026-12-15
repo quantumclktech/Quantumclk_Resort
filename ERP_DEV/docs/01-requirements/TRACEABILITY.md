@@ -46,7 +46,7 @@ Design and test columns get filled in as increments are built. "TBD" means not b
 
 | REQ | Source | Design | Test |
 |---|---|---|---|
-| REQ-RBAC-001 | SOW §22 permission controls; SRS §11.1 | ADR-007 §1 (permissions only, `erp-security`, ArchUnit) | TBD (2.2-R2) |
+| REQ-RBAC-001 | SOW §22 permission controls; SRS §11.1 | ADR-007 §1 (permissions only, `erp-security`, ArchUnit) | ✅ 2.2-R2: `EndpointRulesTest` in access/lead/guest/gateway (rules proven on bad examples in erp-security-test); erp-security `TokenRulesTest`/`AuthoritiesTest`/`SecurityErrorsTest`; `theRoleNameAloneIsNotEnough`, `MeModulesTest`; infra/auth0 `roles.test.mjs`; E2E 6/6 (2026-12-15) |
 | REQ-RBAC-002 | SOW §22 Super Admin; SRS §11.1 (delete only Owner/MD) | ADR-007 §3, §4 rule 4: ADMIN | exists; delete-only-ADMIN tests TBD (2.2-R8) |
 | REQ-RBAC-003 | SOW §22 Resort Manager; SRS §2, §5.1, §6 | ADR-007 §3, §6: MANAGER approvals | TBD (per module, 2.2-R8) |
 | REQ-RBAC-004 | SOW §22 Reception; SRS §5.1, §6 | ADR-007: RECEPTION | TBD (2.1-A5) |
@@ -58,4 +58,4 @@ Design and test columns get filled in as increments are built. "TBD" means not b
 | REQ-RBAC-010 | CR-002 (pending, Q-050); SRS §2 | ADR-007: RESERVATIONS_MANAGER | TBD (2.1-A3) |
 | REQ-RBAC-011 | CR-002 (pending, Q-050); SRS §11.1 | ADR-007: HOUSEKEEPER | TBD (2.3-M5) |
 | REQ-RBAC-012 | CR-002 (pending, Q-050); SOW §18 | ADR-007: MAINTENANCE | TBD (2.8-O2) |
-| REQ-RBAC-013 | CR-001 note (pending, Q-027); D-221 | ADR-007: SALES_ADMIN | TBD (2.2-R5) |
+| REQ-RBAC-013 | CR-001 note (pending, Q-027); D-221 | ADR-007: SALES_ADMIN; its permissions `leads.report`, `memberships.report` exist since 2.2-R2 (ADMIN for now, D-420) | Sales Performance on permissions ✅ (2.2-R2, live check by Ashish 2026-12-15); role TBD (2.2-R5) |

@@ -1,19 +1,16 @@
 package com.quantumclk.erp.lead;
 
+import com.quantumclk.erp.security.Authorities;
+import com.quantumclk.erp.security.SecurityErrors;
+import com.quantumclk.erp.security.TokenRules;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
-import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
-import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.core.annotation.Order;
@@ -22,9 +19,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
-import java.time.Duration;
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * Auth0 tokens (2.0-I2, ADR-006). One tenant issuer for everyone; the two worlds are told apart by audience <b>and</b>
@@ -41,11 +36,10 @@ import java.util.stream.Collectors;
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    public static final String STAFF_AUDIENCE = "erp-api";
-    public static final String GUEST_AUDIENCE = "guest-api";
+    public static final String STAFF_AUDIENCE = TokenRules.STAFF_AUDIENCE;
+    public static final String GUEST_AUDIENCE = TokenRules.GUEST_AUDIENCE;
     /** Namespaced claim added by the Auth0 post-login Action staff-login (infra/auth0). */
-    public static final String ROLES_CLAIM = "https://goldenhills/roles";
-    static final Duration CLOCK_SKEW = Duration.ofSeconds(60);
+    public static final String ROLES_CLAIM = TokenRules.ROLES_CLAIM;
 
     /** The gh-guests decoder, wrapped so it never competes with the staff JwtDecoder bean. */
     public record PortalDecoder(JwtDecoder decoder) { }
@@ -86,8 +80,9 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/actuator/health/**", "/actuator/health").permitAll()
-                // Executive lead performance is for the Sales Admin only (D-137); the controller checks it too.
-                .requestMatchers("/api/v1/sales/leads/**").hasRole("ADMIN")
+                // Executive lead performance (Sales Performance, D-137): permission leads.report, ADMIN only until
+                // SALES_ADMIN exists (D-420). The controller checks it too.
+                .requestMatchers("/api/v1/sales/leads/**").hasAuthority("PERM_leads.report")
                 .anyRequest().authenticated()
             )
             .oauth2ResourceServer(o -> o
@@ -108,49 +103,23 @@ public class SecurityConfig {
 
     /** Keys are fetched lazily from the tenant's JWKS, so the service starts without internet. */
     private static NimbusJwtDecoder decoder(String issuer, String audience, List<String> clients) {
-        NimbusJwtDecoder d = NimbusJwtDecoder.withJwkSetUri(issuer + ".well-known/jwks.json").build();
-        d.setJwtValidator(validator(issuer, audience, clients));
-        return d;
+        return TokenRules.decoder(issuer, audience, clients);
     }
 
-    /**
-     * Expiry (60 s skew) + issuer (Auth0's has a trailing slash) + audience + azp in the allow-list. An empty allow-list
-     * accepts nothing (a missing setting must not open the API). Shared with the tests so they check the real rules.
-     */
+    /** The shared token rules (erp-security, 2.2-R2); kept here so the tests check the real rules. */
     public static OAuth2TokenValidator<Jwt> validator(String issuer, String audience, Collection<String> allowedClients) {
-        Set<String> clients = allowedClients.stream().map(String::trim).filter(c -> !c.isEmpty()).collect(Collectors.toSet());
-        return new DelegatingOAuth2TokenValidator<>(
-                new JwtTimestampValidator(CLOCK_SKEW),
-                new JwtIssuerValidator(issuer),
-                jwt -> jwt.getAudience() != null && jwt.getAudience().contains(audience)
-                        ? OAuth2TokenValidatorResult.success()
-                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "aud must contain " + audience, null)),
-                jwt -> clients.contains(jwt.getClaimAsString("azp"))
-                        ? OAuth2TokenValidatorResult.success()
-                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "token was not issued to an allowed app", null)));
+        return TokenRules.validator(issuer, audience, allowedClients);
     }
 
+    /** Job roles → ROLE_x (display only), permissions → PERM_x (erp-security {@link Authorities}). */
     public static JwtAuthenticationConverter authenticationConverter() {
-        JwtAuthenticationConverter c = new JwtAuthenticationConverter();
-        c.setJwtGrantedAuthoritiesConverter(jwt -> {
-            Collection<GrantedAuthority> out = new ArrayList<>();
-            // Auth0: job roles from the post-login Action → ROLE_x; API permissions (RBAC on erp-api) → PERM_x.
-            List<String> roles = jwt.getClaimAsStringList(ROLES_CLAIM);
-            if (roles != null) {
-                roles.forEach(r -> out.add(new SimpleGrantedAuthority("ROLE_" + r)));
-            }
-            List<String> permissions = jwt.getClaimAsStringList("permissions");
-            if (permissions != null) {
-                permissions.forEach(p -> out.add(new SimpleGrantedAuthority("PERM_" + p)));
-            }
-            return out;
-        });
-        return c;
+        return Authorities.converter();
     }
 
     private static void write(HttpServletResponse res, JsonMapper json, int status, String code, String message) throws IOException {
-        res.setStatus(status);
-        res.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        json.writeValue(res.getOutputStream(), ApiError.of(code, message, status, CorrelationIdFilter.current()));
+        SecurityErrors.write(res, json, BODY, status, code, message);
     }
+
+    /** This service's error body (api.md §1) with the request's correlation id. */
+    static final SecurityErrors.ErrorBody BODY = (code, message, status) -> ApiError.of(code, message, status, CorrelationIdFilter.current());
 }
