@@ -17,4 +17,10 @@ $overrides = @{ SMTP_HOST = "localhost"; SMTP_PORT = "1025"; SMTP_AUTH = "false"
                 ERP_WEB_URL = "http://localhost:5173/erp/"; ERP_WEB_ORIGIN = "http://localhost:5173"; LANDING_PUBLIC_URL = "http://localhost:3000" }
 foreach ($k in $overrides.Keys) { [System.Environment]::SetEnvironmentVariable($k, $overrides[$k], "Process") }
 Set-Location "$PSScriptRoot\..\services\access-service"
+# Shared security library first (2.2-R2, D-419): spring-boot:run needs it in the local Maven repository.
+Push-Location ..
+& .\mvnw.cmd -q -pl erp-security,erp-security-test install -DskipTests
+$code = $LASTEXITCODE
+Pop-Location
+if ($code -ne 0) { exit $code }
 & .\mvnw.cmd spring-boot:run

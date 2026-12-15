@@ -61,7 +61,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [api-gateway, access-service, guest-service, lead-service]
+        # erp-security = the shared library + its test helpers (2.2-R2, D-419); services build with it via -am.
+        service: [erp-security, api-gateway, access-service, guest-service, lead-service]
     steps:
       - uses: actions/checkout@v4
       - id: present
@@ -76,8 +77,10 @@ jobs:
           cache: maven
       - if: steps.present.outputs.yes == 'true'
         name: Build + test ${{ matrix.service }}
-        working-directory: ERP_DEV/services/${{ matrix.service }}
-        run: ./mvnw -B verify   # Maven Wrapper pins Maven 3.10.0 (sha256-checked); Testcontainers uses the runner's Docker
+        working-directory: ERP_DEV/services
+        # Aggregator build: the module plus what it needs (-am). Maven Wrapper pins Maven 3.10.0 (sha256-checked);
+        # Testcontainers uses the runner's Docker.
+        run: ./mvnw -B -pl ${{ matrix.service }}${{ matrix.service == 'erp-security' && ',erp-security-test' || '' }} -am verify
 
   web:
     runs-on: ubuntu-latest

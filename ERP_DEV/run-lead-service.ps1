@@ -15,4 +15,10 @@ if (-not $env:LEAD_FLYWAY_LOCATIONS -and (Test-Path $devSeed)) {
     $env:LEAD_FLYWAY_LOCATIONS = "classpath:db/migration,classpath:db/dev-seed"
 }
 Set-Location "$PSScriptRoot\services\lead-service"
+# Shared security library first (2.2-R2, D-419): spring-boot:run needs it in the local Maven repository.
+Push-Location ..
+& .\mvnw.cmd -q -pl erp-security,erp-security-test install -DskipTests
+$code = $LASTEXITCODE
+Pop-Location
+if ($code -ne 0) { exit $code }
 & .\mvnw.cmd spring-boot:run

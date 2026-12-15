@@ -1,5 +1,6 @@
 package com.quantumclk.erp.access;
 
+import com.quantumclk.erp.security.test.TestTokens;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
@@ -33,12 +34,12 @@ import java.util.UUID;
 @TestConfiguration(proxyBeanMethods = false)
 public class TestSupport {
 
-    public static final String ISSUER = "https://test-tenant.example/";
+    public static final String ISSUER = TestTokens.ISSUER;
     /** Client ids allowed per API (test values, src/test/resources/application.properties). */
     public static final String STAFF_APP = "erp-web-test";
     public static final String GUEST_APP = "guest-web-test";
-    static final RSAKey KEY = generate();
-    static final RSAKey OTHER_KEY = generate();
+    static final RSAKey KEY = TestTokens.newKey();
+    static final RSAKey OTHER_KEY = TestTokens.newKey();
     /** Shared fakes: no test ever calls Auth0, a mail server or Redis (2.0-I4). */
     public static final FakeIdentity IDENTITY = new FakeIdentity();
     public static final RecordingMail MAIL = new RecordingMail();
@@ -69,9 +70,7 @@ public class TestSupport {
     @Bean
     @Primary
     SecurityConfig.PortalDecoder testPortalDecoder() throws Exception {
-        NimbusJwtDecoder d = NimbusJwtDecoder.withPublicKey(KEY.toRSAPublicKey()).build();
-        d.setJwtValidator(SecurityConfig.validator(ISSUER, SecurityConfig.GUEST_AUDIENCE, List.of(GUEST_APP)));
-        return new SecurityConfig.PortalDecoder(d);
+        return new SecurityConfig.PortalDecoder(TestTokens.decoder(KEY, SecurityConfig.GUEST_AUDIENCE, List.of(GUEST_APP)));
     }
 
     /**
@@ -84,9 +83,7 @@ public class TestSupport {
 
     /** A website token with any sub and guest_id claim (null = no claim), for negative tests. */
     public static String guestToken(String sub, String guestIdClaim) {
-        Instant now = Instant.now();
-        var b = new JWTClaimsSet.Builder().issuer(ISSUER).subject(sub).audience("guest-api")
-                .claim("azp", GUEST_APP).issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300)));
+        var b = TestTokens.claims(sub, SecurityConfig.GUEST_AUDIENCE, GUEST_APP);
         if (guestIdClaim != null) b.claim("https://goldenhills/guest_id", guestIdClaim);
         return sign(b.build(), KEY);
     }
@@ -100,9 +97,7 @@ public class TestSupport {
     @Bean
     @Primary
     JwtDecoder testJwtDecoder() throws Exception {
-        NimbusJwtDecoder d = NimbusJwtDecoder.withPublicKey(KEY.toRSAPublicKey()).build();
-        d.setJwtValidator(SecurityConfig.validator(ISSUER, SecurityConfig.AUDIENCE, List.of(STAFF_APP)));
-        return d;
+        return TestTokens.decoder(KEY, SecurityConfig.AUDIENCE, List.of(STAFF_APP));
     }
 
     /** A valid, individual PAN derived from a seed: the same seed always gives the same PAN (D-139). */
@@ -125,11 +120,8 @@ public class TestSupport {
      * Action sets it), so risky actions pass the step-up check (D-191, Q-211); override it to test the refusal.
      */
     public static JWTClaimsSet.Builder claims(String sub, List<String> roles, List<String> permissions) {
-        Instant now = Instant.now();
-        return new JWTClaimsSet.Builder()
-                .issuer(ISSUER).subject(sub).audience("erp-api").claim("azp", STAFF_APP)
-                .claim(com.quantumclk.erp.access.security.StepUp.MFA_TIME_CLAIM, now.getEpochSecond())
-                .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300)))
+        return TestTokens.claims(sub, SecurityConfig.AUDIENCE, STAFF_APP)
+                .claim(com.quantumclk.erp.access.security.StepUp.MFA_TIME_CLAIM, Instant.now().getEpochSecond())
                 .claim(SecurityConfig.ROLES_CLAIM, roles)
                 .claim("permissions", permissions);
     }
@@ -139,20 +131,7 @@ public class TestSupport {
     }
 
     public static String sign(JWTClaimsSet claims, RSAKey key) {
-        try {
-            SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(), claims);
-            jwt.sign(new RSASSASigner(key));
-            return jwt.serialize();
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
+        return TestTokens.sign(claims, key);
     }
 
-    private static RSAKey generate() {
-        try {
-            return new RSAKeyGenerator(2048).keyID(UUID.randomUUID().toString()).generate();
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
-    }
 }

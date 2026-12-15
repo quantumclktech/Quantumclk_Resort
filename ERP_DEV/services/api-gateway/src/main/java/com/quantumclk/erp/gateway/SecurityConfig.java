@@ -1,5 +1,7 @@
 package com.quantumclk.erp.gateway;
 
+import com.quantumclk.erp.security.TokenRules;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.ratelimit.KeyResolver;
 import org.springframework.cloud.gateway.support.ipresolver.RemoteAddressResolver;
@@ -12,13 +14,8 @@ import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
-import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
-import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
-import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.security.web.server.SecurityWebFilterChain;
@@ -33,19 +30,17 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.Optional;
 
 /**
- * Gateway-side token check (AUTHENTICATION §5 step 4). Same rules as access-service's SecurityConfig:
- * shortcut: the 10-line validator is duplicated rather than shared; move it to a shared module when a third copy appears.
+ * Gateway-side token check (AUTHENTICATION §5 step 4). The token rules come from erp-security (2.2-R2), the same as
+ * in every service.
  */
 @Configuration
 @EnableWebFluxSecurity
 public class SecurityConfig {
 
-    static final String AUDIENCE = "erp-api";
+    static final String AUDIENCE = TokenRules.STAFF_AUDIENCE;
 
     /**
      * Public website paths (/api/v1/portal/**): the gateway does NOT read bearer tokens here. Guests and members
@@ -87,26 +82,14 @@ public class SecurityConfig {
     @Bean
     ReactiveJwtDecoder jwtDecoder(@Value("${erp.auth0.issuer}") String issuer,
                                   @Value("${erp.auth0.staff-clients}") List<String> staffClients) {
-        NimbusReactiveJwtDecoder d = NimbusReactiveJwtDecoder.withJwkSetUri(issuer + ".well-known/jwks.json").build();
+        NimbusReactiveJwtDecoder d = NimbusReactiveJwtDecoder.withJwkSetUri(TokenRules.jwksUri(issuer)).build();
         d.setJwtValidator(validator(issuer, AUDIENCE, staffClients));
         return d;
     }
 
-    /**
-     * Expiry (60 s skew) + issuer + audience + azp in the allow-list (empty list = nothing accepted). Staff and guests
-     * share one Auth0 issuer and any first-party app may request any API, so azp is what keeps website tokens out (D-369).
-     */
+    /** The shared token rules (erp-security, 2.2-R2, D-369 azp check); kept here so the tests check the real rules. */
     public static OAuth2TokenValidator<Jwt> validator(String issuer, String audience, Collection<String> allowedClients) {
-        Set<String> clients = allowedClients.stream().map(String::trim).filter(c -> !c.isEmpty()).collect(Collectors.toSet());
-        return new DelegatingOAuth2TokenValidator<>(
-                new JwtTimestampValidator(Duration.ofSeconds(60)),
-                new JwtIssuerValidator(issuer),
-                jwt -> jwt.getAudience() != null && jwt.getAudience().contains(audience)
-                        ? OAuth2TokenValidatorResult.success()
-                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "aud must contain " + audience, null)),
-                jwt -> clients.contains(jwt.getClaimAsString("azp"))
-                        ? OAuth2TokenValidatorResult.success()
-                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "token was not issued to an allowed app", null)));
+        return TokenRules.validator(issuer, audience, allowedClients);
     }
 
     /** Only the two browser apps may call the API from a browser (ARCHITECTURE §2). */

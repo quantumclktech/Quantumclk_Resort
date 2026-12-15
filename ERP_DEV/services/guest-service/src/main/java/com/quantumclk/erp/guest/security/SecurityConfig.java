@@ -2,37 +2,27 @@ package com.quantumclk.erp.guest.security;
 
 import com.quantumclk.erp.guest.web.ApiError;
 import com.quantumclk.erp.guest.web.CorrelationIdFilter;
+import com.quantumclk.erp.security.Authorities;
+import com.quantumclk.erp.security.SecurityErrors;
+import com.quantumclk.erp.security.TokenRules;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
-import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
-import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
-import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
-import java.time.Duration;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * Two kinds of caller, never mixed (Auth0, 2.0-I2; one tenant issuer, told apart by audience + azp, D-369):
@@ -48,9 +38,8 @@ import java.util.stream.Collectors;
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    public static final String STAFF_AUDIENCE = "erp-api";
-    public static final String GUEST_AUDIENCE = "guest-api";
-    static final Duration CLOCK_SKEW = Duration.ofSeconds(60);
+    public static final String STAFF_AUDIENCE = TokenRules.STAFF_AUDIENCE;
+    public static final String GUEST_AUDIENCE = TokenRules.GUEST_AUDIENCE;
 
     /** One decoder per realm. Tests replace this bean (marked @Primary there) with locally-signed keys. */
     public record IssuerDecoders(JwtDecoder staff, JwtDecoder guest) { }
@@ -102,45 +91,23 @@ public class SecurityConfig {
 
     /** Keys are fetched lazily from the tenant's JWKS, so startup doesn't depend on Auth0 being reachable. */
     private static JwtDecoder decoder(String issuer, String audience, List<String> clients) {
-        NimbusJwtDecoder d = NimbusJwtDecoder.withJwkSetUri(issuer + ".well-known/jwks.json").build();
-        d.setJwtValidator(validator(issuer, audience, clients));
-        return d;
+        return TokenRules.decoder(issuer, audience, clients);
     }
 
-    /**
-     * Expiry (60 s skew) + issuer + audience + azp in the allow-list (empty list = nothing accepted). Shared with the
-     * tests so they check the real rules.
-     */
+    /** The shared token rules (erp-security, 2.2-R2); kept here so the tests check the real rules. */
     public static OAuth2TokenValidator<Jwt> validator(String issuer, String audience, Collection<String> allowedClients) {
-        Set<String> clients = allowedClients.stream().map(String::trim).filter(c -> !c.isEmpty()).collect(Collectors.toSet());
-        return new DelegatingOAuth2TokenValidator<>(
-                new JwtTimestampValidator(CLOCK_SKEW),
-                new JwtIssuerValidator(issuer),
-                jwt -> jwt.getAudience() != null && jwt.getAudience().contains(audience)
-                        ? OAuth2TokenValidatorResult.success()
-                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "aud must contain " + audience, null)),
-                jwt -> clients.contains(jwt.getClaimAsString("azp"))
-                        ? OAuth2TokenValidatorResult.success()
-                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "token was not issued to an allowed app", null)));
+        return TokenRules.validator(issuer, audience, allowedClients);
     }
 
-    /** Auth0 {@code permissions} → PERM_x (only erp-api tokens carry them). */
+    /** Auth0 {@code permissions} → PERM_x (erp-security {@link Authorities}; guest and M2M tokens carry no job roles). */
     public static JwtAuthenticationConverter authenticationConverter() {
-        JwtAuthenticationConverter c = new JwtAuthenticationConverter();
-        c.setJwtGrantedAuthoritiesConverter(jwt -> {
-            Collection<GrantedAuthority> out = new ArrayList<>();
-            List<String> permissions = jwt.getClaimAsStringList("permissions");
-            if (permissions != null) {
-                permissions.forEach(p -> out.add(new SimpleGrantedAuthority("PERM_" + p)));
-            }
-            return out;
-        });
-        return c;
+        return Authorities.converter();
     }
 
     private static void write(HttpServletResponse res, JsonMapper json, int status, String code, String message) throws IOException {
-        res.setStatus(status);
-        res.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        json.writeValue(res.getOutputStream(), ApiError.of(code, message, status, CorrelationIdFilter.current()));
+        SecurityErrors.write(res, json, BODY, status, code, message);
     }
+
+    /** This service's error body (api.md §1) with the request's correlation id. */
+    static final SecurityErrors.ErrorBody BODY = (code, message, status) -> ApiError.of(code, message, status, CorrelationIdFilter.current());
 }

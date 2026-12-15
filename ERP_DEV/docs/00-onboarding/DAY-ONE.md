@@ -13,7 +13,7 @@ The Golden Hills Resort ERP, built by QuantumCLK Technologies. Phase 1 connects 
 | Git | any recent | |
 | Node.js | ≥ 20.9 (✅ checked with 24.22.0) | landing page; staff web later |
 | Java | 21 or newer (✅ built with JDK 25; code targets 21) | backend services |
-| Maven | not needed: each service has `./mvnw` (Maven 3.10.0, sha256-checked) | backend builds |
+| Maven | not needed: `ERP_DEV/services/mvnw` and each service's `./mvnw` (Maven 3.10.0, sha256-checked) | backend builds |
 | Docker + Compose v2 | ✅ checked with Docker 29.9 / Compose 5.5 | PostgreSQL, Redis, Mailpit, Caddy proxy (sign-in is on Auth0, hosted; Kafka in increment 2) |
 
 ## 2a. Linux notes (Fedora; checked on Fedora 45, D-413)
@@ -63,6 +63,12 @@ npm run dev           # http://localhost:3000
 4. Stop: `docker compose --env-file ERP_DEV/.env -f ERP_DEV/infra/docker-compose.yml down`. Add `-v` to also delete the dev data, (the init script then recreates the databases on the next start).
 
 ## 5b. Run the ERP locally (after §5)
+Once (and again after pulling changes to `ERP_DEV/services/erp-security*`), install the shared security library: every service depends on it (2.2-R2, D-419). The runner scripts below do this for you.
+```bash
+(cd ERP_DEV/services && ./mvnw -q -pl erp-security,erp-security-test install -DskipTests)
+```
+Build and test one service together with the library: `(cd ERP_DEV/services && ./mvnw -pl access-service -am verify)`; all of them: `(cd ERP_DEV/services && ./mvnw verify)`. Expected on 2026-12-15: erp-security 11, access-service 108, lead-service 31, guest-service 29, api-gateway 29 tests, `BUILD SUCCESS`. Stop running services by port first (L-9).
+
 In four terminals, with `set -a; . ERP_DEV/.env; set +a` first in each backend terminal:
 ```bash
 (cd ERP_DEV/services/access-service && ./mvnw spring-boot:run)   # :8091
