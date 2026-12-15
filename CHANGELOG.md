@@ -2,6 +2,18 @@
 
 All notable changes to the Golden Hills Resort ERP. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow semantic versioning (`0.x` until production go-live, `1.0.0` at go-live). Details per change are in `ERP_DEV/docs/logs/DEVLOG.md` and `DECISIONS.md`.
 
+## [Unreleased]
+
+### Added
+- **RBAC model** (2.2-R1, ADR-007): nine more staff roles approved for the target design (client approval pending, Q-050 / CR-002); each role is created in Auth0 with its first module.
+- **Shared security library** (2.2-R2, D-419): `ERP_DEV/services/erp-security` (token rules, authorities, 401/403 bodies, `@PublicEndpoint`) and `erp-security-test` (test tokens, ArchUnit endpoint rules); `ERP_DEV/services/pom.xml` builds a service with it (`./mvnw -pl <service> -am verify`).
+- Auth0 `erp-api` permissions `leads.report` and `memberships.report` (ADMIN only until SALES_ADMIN, D-420).
+- Build rules in every service: each endpoint has a permission check or is marked public; no role-name checks (D-421).
+
+### Changed
+- Sales Performance, the membership summary, the `/me` menu and the web Sales Performance tab check permissions instead of the `ADMIN` role name (D-420). Same access and menus for ADMIN, MANAGER and SALES_EXECUTIVE.
+- CI builds each Java module from `ERP_DEV/services` with `-am` and has an `erp-security` job; run scripts install the library before `spring-boot:run`.
+
 ## [0.2.0] - 2026-12-02
 
 First tagged release. Phase 1 (staff sign-in, employees, Loyalty Membership, Sales Performance) is the baseline and is described in `ERP_DEV/docs/03-phases/phase-1/`.
