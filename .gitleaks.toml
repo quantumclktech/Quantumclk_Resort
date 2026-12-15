@@ -12,3 +12,10 @@ regexes = [
   '''MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=''',
   '''0123456789abcdef0123456789abcdef''',   # the same value, base64-decoded (gitleaks decodes before matching)
 ]
+
+[[allowlists]]
+description = "RFC 6238 Appendix B public test key used by ERP_DEV/e2e/lib/totp.test.mjs (not a secret, D-412)"
+regexTarget = "match"
+regexes = [
+  '''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''',   # base32 of "12345678901234567890", printed in the RFC
+]
