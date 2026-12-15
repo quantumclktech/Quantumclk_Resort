@@ -121,14 +121,14 @@ public class TestSupport {
     }
 
     /**
-     * By default the sign-in includes a fresh OTP ({@code amr} mfa, {@code auth_time} now), so risky actions pass the
-     * step-up check (D-191); override both to test the refusal.
+     * By default the sign-in includes a fresh OTP ({@code https://goldenhills/mfa_time} now, as the Auth0 staff-login
+     * Action sets it), so risky actions pass the step-up check (D-191, Q-211); override it to test the refusal.
      */
     public static JWTClaimsSet.Builder claims(String sub, List<String> roles, List<String> permissions) {
         Instant now = Instant.now();
         return new JWTClaimsSet.Builder()
                 .issuer(ISSUER).subject(sub).audience("erp-api").claim("azp", STAFF_APP)
-                .claim("amr", List.of("pwd", "mfa")).claim("auth_time", now.getEpochSecond())
+                .claim(com.quantumclk.erp.access.security.StepUp.MFA_TIME_CLAIM, now.getEpochSecond())
                 .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300)))
                 .claim(SecurityConfig.ROLES_CLAIM, roles)
                 .claim("permissions", permissions);

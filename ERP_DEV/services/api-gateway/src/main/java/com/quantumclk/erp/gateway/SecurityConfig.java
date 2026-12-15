@@ -50,7 +50,7 @@ public class SecurityConfig {
     /**
      * Public website paths (/api/v1/portal/**): the gateway does NOT read bearer tokens here. Guests and members
      * carry tokens from realm gh-guests, which the staff decoder below would reject; the owning service checks them
-     * (guest-service, access-service portal chain; MEMBER-LOGIN.md §5). Anonymous inquiries stay possible.
+     * (guest-service, access-service portal chain; MEMBER-LOGIN.md §4). Anonymous inquiries stay possible.
      * Rate limiting falls back to the client IP. Handled before the staff chain.
      */
     @Bean

@@ -61,6 +61,27 @@ class GatewayRoutingTest {
     }
 
     @Test
+    void expiredTokenIs401AtTheGateway() {
+        String t = GatewayTestSupport.badToken(GatewayTestSupport.ISSUER, GatewayTestSupport.KEY, java.time.Instant.now().minusSeconds(600));
+        web.get().uri("/api/v1/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + t).exchange().expectStatus().isUnauthorized();
+        assertThat(GatewayTestSupport.DOWNSTREAM_HITS.get()).isZero();
+    }
+
+    @Test
+    void tokenFromAnotherIssuerIs401AtTheGateway() {
+        String t = GatewayTestSupport.badToken("https://evil-tenant.example/", GatewayTestSupport.KEY, java.time.Instant.now().plusSeconds(300));
+        web.get().uri("/api/v1/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + t).exchange().expectStatus().isUnauthorized();
+        assertThat(GatewayTestSupport.DOWNSTREAM_HITS.get()).isZero();
+    }
+
+    @Test
+    void tokenSignedWithAnUnknownKeyIs401AtTheGateway() {
+        String t = GatewayTestSupport.badToken(GatewayTestSupport.ISSUER, GatewayTestSupport.otherKey(), java.time.Instant.now().plusSeconds(300));
+        web.get().uri("/api/v1/admin/employees").header(HttpHeaders.AUTHORIZATION, "Bearer " + t).exchange().expectStatus().isUnauthorized();
+        assertThat(GatewayTestSupport.DOWNSTREAM_HITS.get()).isZero();
+    }
+
+    @Test
     void validTokenIsRoutedWithTokenAndCorrelationId() {
         web.get().uri("/api/v1/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + GatewayTestSupport.token("erp-api"))
                 .header("X-Correlation-Id", "trace-42").exchange()

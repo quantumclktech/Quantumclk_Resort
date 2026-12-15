@@ -1,6 +1,7 @@
 // Runs the Auth0 Deploy CLI against the tenant named in ERP_DEV/.env (2.0-I1, D-361).
 //   npm run export   → writes the live tenant to ./export/ (git-ignored) to look at
-//   npm run deploy   → applies ./tenant/tenant.yaml to the tenant
+//   npm run deploy   → applies ./tenant/tenant.yaml to the tenant (refused if it breaks a security rule, 2.0-I9a)
+//   npm run drift    → exports the live tenant and lists where it differs from tenant.yaml (exit 1 if it does)
 // Secrets come only from ERP_DEV/.env (AUTH0_DOMAIN, AUTH0_DEPLOY_CLIENT_ID, AUTH0_DEPLOY_CLIENT_SECRET) and are
 // passed to the CLI as environment variables, never written to disk or printed.
 import { spawnSync } from "node:child_process";
@@ -12,8 +13,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");                       // ERP_DEV/infra/auth0
 const envFile = resolve(root, "..", "..", ".env");      // ERP_DEV/.env
 const mode = process.argv[2];
-if (!["export", "import"].includes(mode)) {
-  console.error("usage: node scripts/run.mjs export|import");
+if (!["export", "import", "drift"].includes(mode)) {
+  console.error("usage: node scripts/run.mjs export|import|drift");
   process.exit(2);
 }
 
@@ -61,12 +62,31 @@ const cliEnv = {
   AUTH0_KEYWORD_REPLACE_MAPPINGS: JSON.stringify(keywords(env, phoneMode, linking)),
 };
 
+// Security rules (no password grant, no wildcard or plain-http public URLs, brute-force protection, staff sign-up off)
+// are checked on the filled-in file before anything reaches the tenant (2.0-I9a, SECURITY-TESTS §6).
+const { load, ruleViolations, drift } = await import("./tenant-rules.mjs");
+const tenantFile = join(root, "tenant", "tenant.yaml");
+if (mode === "import") {
+  const broken = ruleViolations(load(tenantFile, keywords(env, phoneMode, linking)));
+  if (broken.length) { console.error("tenant.yaml breaks security rules, nothing deployed:\n- " + broken.join("\n- ")); process.exit(2); }
+}
+
 const cli = join(root, "node_modules", "auth0-deploy-cli", "lib", "index.js");
-const args = mode === "export"
-  ? [cli, "export", "--format=yaml", "--output_folder", join(root, "export")]
-  : [cli, "import", "--input_file", join(root, "tenant", "tenant.yaml")];
-const r = spawnSync(process.execPath, args, { env: cliEnv, stdio: "inherit", cwd: root });
-if (r.status !== 0 || mode !== "import") process.exit(r.status ?? 1);
+const args = mode === "import"
+  ? [cli, "import", "--input_file", tenantFile]
+  : [cli, "export", "--format=yaml", "--output_folder", join(root, "export")];
+const r = spawnSync(process.execPath, args, { env: cliEnv, stdio: mode === "drift" ? ["inherit", "ignore", "inherit"] : "inherit", cwd: root });
+if (r.status !== 0 || mode === "export") process.exit(r.status ?? 1);
+
+if (mode === "drift") {
+  // A manual edit in the Auth0 dashboard shows up here (2.0 §11 #2). Secrets are not compared and never printed.
+  const yaml = (await import("js-yaml")).default;
+  const live = yaml.load(readFileSync(join(root, "export", "tenant.yaml"), "utf8"));
+  const diffs = drift(load(tenantFile, keywords(env, phoneMode, null)), live, join(root, "tenant"), join(root, "export"));
+  if (diffs.length) { console.error(`Drift on ${env.AUTH0_DOMAIN}:\n- ` + diffs.join("\n- ")); process.exit(1); }
+  console.log(`No drift: ${env.AUTH0_DOMAIN} matches tenant.yaml (apps, connections, roles, APIs, action code).`);
+  process.exit(0);
+}
 
 // After a deploy: make app ↔ connection match tenant.yaml (the Deploy CLI doesn't switch apps off) and check the plan.
 const { enforce } = await import("./connections.mjs");

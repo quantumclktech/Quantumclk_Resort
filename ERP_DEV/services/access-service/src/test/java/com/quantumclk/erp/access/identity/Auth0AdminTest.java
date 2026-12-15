@@ -171,4 +171,12 @@ class Auth0AdminTest {
         assertThat(admin.getUser("auth0|abc").orElseThrow().enabled()).isFalse();
         auth0.verify(2, postRequestedFor(urlEqualTo("/oauth/token")));   // a new token after the 401
     }
+
+    @Test
+    void aMissingGrantIsUnavailableNotAServerError() {
+        // Q-210 / D-405: a 403 (the service's Auth0 app lacks a scope) must not surface as a 500.
+        auth0.stubFor(get(urlPathMatching("/api/v2/users/.+")).willReturn(aResponse().withStatus(403)
+                .withBody("{\"statusCode\":403,\"error\":\"Forbidden\",\"message\":\"Insufficient scope\"}")));
+        assertThatThrownBy(() -> admin.getUser("auth0|abc")).isInstanceOf(IdentityAdmin.Unavailable.class);
+    }
 }

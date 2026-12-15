@@ -97,7 +97,7 @@ Retention: logs 30 days, metrics 90 days, alert history 1 year (D-304). The aler
 
 ## 5. CI/CD (D-187 + D-360)
 
-- **GitHub Actions** (the existing `ci.yml` stays: tests, gitleaks, dependency review) plus, from N4:
+- **GitHub Actions** (the existing `ci.yml` stays: tests, gitleaks; the dependency-review job was removed on 2026-12-12, D-404, because the repo's Dependency graph setting cannot be turned on by the team) plus, from N4:
   - multi-stage Dockerfiles (JRE base, **non-root**, health check) for each service, the staff web and the landing site;
   - **Trivy** image scan (fails on critical) and an **SBOM** (Trivy produces it; no extra tool);
   - images pushed to **GHCR, private** (D-360), tagged `vX.Y.Z` and the git sha; base images pinned by digest.
