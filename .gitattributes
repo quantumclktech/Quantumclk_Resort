@@ -1,0 +1,3 @@
+# Repo-wide line ends (ERP_DEV/.gitattributes has the full rules for ERP_DEV/). Shell scripts must keep LF on every
+# OS, also with core.autocrlf=true, or bash fails on the CR (D-413).
+*.sh text eol=lf
