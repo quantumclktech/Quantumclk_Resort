@@ -1,6 +1,7 @@
 # Day One — new developer guide
 
 - Last checked: 2026-11-15, end of increment 1: **followed literally from a clean clone** (landing page, infrastructure, both services, web app, first-admin sign-in, and every README test command). Commands marked ✅ were run.
+- Linux (Fedora 45) steps added 2026-12-15 (D-413): §2a and the `.sh` scripts in §5b, checked on Fedora 45 with the repo on an NTFS drive shared with Windows.
 - Sign-in steps rewritten for Auth0 and checked from a clean clone on 2026-12-11 (2.0-I9a): landing typecheck, compose config, AUTH0-SETUP §A4 drift, web tests + build, e2e unit tests, gateway and access-service tests, sign-in page up to the Auth0 email step. Not re-run: the first-admin steps on a fresh database (would wipe the shared dev data) and §5c.
 
 ## 1. What you are working on
@@ -14,6 +15,14 @@ The Golden Hills Resort ERP, built by QuantumCLK Technologies. Phase 1 connects 
 | Java | 21 or newer (✅ built with JDK 25; code targets 21) | backend services |
 | Maven | not needed: each service has `./mvnw` (Maven 3.10.0, sha256-checked) | backend builds |
 | Docker + Compose v2 | ✅ checked with Docker 29.9 / Compose 5.5 | PostgreSQL, Redis, Mailpit, Caddy proxy (sign-in is on Auth0, hosted; Kafka in increment 2) |
+
+## 2a. Linux notes (Fedora; checked on Fedora 45, D-413)
+- Docker: install Docker CE with the Compose plugin, then `sudo systemctl enable --now docker` and `sudo usermod -aG docker $USER`, then log out and back in once (until then `docker info` says *permission denied*).
+- Repo on an NTFS/exFAT drive (for example one shared with Windows) with SELinux enforcing: `sudo setsebool -P virt_use_fusefs 1`, or Postgres and Caddy can't read their bind-mounted files (`infra/postgres/init`, `infra/proxy/Caddyfile`).
+- Same checkout used from Windows and Linux: `git config core.autocrlf true` in the repo, so Windows line ends don't show as changes. `node_modules` holds OS-specific binaries: run `npm ci` again in each Node project (landing-page, web, e2e, infra/auth0) after switching OS.
+- Java: Fedora may ship only the runtime (`java-25-openjdk-headless`); `./mvnw` then fails with *"release version 21 not supported"* because there is no `javac`. Install the full JDK: `sudo dnf install -y java-25-openjdk-devel` (`javac -version` must work).
+- E2E tests (§5c) need Google Chrome installed (`google-chrome-stable`).
+- npm 11 skips package install scripts unless approved; the two it lists here (`browser-tabs-lock`, `unrs-resolver`) are not needed: typecheck, tests and builds pass without them.
 
 ## 3. Get the code
 ```bash
@@ -60,7 +69,7 @@ In four terminals, with `set -a; . ERP_DEV/.env; set +a` first in each backend t
 (cd ERP_DEV/services/api-gateway   && ./mvnw spring-boot:run)    # :8082
 (cd ERP_DEV/web && npm ci && npm run dev)                        # http://localhost:5173/erp/
 ```
-On Windows the same, one PowerShell window each: `ERP_DEV\run-access-service.ps1`, `ERP_DEV\run-guest-service.ps1`, `ERP_DEV\run-api-gateway.ps1`, `ERP_DEV\run-lead-service.ps1` (adds dev sample leads), `run-landing-page.ps1` (they load `ERP_DEV/.env`). `ERP_DEV\check-stack.ps1` then prints OK/DOWN for Docker, Postgres, each service and each proxy path; it changes nothing. The staff ERP dev server listens on `127.0.0.1:5173` (Q-213, D-410), so the proxy `/erp/` path and this script can reach it; open it as http://localhost:5173/erp/ as before. Phone testing: `ngrok http 127.0.0.1:8088 --url=<host>` (infra/proxy/Caddyfile; add the host to the Auth0 app URLs, infra/auth0/README.md).
+Or with the runner scripts, one terminal each (they load `ERP_DEV/.env`): Linux/macOS `ERP_DEV/run-access-service.sh`, `ERP_DEV/run-guest-service.sh`, `ERP_DEV/run-api-gateway.sh`, `ERP_DEV/run-lead-service.sh` (adds dev sample leads), `./run-landing-page.sh`; then `ERP_DEV/check-stack.sh` prints OK/DOWN like the PowerShell one below. On Windows, one PowerShell window each: `ERP_DEV\run-access-service.ps1`, `ERP_DEV\run-guest-service.ps1`, `ERP_DEV\run-api-gateway.ps1`, `ERP_DEV\run-lead-service.ps1` (adds dev sample leads), `run-landing-page.ps1` (they load `ERP_DEV/.env`). `ERP_DEV\check-stack.ps1` then prints OK/DOWN for Docker, Postgres, each service and each proxy path; it changes nothing. The staff ERP dev server listens on `127.0.0.1:5173` (Q-213, D-410), so the proxy `/erp/` path and this script can reach it; open it as http://localhost:5173/erp/ as before. Phone testing: `ngrok http 127.0.0.1:8088 --url=<host>` (infra/proxy/Caddyfile; add the host to the Auth0 app URLs, infra/auth0/README.md).
 **First admin (once per fresh database):** set `BOOTSTRAP_ADMIN_EMAIL`, `_USERNAME`, `_FIRST_NAME`, `_LAST_NAME` and `_MOBILE` in `ERP_DEV/.env` before starting access-service. On start it logs `Bootstrap ADMIN <username> is INVITED`.
 1. Open the email "You've been added to the Golden Hills ERP". It goes through the SMTP in `ERP_DEV/.env`, which is Mailpit at http://localhost:8025 with the `.env.example` defaults.
 2. Click the link and set a password (12+ characters).

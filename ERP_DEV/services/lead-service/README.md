@@ -11,6 +11,7 @@
 # from ERP_DEV (loads .env, adds the dev sample leads)
 .\run-lead-service.ps1
 ```
+Linux/macOS: `./run-lead-service.sh` from ERP_DEV (same behaviour).
 
 Needs the compose stack (`infra/docker-compose.yml`: Postgres on 5433, Mailpit on 1025/8025). The guest acknowledgement emails appear in Mailpit at http://localhost:8025.
 

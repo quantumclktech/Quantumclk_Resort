@@ -30,8 +30,9 @@ A real browser (your installed Google Chrome) clicks through staff sign-in again
    Get-NetTCPConnection -LocalPort 8091 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }
    powershell -ExecutionPolicy Bypass -File ERP_DEV\e2e\run-access-service-e2e.ps1
    ```
+   Linux/macOS: stop the process listening on 8091 (`ss -ltnp 'sport = :8091'` shows its pid), then `ERP_DEV/e2e/run-access-service-e2e.sh`.
 2. In another terminal: `cd ERP_DEV/e2e; npm run e2e`. Expected: `6 passed`. To watch it, set `$env:E2E_HEADED="1"` first.
-3. Afterwards, restart access-service normally (`ERP_DEV\run-access-service.ps1`) if you want real invite emails again.
+3. Afterwards, restart access-service normally (`ERP_DEV\run-access-service.ps1`, Linux/macOS `ERP_DEV/run-access-service.sh`) if you want real invite emails again.
 
 `npm test` runs the unit tests for the code helper (`lib/totp.mjs`, RFC 6238 vectors).
 
