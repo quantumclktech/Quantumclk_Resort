@@ -53,7 +53,7 @@ Nothing domain-specific is built until identity, RBAC, event transport and deplo
 | 2 | **2.0-I1 → I2, I3 → I4, I5, I6 → I7** Auth0 tenant, token switch, RBAC + Actions, access-service on Management API, staff web, guests + Google | I1 includes the **WhatsApp OTP spike** (Q-199): custom phone provider Action → WhatsApp Cloud API | Q-090 Auth0 owner/plan; WhatsApp (client checklist Part 2) — **BLOCKING for I8 cutover only** |
 | 3 | **2.7a-M2** member sign-in: WhatsApp OTP + Google | Right after I6 | same as above |
 | 4 | **2.0-I8 → I9** migration + cutover, remove Keycloak; security pack + Playwright | Cutover only after WhatsApp sender is verified, else stay on staging | Q-096 |
-| 5 | **2.2-R1 → R2 → R3 → R4 → R5** RBAC ADR, `erp-security`, departments, permission catalogue + `/me`, system roles | On Auth0 RBAC | Q-050, Q-051, Q-053 (placeholders from 2.2 §5) |
+| 5 | **2.2-R1 → R2 → R3 → R4 → R5** RBAC ADR, `erp-security`, departments, permission catalogue + `/me`, system roles | On Auth0 RBAC. *2026-12-15:* nine roles approved by Ashish ([ADR-007](../../02-architecture/adr/ADR-007-rbac-model.md), D-415); R5 creates only SALES_ADMIN and MEMBERSHIP, every other role is created with its first module (D-417) | Q-050, Q-051, Q-053 (placeholders from 2.2 §5; now ADR-007 §5) |
 | 6 | **Platform ADR pack:** 2.1-A1 (pms-service, Kafka topics/relay/DLQ), 2.3-M1, 2.5-B1 | One ADR session, three records | — |
 | ∥ | **2.10-N5, N6** backups + monitoring; **2.11-R1 → R2, R3** VPN, structured logging | Ops base before real data | Q-127 |
 | ∥ | **2.7-L1** loyalty ADR + **RFID hardware spike** | Starts early: hardware lead time | Q-103, Q-165 reader purchase |
