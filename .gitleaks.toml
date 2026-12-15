@@ -1,21 +1,17 @@
 # Secret scan settings (CI: gitleaks). Default rules, plus an allowlist for test-only fixture keys.
-# These two values are fake keys used only by access-service tests ("test-only-id-hash-key-32-bytes-long!" and
-# "0123456789abcdef..." in base64); real keys come from environment variables (MEMBERSHIP_ID_HASH_KEY, proof key).
+# One [allowlist] table, not [[allowlists]]: the CI action runs gitleaks 8.24.3, which ignores [[allowlists]] (D-414).
+# access-service test keys: "test-only-id-hash-key-32-bytes-long!" and "0123456789abcdef..." in base64; real keys come
+# from environment variables (MEMBERSHIP_ID_HASH_KEY, proof key). ERP_DEV/e2e/lib/totp.test.mjs: the RFC 6238
+# Appendix B public test key (D-412). None of these are secrets.
 [extend]
 useDefault = true
 
-[[allowlists]]
-description = "access-service test fixture keys (not secrets)"
+[allowlist]
+description = "Test-only fixture keys (not secrets)"
 regexTarget = "match"
 regexes = [
   '''dGVzdC1vbmx5LWlkLWhhc2gta2V5LTMyLWJ5dGVzLWxvbmch''',
   '''MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=''',
   '''0123456789abcdef0123456789abcdef''',   # the same value, base64-decoded (gitleaks decodes before matching)
-]
-
-[[allowlists]]
-description = "RFC 6238 Appendix B public test key used by ERP_DEV/e2e/lib/totp.test.mjs (not a secret, D-412)"
-regexTarget = "match"
-regexes = [
-  '''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''',   # base32 of "12345678901234567890", printed in the RFC
+  '''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''',   # base32 of "12345678901234567890", printed in RFC 6238 (D-412)
 ]
