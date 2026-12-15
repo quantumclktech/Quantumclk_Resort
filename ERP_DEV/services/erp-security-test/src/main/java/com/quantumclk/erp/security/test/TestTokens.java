@@ -13,6 +13,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Date;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -44,6 +45,14 @@ public final class TestTokens {
         Instant now = Instant.now();
         return new JWTClaimsSet.Builder().issuer(ISSUER).subject(sub).audience(audience).claim("azp", azp)
                 .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300)));
+    }
+
+    /**
+     * Adds the staff scope claims the staff-login Action sets from app_metadata.erp_scope (2.2-R3, D-422):
+     * a property code and department codes. Leave it out for a token without scope (D-424).
+     */
+    public static JWTClaimsSet.Builder scoped(JWTClaimsSet.Builder claims, String property, String... departments) {
+        return claims.claim(TokenRules.PROPERTY_CLAIM, property).claim(TokenRules.DEPARTMENTS_CLAIM, List.of(departments));
     }
 
     public static String sign(JWTClaimsSet claims, RSAKey key) {

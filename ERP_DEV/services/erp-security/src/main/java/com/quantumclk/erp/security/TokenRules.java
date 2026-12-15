@@ -28,6 +28,10 @@ public final class TokenRules {
     public static final String ROLES_CLAIM = "https://goldenhills/roles";
     /** Auth0 RBAC permissions of erp-api (token dialect access_token_authz). */
     public static final String PERMISSIONS_CLAIM = "permissions";
+    /** Property code of the staff member (D-422), added by staff-login from app_metadata.erp_scope (2.2-R3). */
+    public static final String PROPERTY_CLAIM = "https://goldenhills/property_id";
+    /** Department codes of the staff member (D-422), added by staff-login from app_metadata.erp_scope (2.2-R3). */
+    public static final String DEPARTMENTS_CLAIM = "https://goldenhills/departments";
     public static final Duration CLOCK_SKEW = Duration.ofSeconds(60);
 
     private TokenRules() { }
