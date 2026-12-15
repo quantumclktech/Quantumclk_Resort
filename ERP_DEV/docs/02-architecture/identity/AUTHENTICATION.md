@@ -53,6 +53,8 @@ Job roles are **Auth0 roles**, defined in `infra/auth0/tenant/tenant.yaml`. Perm
 
 In the ERP, an Admin can create **Sales Executives only**, and can change a role only to Sales Executive (D-138). The first Admin comes from the bootstrap (§4 step 6).
 
+**Every endpoint declares its check** (2.2-R2, D-421): `@PreAuthorize("hasAuthority('PERM_x')")`, or `@PreAuthorize("isAuthenticated()")` for a caller's own data, or `@PublicEndpoint(reason = …)`. The `EndpointRulesTest` in each service fails the build otherwise, and also on any role-name check. Public endpoints today: `POST /api/v1/portal/inquiries` only (anonymous website inquiries; gateway rate limit, honeypot, 24 h duplicate check). Own-data endpoints: `GET /api/v1/me`, `GET /api/v1/portal/membership/me`, `GET /api/v1/portal/me`, `GET /api/v1/portal/inquiries/me`.
+
 Authorization order in every service (Blueprint §11):
 1. No valid token → **401**.
 2. Permission missing → **403**.

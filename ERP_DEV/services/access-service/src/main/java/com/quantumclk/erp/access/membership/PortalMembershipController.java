@@ -1,5 +1,6 @@
 package com.quantumclk.erp.access.membership;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.quantumclk.erp.access.employee.AuditLog;
 import com.quantumclk.erp.access.employee.AuditLog.Actor;
 import com.quantumclk.erp.access.web.ApiException;
@@ -47,6 +48,7 @@ public class PortalMembershipController {
         this.audit = audit;
     }
 
+    @PreAuthorize("isAuthenticated()")   // own data of the signed-in caller; any valid token of this chain (D-421)
     @GetMapping("/api/v1/portal/membership/me")
     PortalMembership me(JwtAuthenticationToken auth) {
         // Our guest id, put in the website token by the Auth0 guest-login Action (D-378). The Auth0 sub ("sms|…",

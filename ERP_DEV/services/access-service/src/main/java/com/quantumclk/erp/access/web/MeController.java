@@ -1,5 +1,6 @@
 package com.quantumclk.erp.access.web;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.quantumclk.erp.access.employee.Employee;
 import com.quantumclk.erp.access.employee.EmployeeRepository;
 import org.springframework.security.core.GrantedAuthority;
@@ -30,6 +31,7 @@ public class MeController {
     /** employee is null when a signed-in user has no ERP record yet (e.g. created outside the ERP). */
     public record Me(Profile employee, List<String> roles, List<String> permissions, List<String> modules) { }
 
+    @PreAuthorize("isAuthenticated()")   // own data of the signed-in caller; any valid token of this chain (D-421)
     @GetMapping("/api/v1/me")
     Me me(JwtAuthenticationToken auth) {
         List<String> roles = strip(auth, "ROLE_");

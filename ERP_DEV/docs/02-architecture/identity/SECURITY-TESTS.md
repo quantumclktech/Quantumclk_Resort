@@ -3,7 +3,7 @@
 Every check in the [2.0 plan §11](../../03-phases/phase-2/2.0-identity-auth0-PLAN.md) maps to the automated test that proves it, a manual result, or the unit that will cover it. Keep this table current: a new security rule isn't done until it has a row here (D-406).
 
 How to run them:
-- Java services: `cd ERP_DEV/services/<service> && ./mvnw clean test`. Docker must be running (Testcontainers). Stop a running copy of the service by its port first (LESSONS L-9).
+- Java services: `cd ERP_DEV/services && ./mvnw -pl <service> -am clean verify` (with the shared `erp-security` library, 2.2-R2). Docker must be running (Testcontainers). Stop a running copy of the service by its port first (LESSONS L-9).
 - Auth0 tenant config and Actions: `cd ERP_DEV/infra/auth0 && npm test`.
 - Browser end to end (dev tenant, needs internet and the `E2E_*` values in `ERP_DEV/.env`): `cd ERP_DEV/e2e && npm run e2e` (2.0-I9a, D-402).
 
@@ -26,6 +26,9 @@ Legend: ✅ automated test · 🟡 gap, added in 2.0-I9a · 🌐 browser E2E (I9
 | Roles/permissions from the token; `/me` modules match | ✅ | access `MeEndpointTest.validTokenReturnsProfileRolesPermissionsAndModules`, `aSalesExecutiveSeesOnlyMemberships`; lead `auth0RolesAndPermissionsAreMapped` |
 | Missing permission → 403 | ✅ | lead `managerAndSalesExecutiveAreForbidden`; access `EmployeeOnboardingTest.onlyAdminsManageEmployees` |
 | Roles put into the token by the staff-login Action; no ERP role → no sign-in | ✅ | infra/auth0 `staff-login.test.mjs` |
+| Permission decides, not the role name (ADMIN without the permission → 403) | ✅ | lead `SalesLeadSecurityTest.theRoleNameAloneIsNotEnough`; access `MembershipTest` (summary, ADMIN without `memberships.report`); access `MeModulesTest` (menus from permissions, real bundles); web `App.test.tsx` "Sales Performance follows the leads.report permission" (2.2-R2, D-420) |
+| Every endpoint has `@PreAuthorize` or `@PublicEndpoint`; no `hasRole`/`hasAnyRole` in annotations or filter chains | ✅ | `EndpointRulesTest` in access, lead, guest, gateway (rules: erp-security-test `EndpointRules`, proven on bad examples in its own `EndpointRulesTest`) (2.2-R2, D-230, D-421) |
+| Every role permission exists on erp-api; Sales Performance permissions ADMIN-only; no role's permission list over 4 KB | ✅ | infra/auth0 `roles.test.mjs` (ADR-007 §7, D-420) |
 | Drift check flags a manual dashboard edit | ✅ | `npm run drift` in infra/auth0 (live; dev tenant: no drift 2026-12-11); logic in `tenant-rules.test.mjs` "drift: …" |
 
 ## 3. Staff lifecycle
