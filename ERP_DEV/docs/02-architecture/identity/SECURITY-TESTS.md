@@ -40,6 +40,7 @@ Legend: ✅ automated test · 🟡 gap, added in 2.0-I9a · 🌐 browser E2E (I9
 | Check | Status | Test |
 |---|---|---|
 | Create → invite email → set password → sign in | ✅ 🌐 | access `EmployeeOnboardingTest.adminOnboardsAnEmployeeEndToEnd`; e2e `staff.spec.ts` steps 2–3 |
+| Admin creates an employee with an extra department and the roster shows it (2.2-R3) | ✅ 🌐 | e2e `staff.spec.ts` step 2 ("Sales (main) · Membership"); web `Employees.test.tsx` "Departments (2.2-R3)" |
 | Deactivate blocks in Auth0, ends sessions, writes the gateway blocklist | ✅ | access `AccountManagementTest.deactivateBlocksInTheIdentityProviderEndsSessionsAndReactivateRestores`; `Auth0AdminTest.deactivationBlocksMarksDisabledAndEndsSessions` |
 | Blocklisted employee refused at once at the gateway | ✅ | gateway `StaffBlocklistTest.aBlocklistedEmployeeIsRefusedAtOnceAndOthersPass` |
 | Deactivate → the very next API call is 401 (whole chain, real Redis) | ✅ 🌐 | e2e `staff.spec.ts` "after Deactivate the open session is refused…" (a fresh sign-in is refused too) |
