@@ -39,9 +39,14 @@ public class EmployeeService {
 
     private static final Logger log = LoggerFactory.getLogger(EmployeeService.class);
 
-    /** pan: the normalised full PAN, or null (bootstrap ADMIN). Used only to mask and hash it; never stored or logged. */
+    /**
+     * pan: the normalised full PAN, or null (bootstrap ADMIN). Used only to mask and hash it; never stored or logged.
+     * property: the creating admin's property code (AssignmentService.callerProperty); primaryDepartment null = the
+     * role's default; departments = optional extra department codes (2.2-R3).
+     */
     public record CreateCommand(String firstName, String lastName, String email, String username, String mobile,
-                                JobRole jobRole, boolean whatsappOptIn, String pan) {
+                                JobRole jobRole, boolean whatsappOptIn, String pan, String property, String primaryDepartment,
+                                List<String> departments) {
         @Override public String toString() { return "CreateCommand[" + username + "]"; }
     }
 
@@ -55,10 +60,12 @@ public class EmployeeService {
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
     private final IdentityNumbers ids;
+    private final AssignmentService assignments;
 
     EmployeeService(EmployeeRepository employees, IdentityAdmin identity, InviteMailer invites, AuditLog audit, TransactionTemplate tx,
-                    JdbcTemplate jdbc, JsonMapper json, IdentityNumbers ids) {
+                    JdbcTemplate jdbc, JsonMapper json, IdentityNumbers ids, AssignmentService assignments) {
         this.ids = ids;
+        this.assignments = assignments;
         this.employees = employees;
         this.identity = identity;
         this.invites = invites;
@@ -74,9 +81,11 @@ public class EmployeeService {
         String panMasked = c.pan() == null ? null : IdentityNumbers.mask(IdentityNumbers.PAN, c.pan());
         // The request hash covers the PAN's keyed hash, not the PAN itself.
         String hash = sha256(json.writeValueAsString(new CreateCommand(c.firstName(), c.lastName(), c.email(), c.username(),
-                c.mobile(), c.jobRole(), c.whatsappOptIn(), panHash)));
+                c.mobile(), c.jobRole(), c.whatsappOptIn(), panHash, c.property(), c.primaryDepartment(), c.departments())));
         Result replay = replay(actor, idempotencyKey, hash);
         if (replay != null) return replay;
+        // 400 for an unknown, inactive or not-allowed department before anything is saved (2.2-R3 plan §3.4).
+        var departments = assignments.resolve(c.property(), c.primaryDepartment(), c.departments(), c.jobRole());
 
         UUID id = UUID.randomUUID();
         try {
@@ -88,6 +97,8 @@ public class EmployeeService {
                         c.jobRole().name(), c.whatsappOptIn(), panMasked, panHash, actor.idOrNil(), Instant.now());
                 employees.saveAndFlush(e);
                 audit.record(actor, "EMPLOYEE_CREATED", id, null, EmployeeView.of(e), null, true);
+                assignments.assignInitial(e, departments, actor);
+                employees.saveAndFlush(e);
             });
         } catch (DataIntegrityViolationException e) {
             Result again = replay(actor, idempotencyKey, hash);   // lost a race on the same key
@@ -96,7 +107,8 @@ public class EmployeeService {
         }
 
         provision(id, actor);
-        EmployeeView view = EmployeeView.of(employees.findById(id).orElseThrow());
+        assignments.pushScopeQuietly(id);   // the sync job retries if Auth0 is unavailable
+        EmployeeView view = assignments.withScope(EmployeeView.of(employees.findById(id).orElseThrow()));
         Result result = new Result(view, !"PENDING_PROVISIONING".equals(view.status()));
         jdbc.update("UPDATE idempotency_key SET response_json = ?::jsonb WHERE key = ? AND actor_id = ?",
                 json.writeValueAsString(result), idempotencyKey, actor.idOrNil());
@@ -182,11 +194,13 @@ public class EmployeeService {
         found.stream().filter(e -> "INVITED".equals(e.getStatus())).forEach(e -> {
             try { refreshStatus(e.getId(), Actor.SYNC_JOB); } catch (RuntimeException ex) { log.warn("Status refresh skipped: {}", ex.getMessage()); }
         });
-        return employees.findAll(spec, p).map(EmployeeView::of);
+        Page<Employee> page2 = employees.findAll(spec, p);
+        var scopes = assignments.scopesOf(page2.map(Employee::getId).getContent());
+        return page2.map(e -> EmployeeView.of(e).withScope(scopes.getOrDefault(e.getId(), AssignmentService.EmployeeScope.NONE)));
     }
 
     public EmployeeView get(UUID id) {
-        return employees.findById(id).map(EmployeeView::of)
+        return employees.findById(id).map(e -> EmployeeView.of(e).withScope(assignments.scopeOf(e.getId())))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Employee not found."));
     }
 
@@ -215,7 +229,9 @@ public class EmployeeService {
     private static CreateCommand normalise(CreateCommand c) {
         return new CreateCommand(c.firstName().strip(), c.lastName().strip(), c.email().strip().toLowerCase(),
                 c.username().strip().toLowerCase(), c.mobile().replaceAll("[\\s-]", ""), c.jobRole(), c.whatsappOptIn(),
-                c.pan() == null ? null : IdentityNumbers.normalise(IdentityNumbers.PAN, c.pan()));
+                c.pan() == null ? null : IdentityNumbers.normalise(IdentityNumbers.PAN, c.pan()), c.property(),
+                c.primaryDepartment() == null || c.primaryDepartment().isBlank() ? null : c.primaryDepartment().strip(),
+                c.departments() == null ? List.of() : c.departments().stream().filter(d -> d != null && !d.isBlank()).map(String::strip).toList());
     }
 
     static ApiException duplicate(DataIntegrityViolationException e) {

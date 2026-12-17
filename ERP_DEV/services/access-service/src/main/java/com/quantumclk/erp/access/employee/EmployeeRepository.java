@@ -27,6 +27,11 @@ public interface EmployeeRepository extends JpaRepository<Employee, UUID>, JpaSp
     @Query("select e from Employee e where e.id = :id")
     Optional<Employee> lockById(UUID id);
 
+    /** Linked employees whose departments changed after the last push to Auth0 (2.2-R3), oldest change first. */
+    @Query("select e.id from Employee e where e.idpSubject is not null and e.scopeChangedAt is not null"
+            + " and (e.scopeSyncedAt is null or e.scopeSyncedAt < e.scopeChangedAt) order by e.scopeChangedAt")
+    List<UUID> idsNeedingScopeSync(org.springframework.data.domain.Pageable page);
+
     @Query("select e.id from Employee e where e.status in :statuses order by e.updatedAt")
     List<UUID> idsWithStatus(Collection<String> statuses, org.springframework.data.domain.Pageable page);
 }

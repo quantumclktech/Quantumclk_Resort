@@ -20,6 +20,15 @@ public class ApiExceptionHandler {
                 400, CorrelationIdFilter.current(), Instant.now(), e.fields()));
     }
 
+    /**
+     * A record outside the caller's scope answers exactly like a missing lead (SalesLeadController: empty 404), so its
+     * existence is not leaked (2.2-R3 plan §3.3).
+     */
+    @ExceptionHandler(com.quantumclk.erp.security.OutOfScopeException.class)
+    ResponseEntity<Void> outOfScope(com.quantumclk.erp.security.OutOfScopeException e) {
+        return ResponseEntity.notFound().build();
+    }
+
     /** Broken JSON or a wrong value type (for example guestCount "two"). */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ApiError> unreadable(HttpMessageNotReadableException e) {

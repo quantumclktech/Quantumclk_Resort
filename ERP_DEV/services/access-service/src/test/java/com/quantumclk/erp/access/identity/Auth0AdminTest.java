@@ -147,6 +147,24 @@ class Auth0AdminTest {
     }
 
     @Test
+    void scopeIsCopiedToAppMetadataOnlyAsCodes() {   // 2.2-R3 plan §3.2, D-422
+        auth0.stubFor(patch(urlPathMatching("/api/v2/users/auth0(%7C|\\|)abc")).willReturn(okJson("{}")));
+
+        admin.setScope("auth0|abc", "GHR", List.of("SALES", "MEMBERSHIP"));
+
+        auth0.verify(1, patchRequestedFor(urlPathMatching("/api/v2/users/auth0(%7C|\\|)abc"))
+                .withHeader("Authorization", equalTo("Bearer mgmt-token"))
+                .withRequestBody(equalToJson("""
+                        {"app_metadata":{"erp_scope":{"property":"GHR","departments":["SALES","MEMBERSHIP"]}}}""")));
+    }
+
+    @Test
+    void aScopePushDuringAnOutageIsUnavailable() {
+        auth0.stubFor(patch(urlPathMatching("/api/v2/users/.+")).willReturn(aResponse().withStatus(503)));
+        assertThatThrownBy(() -> admin.setScope("auth0|abc", "GHR", List.of("SALES"))).isInstanceOf(IdentityAdmin.Unavailable.class);
+    }
+
+    @Test
     void roleChangeRemovesOtherJobRolesThenAddsTheNewOne() {
         auth0.stubFor(get(urlPathMatching("/api/v2/users/.+/roles")).willReturn(okJson("""
                 [{"id":"rol_M","name":"MANAGER"},{"id":"rol_X","name":"SOMETHING_ELSE"}]""")));

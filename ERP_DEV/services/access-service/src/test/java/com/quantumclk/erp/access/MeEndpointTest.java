@@ -64,6 +64,22 @@ class MeEndpointTest {
     }
 
     @Test
+    void scopeIsEchoedFromTheTokenNotTheDatabase() throws Exception {   // 2.2-R3 plan §3.5
+        String t = TestSupport.sign(com.quantumclk.erp.security.test.TestTokens.scoped(TestSupport.claims(ADMIN_SUB, List.of("ADMIN"),
+                List.of("employees.read")), "GHR", "ADMIN", "ACCOUNTS").build());
+        me(t).andExpect(status().isOk())
+                .andExpect(jsonPath("$.scope.property").value("GHR"))
+                .andExpect(jsonPath("$.scope.departments", contains("ADMIN", "ACCOUNTS")));
+    }
+
+    @Test
+    void aTokenWithoutScopeClaimsGivesAnEmptyScope() throws Exception {   // D-424: rollout, still signed in
+        me(admin()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.scope.property").value(nullValue()))
+                .andExpect(jsonPath("$.scope.departments").isEmpty());
+    }
+
+    @Test
     void adminWithLeadsPermissionDoesNotSeeLeadsModule() throws Exception {
         String t = TestSupport.sign(TestSupport.claims(ADMIN_SUB, List.of("ADMIN"),
                 List.of("employees.read", "employees.manage", "leads.read_team", "leads.report", "audit.read")).build());

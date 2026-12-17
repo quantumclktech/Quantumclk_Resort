@@ -42,6 +42,12 @@ public class ErrorHandler {
         return body(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "The request body is not valid JSON for this endpoint.");
     }
 
+    /** A record outside the caller's scope answers exactly like a missing one, so its existence is not leaked (2.2-R3). */
+    @ExceptionHandler(com.quantumclk.erp.security.OutOfScopeException.class)
+    ResponseEntity<ApiError> outOfScope(com.quantumclk.erp.security.OutOfScopeException e) {
+        return body(HttpStatus.NOT_FOUND, "NOT_FOUND", "Not found.");
+    }
+
     @ExceptionHandler(NoResourceFoundException.class)
     ResponseEntity<ApiError> notFound(NoResourceFoundException e) {
         return body(HttpStatus.NOT_FOUND, "NOT_FOUND", "Not found.");

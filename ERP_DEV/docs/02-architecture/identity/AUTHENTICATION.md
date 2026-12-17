@@ -55,6 +55,8 @@ In the ERP, an Admin can create **Sales Executives only**, and can change a role
 
 **Every endpoint declares its check** (2.2-R2, D-421): `@PreAuthorize("hasAuthority('PERM_x')")`, or `@PreAuthorize("isAuthenticated()")` for a caller's own data, or `@PublicEndpoint(reason = …)`. The `EndpointRulesTest` in each service fails the build otherwise, and also on any role-name check. Public endpoints today: `POST /api/v1/portal/inquiries` only (anonymous website inquiries; gateway rate limit, honeypot, 24 h duplicate check). Own-data endpoints: `GET /api/v1/me`, `GET /api/v1/portal/membership/me`, `GET /api/v1/portal/me`, `GET /api/v1/portal/inquiries/me`.
 
+**Scope (2.2-R3, D-422…D-425).** Where an employee works lives in access_db (`property`, `department`, `employee_assignment`, §9). access-service copies it to Auth0 `app_metadata.erp_scope = { "property": "GHR", "departments": ["SALES", …] }` (primary first) on create, on every department change, and from the sync job (every 5 min and ~1 min after start) for any employee whose `scope_changed_at` is newer than `scope_synced_at`. The staff-login Action puts it in the token as `https://goldenhills/property_id` (code) and `https://goldenhills/departments` (codes) (slice 4 of 2.2-R3). Services read scope **only from the token**, through `Scope` in `erp-security`; a record outside it throws `OutOfScopeException`, which every service answers exactly like "not found" (404). A token without scope claims (rollout, D-424) has an empty scope: it matches nothing.
+
 Authorization order in every service (Blueprint §11):
 1. No valid token → **401**.
 2. Permission missing → **403**.
@@ -207,9 +209,10 @@ The status sync job (every 5 minutes, `ACCOUNT_SYNC_INTERVAL`) reads Auth0 and a
 | **Reset OTP** (reason, step-up, not on yourself) | `POST …/{id}/reset-otp` | Lost phone: all authenticators removed in Auth0 and sessions ended; the next sign-in asks to enrol again (D-392) |
 | **Change role** (reason, step-up, `roles.assign`) | `PUT …/{id}/role` | Other job roles removed, the new one added, sessions ended, so the new permissions apply at the next sign-in |
 | **Retry provisioning** | `POST …/{id}/retry-provisioning` | For `PENDING_PROVISIONING` / `INVITE_EMAIL_FAILED` |
+| **Change departments** (reason, step-up; `roles.assign` if the role changes) | `PUT …/{id}/assignment` | Mover rule (D-226, D-425): the new main department must allow the job role, else the request carries the new role and the old one is removed in Auth0. Auth0 first (role, `erp_scope`), sessions ended, then the rows and audit; the new scope applies at the next sign-in. Not yet linked to Auth0: rows only, the sync job pushes later |
 
 **Guards (409):**
-- no self-deactivation and no removing your own ADMIN role;
+- no self-deactivation and no removing your own ADMIN role (also through a department change);
 - the last active ADMIN can't be deactivated or demoted (advisory lock);
 - a reason is required (400);
 - employees are never deleted, only deactivated (an Auth0 delete permission isn't even granted).

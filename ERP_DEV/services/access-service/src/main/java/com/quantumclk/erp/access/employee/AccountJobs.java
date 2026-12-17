@@ -28,8 +28,11 @@ public class AccountJobs {
     private final EmployeeRepository employees;
     private final JdbcTemplate jdbc;
     private final BootstrapAdmin bootstrap;
+    private final AssignmentService assignments;
 
-    AccountJobs(EmployeeService service, EmployeeRepository employees, JdbcTemplate jdbc, BootstrapAdmin bootstrap) {
+    AccountJobs(EmployeeService service, EmployeeRepository employees, JdbcTemplate jdbc, BootstrapAdmin bootstrap,
+                AssignmentService assignments) {
+        this.assignments = assignments;
         this.service = service;
         this.employees = employees;
         this.jdbc = jdbc;
@@ -49,6 +52,11 @@ public class AccountJobs {
         for (UUID id : employees.idsWithStatus(List.of("INVITED", "PASSWORD_SET", "INVITE_EXPIRED", "ACTIVE"), PageRequest.of(0, 200))) {
             run(() -> service.refreshStatus(id, Actor.SYNC_JOB));
         }
+        // Scope copy in Auth0 (2.2-R3 plan §3.2): every employee whose departments changed since the last push,
+        // including those backfilled by V8. Also runs ~1 min after start, so it is the "one-off startup job" too.
+        for (UUID id : employees.idsNeedingScopeSync(PageRequest.of(0, 50))) {
+            run(() -> assignments.pushScope(id));
+        }
         jdbc.update("DELETE FROM idempotency_key WHERE created_at < ?", Timestamp.from(Instant.now().minus(24, ChronoUnit.HOURS)));
     }
 
@@ -60,7 +68,8 @@ public class AccountJobs {
             // Same key on every restart, so a crash mid-way can't create the admin twice.
             UUID key = UUID.nameUUIDFromBytes(("bootstrap:" + bootstrap.email().toLowerCase()).getBytes(StandardCharsets.UTF_8));
             var r = service.create(new CreateCommand(bootstrap.firstName(), bootstrap.lastName(), bootstrap.email(),
-                    bootstrap.username(), bootstrap.mobile(), JobRole.ADMIN, false, null), Actor.BOOTSTRAP, key);
+                    bootstrap.username(), bootstrap.mobile(), JobRole.ADMIN, false, null, assignments.soleProperty(), null, List.of()),
+                    Actor.BOOTSTRAP, key);
             log.info("Bootstrap ADMIN {} is {}", r.employee().username(), r.employee().status());
         } catch (RuntimeException e) {
             log.error("Bootstrap ADMIN could not be created: {}", e.getMessage());

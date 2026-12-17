@@ -47,6 +47,7 @@ Design and test columns get filled in as increments are built. "TBD" means not b
 | REQ | Source | Design | Test |
 |---|---|---|---|
 | REQ-RBAC-001 | SOW §22 permission controls; SRS §11.1 | ADR-007 §1 (permissions only, `erp-security`, ArchUnit) | ✅ 2.2-R2: `EndpointRulesTest` in access/lead/guest/gateway (rules proven on bad examples in erp-security-test); erp-security `TokenRulesTest`/`AuthoritiesTest`/`SecurityErrorsTest`; `theRoleNameAloneIsNotEnough`, `MeModulesTest`; infra/auth0 `roles.test.mjs`; E2E 6/6 (2026-12-15) |
+| REQ-RBAC-014 | SOW §22 department-level control; 2.2-rbac-PLAN §6, §8; D-149, D-226 | 2.2-R3 (D-422…D-425): access_db V8 `property`/`department`/`employee_assignment`; Auth0 `app_metadata.erp_scope`; token claims `property_id`/`departments`; `Scope` in erp-security, out of scope → 404; mover rule | ✅ slices 1–3: erp-security `ScopeTest`; access `V8MigrationTest`, `AssignmentTest`, `MeEndpointTest` (scope), `OutOfScopeErrorTest` (access/guest/lead), `Auth0AdminTest` (setScope). Staff-login Action claims (slice 4), web (slice 5), live check (slice 6) TBD |
 | REQ-RBAC-002 | SOW §22 Super Admin; SRS §11.1 (delete only Owner/MD) | ADR-007 §3, §4 rule 4: ADMIN | exists; delete-only-ADMIN tests TBD (2.2-R8) |
 | REQ-RBAC-003 | SOW §22 Resort Manager; SRS §2, §5.1, §6 | ADR-007 §3, §6: MANAGER approvals | TBD (per module, 2.2-R8) |
 | REQ-RBAC-004 | SOW §22 Reception; SRS §5.1, §6 | ADR-007: RECEPTION | TBD (2.1-A5) |

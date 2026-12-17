@@ -242,7 +242,8 @@ class AccountManagementTest extends IdentityStack {
         IDP.signIn(sub);
         jobs.sync();   // ACTIVE: only a signed-in employee has an OTP app enrolled
         resetOtp(id, ADMIN_TOKEN, "{\"reason\":\"Lost phone\"}").andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
-        assertThat(IDP.calls.stream().filter(c -> c.endsWith(sub)).toList()).containsExactly("resetMfa:" + sub, "logout:" + sub);
+        // After create's scope push (2.2-R3): factors removed, then sessions ended.
+        assertThat(IDP.calls.stream().filter(c -> c.endsWith(sub)).toList()).containsExactly("setScope:" + sub, "resetMfa:" + sub, "logout:" + sub);
         var audit = jdbc.queryForMap("SELECT reason, outcome FROM audit_event WHERE entity_id = ?::uuid AND action = 'EMPLOYEE_OTP_RESET'", id);
         assertThat(audit).containsEntry("reason", "Lost phone").containsEntry("outcome", "SUCCESS");
         mvc.perform(get("/api/v1/admin/employees/" + id).header("Authorization", ADMIN_TOKEN)).andExpect(jsonPath("$.status").value("ACTIVE"));
@@ -269,7 +270,8 @@ class AccountManagementTest extends IdentityStack {
             resetOtp(id, ADMIN_TOKEN, "{\"reason\":\"x\"}").andExpect(status().isBadGateway()).andExpect(jsonPath("$.code").value("UPSTREAM_FAILED"));
         } finally { IDP.down = false; }
         String sub = idpSubject(id);
-        assertThat(IDP.calls.stream().filter(c -> c.endsWith(sub)).toList()).isEmpty();   // nothing reached Auth0
+        // nothing reached Auth0 beyond create's scope push (2.2-R3)
+        assertThat(IDP.calls.stream().filter(c -> c.endsWith(sub)).toList()).containsExactly("setScope:" + sub);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_event WHERE entity_id = ?::uuid AND action = 'EMPLOYEE_OTP_RESET'",
                 Integer.class, id)).isZero();
     }
@@ -281,7 +283,7 @@ class AccountManagementTest extends IdentityStack {
                 .contentType("application/json").content("{\"active\":false,\"reason\":\"Contract ended\"}")).andExpect(status().isOk());
         mvc.perform(get("/api/v1/admin/audit?entityId=" + id).header("Authorization", ADMIN_TOKEN))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.total").value(4))   // created, assignment (2.2-R3), invited, deactivated
                 .andExpect(jsonPath("$.items[0].action").value("EMPLOYEE_DEACTIVATED"))
                 .andExpect(jsonPath("$.items[0].reason").value("Contract ended"));
         mvc.perform(get("/api/v1/admin/audit").header("Authorization", token(List.of("MANAGER"), List.of("employees.read"))))

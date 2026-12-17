@@ -37,6 +37,12 @@ public interface IdentityAdmin {
     /** enabled=false blocks sign-in and token refresh at once (plus erp_status for the post-login Action). */
     void setEnabled(String userId, boolean enabled);
 
+    /**
+     * Copies where the employee works to {@code app_metadata.erp_scope = {property, departments}} (2.2-R3, D-422); the
+     * staff-login Action puts it in the token. Replaces the whole erp_scope object; access_db stays the source.
+     */
+    void setScope(String userId, String property, java.util.List<String> departments);
+
     /** Ends all of the user's sessions and revokes their refresh tokens. */
     void logout(String userId);
 
