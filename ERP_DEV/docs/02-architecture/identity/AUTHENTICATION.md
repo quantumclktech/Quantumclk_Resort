@@ -219,7 +219,9 @@ The status sync job (every 5 minutes, `ACCOUNT_SYNC_INTERVAL`) reads Auth0 and a
 
 ## 8. Admin view of employees
 The Employees page (Admin; Manager read-only) shows each employee's name, username, email, masked PAN, mobile, role and **account status** (§7, with the reason).
-- Buttons appear only where they can work: **Edit**, **Resend invite** (invite states), **Retry**, **Reset OTP** (linked and ACTIVE, never on your own row), **Deactivate** / **Activate**.
+- Under the role, each row shows the employee's **departments**, main one first (2.2-R3).
+- Buttons appear only where they can work: **Edit**, **Departments** (not on disabled rows: main department, extra departments, reason; says when the move changes the role and refuses moves the ERP can't make, D-425), **Resend invite** (invite states), **Retry**, **Reset OTP** (linked and ACTIVE, never on your own row), **Deactivate** / **Activate**.
+- **Add employee**: main department fixed to Sales (Sales Executives only, D-138), optional extra departments.
 - **Sales Performance** is the second tab (D-137).
 - **Audit log** (`audit.read`) lists who did what, when and why.
 

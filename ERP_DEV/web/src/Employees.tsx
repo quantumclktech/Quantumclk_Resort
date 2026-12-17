@@ -14,6 +14,28 @@ export interface Employee {
   whatsappOptIn?: boolean;
   /** Optimistic locking: sent back with an edit (D-391). */
   version?: number;
+  /** Where they work (2.2-R3): property code and department codes, main department first. */
+  property?: string | null;
+  departments?: string[] | null;
+}
+export interface Department { code: string; name: string }
+
+/**
+ * Mover rule (D-425), the same table as the server's AssignmentService: which job roles a main department allows.
+ * Departments not listed have no job role yet, so they can only be extra departments. The server decides; this only
+ * explains the choice before sending.
+ */
+const ROLES_FOR_MAIN: Record<string, string[]> = { ADMIN: ["ADMIN", "MANAGER"], SALES: ["SALES_EXECUTIVE"] };
+/** The only role the ERP can give (D-138). */
+const ASSIGNABLE_ROLE = "SALES_EXECUTIVE";
+
+/** What moving an employee with {@code role} to main department {@code main} needs: nothing, a new role, or it's not possible. */
+export function moveCheck(role: string, main: string, deptName: (c: string) => string): { newRole?: string; problem?: string } {
+  const allowed = ROLES_FOR_MAIN[main];
+  if (!allowed) return { problem: `No job role exists yet for ${deptName(main)}; add it as an extra department instead.` };
+  if (allowed.includes(role)) return {};
+  if (allowed.includes(ASSIGNABLE_ROLE)) return { newRole: ASSIGNABLE_ROLE };
+  return { problem: `${deptName(main)} as main department needs the ${allowed.map((r) => ROLE_LABELS[r] ?? r).join(" or ")} role, which the ERP can't give.` };
 }
 interface Page<T> { items: T[]; page: number; size: number; total: number }
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
@@ -75,6 +97,8 @@ export function Employees({ request, canManage, showPerformance = false, selfId 
 
 function Roster({ request, canManage, showPerformance, selfId }: { request: Request; canManage: boolean; showPerformance: boolean; selfId?: string }) {
   const [list, setList] = useState<Employee[] | null>(null);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [moving, setMoving] = useState<Employee | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Employee | null>(null);
@@ -84,6 +108,11 @@ function Roster({ request, canManage, showPerformance, selfId }: { request: Requ
     request<Page<Employee>>("/api/v1/admin/employees?size=100").then((p) => setList(p.items), (e: Error) => setError(e.message));
   }, [request]);
   useEffect(load, [load]);
+  // Department names for display and the pickers; without them codes are shown and the server's defaults apply.
+  useEffect(() => {
+    request<Department[]>("/api/v1/admin/departments").then((d) => setDepartments(Array.isArray(d) ? d : []), () => setDepartments([]));
+  }, [request]);
+  const deptName = (code: string) => departments.find((d) => d.code === code)?.name ?? code;
 
   async function act(path: string, init: RequestInit = { method: "POST" }, done?: string) {
     setError(null); setNotice(null);
@@ -120,7 +149,10 @@ function Roster({ request, canManage, showPerformance, selfId }: { request: Requ
 
   return (
     <>
-      {canManage && <AddEmployee request={request} onCreated={load} />}
+      {canManage && <AddEmployee request={request} onCreated={load} departments={departments} />}
+      {moving && <ChangeDepartments request={request} employee={moving} departments={departments} deptName={deptName}
+                                    onClose={() => setMoving(null)}
+                                    onSaved={(msg) => { setMoving(null); setNotice(msg); load(); }} />}
       {editing && <EditEmployee request={request} employee={editing} onClose={() => setEditing(null)}
                                 onSaved={() => { setEditing(null); load(); }} />}
 
@@ -183,6 +215,11 @@ function Roster({ request, canManage, showPerformance, selfId }: { request: Requ
                         <span className={`role-badge role-${e.jobRole.toLowerCase()}`}>
                           {ROLE_LABELS[e.jobRole] ?? e.jobRole}
                         </span>
+                        {e.departments && e.departments.length > 0 && (
+                          <span className="row-sub" aria-label={`Departments of ${e.firstName} ${e.lastName}`}>
+                            {e.departments.map((d, i) => i === 0 ? `${deptName(d)} (main)` : deptName(d)).join(" · ")}
+                          </span>
+                        )}
                       </td>
                       <td data-label="Account" title={e.statusReason ?? ""}>
                         <span className={`status-pill status-${statusKey}`}>
@@ -207,6 +244,11 @@ function Roster({ request, canManage, showPerformance, selfId }: { request: Requ
                         {canManage && (
                           <button className="btn-outline" aria-label={`Edit ${e.firstName} ${e.lastName}`} onClick={() => setEditing(e)}>
                             Edit
+                          </button>
+                        )}
+                        {canManage && e.status !== "DISABLED" && (
+                          <button className="btn-outline" aria-label={`Change departments for ${e.firstName} ${e.lastName}`} onClick={() => setMoving(e)}>
+                            Departments
                           </button>
                         )}
                         {canManage && e.identityLinked && e.status === "ACTIVE" && e.id !== selfId && (
@@ -320,8 +362,96 @@ function EditEmployee({ request, employee: e, onClose, onSaved }: { request: Req
   );
 }
 
-function AddEmployee({ request, onCreated }: { request: Request; onCreated: () => void }) {
+/**
+ * Change departments (2.2-R3 plan §3.4/§3.5, mover rule D-226/D-425). Like a role change it needs a reason and an OTP
+ * from the last 5 minutes; without one the app signs in again with the OTP and the admin repeats the change.
+ */
+function ChangeDepartments({ request, employee: e, departments, deptName, onClose, onSaved }:
+  { request: Request; employee: Employee; departments: Department[]; deptName: (c: string) => string; onClose: () => void; onSaved: (msg: string) => void }) {
+  const current = e.departments ?? [];
+  const [main, setMain] = useState(current[0] ?? "");
+  const [extras, setExtras] = useState<string[]>(current.slice(1));
+  const [reason, setReason] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const check = main ? moveCheck(e.jobRole, main, deptName) : { problem: "Choose the main department." };
+  const unchanged = main === current[0] && extras.filter((c) => c !== main).join() === current.slice(1).join();
+
+  async function save(ev: FormEvent) {
+    ev.preventDefault();
+    if (check.problem || !reason.trim()) return;
+    setBusy(true); setMessage(null);
+    try {
+      await request<Employee>(`/api/v1/admin/employees/${e.id}/assignment`, {
+        method: "PUT",
+        body: JSON.stringify({ primaryDepartment: main, departments: extras.filter((c) => c !== main), reason: reason.trim(),
+          ...(check.newRole ? { role: check.newRole } : {}) }),
+      });
+      onSaved(`Departments changed for ${e.firstName} ${e.lastName}. They have been signed out and get the change at their next sign-in.`);
+    } catch (err) {
+      setMessage((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mem-overlay" onClick={onClose}>
+      <aside className="mem-drawer" role="dialog" aria-modal="true" aria-label={`Change departments for ${e.firstName} ${e.lastName}`}
+             onClick={(ev) => ev.stopPropagation()}>
+        <div className="mem-drawer-head">
+          <div>
+            <span className="mem-tag-label">{e.username} · {ROLE_LABELS[e.jobRole] ?? e.jobRole}</span>
+            <h2><Users size={18} aria-hidden="true" /> Change departments</h2>
+          </div>
+          <button type="button" className="btn-outline" onClick={onClose} aria-label="Close"><X size={16} /></button>
+        </div>
+        <form onSubmit={(ev) => void save(ev)} aria-label="Change departments">
+          <label>Main department
+            <select value={main} onChange={(ev) => setMain(ev.target.value)}>
+              {!main && <option value="">Choose…</option>}
+              {departments.map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}
+            </select>
+          </label>
+          {check.problem && main && <small role="alert">{check.problem}</small>}
+          {check.newRole && (
+            <p className="smart-note" role="note">
+              Moving to {deptName(main)} changes the role to {ROLE_LABELS[check.newRole]}; the {ROLE_LABELS[e.jobRole] ?? e.jobRole} role is removed.
+            </p>
+          )}
+          <fieldset className="dept-picker">
+            <legend>Extra departments</legend>
+            <div className="dept-options">
+              {departments.filter((d) => d.code !== main).map((d) => (
+                <label key={d.code} className="checkbox-label">
+                  <input type="checkbox" checked={extras.includes(d.code)}
+                         onChange={(ev) => setExtras(ev.target.checked ? [...extras, d.code] : extras.filter((c) => c !== d.code))} />
+                  <span>{d.name}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label>Reason (kept in the audit log)
+            <textarea required value={reason} onChange={(ev) => setReason(ev.target.value)} rows={2} />
+          </label>
+          <small>They will be signed out; the new departments apply at their next sign-in. You may be asked for your OTP.</small>
+          {message && <p role="alert">{message}</p>}
+          <div className="mem-drawer-actions">
+            <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
+            <button type="submit" disabled={busy || !!check.problem || !reason.trim() || unchanged}>
+              {busy ? "Saving…" : "Save departments"}
+            </button>
+          </div>
+        </form>
+      </aside>
+    </div>
+  );
+}
+
+function AddEmployee({ request, onCreated, departments }: { request: Request; onCreated: () => void; departments: Department[] }) {
   const [form, setForm] = useState(EMPTY);
+  // 2.2-R3: a Sales Executive's main department is Sales (D-425); extra departments are optional.
+  const [extras, setExtras] = useState<string[]>([]);
   // One key per submission: a double click or network retry can't create the employee twice.
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -336,12 +466,13 @@ function AddEmployee({ request, onCreated }: { request: Request; onCreated: () =
     setBusy(true); setFields({}); setMessage(null);
     try {
       const e = await request<Employee>("/api/v1/admin/employees", {
-        method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify(form),
+        method: "POST", headers: { "Idempotency-Key": key },
+        body: JSON.stringify(departments.length ? { ...form, primaryDepartment: "SALES", departments: extras } : form),
       });
       setMessage(e.status === "INVITED"
         ? `${e.firstName} ${e.lastName} was invited. They will get an email to verify their address and set a password.`
         : `${e.firstName} ${e.lastName} was saved. ${e.statusReason ?? "Account setup will finish automatically."}`);
-      setForm(EMPTY); setKey(crypto.randomUUID()); onCreated();
+      setForm(EMPTY); setExtras([]); setKey(crypto.randomUUID()); onCreated();
     } catch (err) {
       if (err instanceof ApiError) {
         setFields((err.body as { fields?: Record<string, string> } | null)?.fields ?? {});
@@ -417,6 +548,24 @@ function AddEmployee({ request, onCreated }: { request: Request; onCreated: () =
           <span className="role-badge role-sales_executive">Sales executive</span>
           <small>Front desk, guest bookings &amp; enquiries. Only Sales Executive accounts can be created.</small>
         </div>
+
+        {departments.length > 0 && (
+          <fieldset className="dept-picker">
+            <legend>Departments</legend>
+            <small>Main department: <strong>{departments.find((d) => d.code === "SALES")?.name ?? "Sales"}</strong>. Extra departments (optional):</small>
+            <div className="dept-options">
+              {departments.filter((d) => d.code !== "SALES").map((d) => (
+                <label key={d.code} className="checkbox-label">
+                  <input type="checkbox" checked={extras.includes(d.code)}
+                         onChange={(ev) => setExtras(ev.target.checked ? [...extras, d.code] : extras.filter((c) => c !== d.code))} />
+                  <span>{d.name}</span>
+                </label>
+              ))}
+            </div>
+            {fields.departments && <small role="alert">{fields.departments}</small>}
+            {fields.primaryDepartment && <small role="alert">{fields.primaryDepartment}</small>}
+          </fieldset>
+        )}
 
         <div className="form-footer">
           <label className="checkbox-label">

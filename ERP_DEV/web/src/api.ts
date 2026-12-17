@@ -69,6 +69,8 @@ export interface Me {
   roles: string[];
   permissions: string[];
   modules: string[];
+  /** From the token (2.2-R3): property and department codes the backend enforces; empty until the token carries them. */
+  scope?: { property: string | null; departments: string[] };
 }
 
 export interface LeadRecord {

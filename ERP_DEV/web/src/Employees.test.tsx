@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { Employees, type Employee } from "./Employees";
+import { Employees, moveCheck, type Employee } from "./Employees";
 import { ApiError } from "./api";
 
 afterEach(cleanup);
@@ -72,7 +72,7 @@ describe("Employees", () => {
     expect(screen.getByText(/4th letter of a person's PAN is P/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add employee" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(paths.filter((p) => !p.includes("?"))).toHaveLength(0);   // nothing was POSTed
+    expect(paths.filter((p) => p === "/api/v1/admin/employees")).toHaveLength(0);   // nothing was POSTed
   });
 
   it("shows masked PAN in the roster", async () => {
@@ -218,5 +218,115 @@ describe("Employees tabs (Sales Admin)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "View leads for Ravi Kumar" }));
     expect(window.location.hash).toBe("#employees/performance/ravi.kumar");
     window.location.hash = "";
+  });
+});
+
+describe("Departments (2.2-R3)", () => {
+  const DEPTS = [{ code: "ACCOUNTS", name: "Accounts" }, { code: "ADMIN", name: "Administration" }, { code: "HOUSEKEEPING", name: "Housekeeping" },
+    { code: "MEMBERSHIP", name: "Membership" }, { code: "SALES", name: "Sales" }];
+  const name = (c: string) => DEPTS.find((d) => d.code === c)?.name ?? c;
+  const sales: Employee = { ...ravi, status: "ACTIVE", property: "GHR", departments: ["SALES", "MEMBERSHIP"] };
+  const gm: Employee = { ...ravi, id: "e9", firstName: "Gita", lastName: "Menon", username: "gita", jobRole: "MANAGER", status: "ACTIVE",
+    property: "GHR", departments: ["ADMIN"] };
+
+  it("moveCheck follows the mover rule table (D-425, D-138)", () => {
+    expect(moveCheck("SALES_EXECUTIVE", "SALES", name)).toEqual({});
+    expect(moveCheck("MANAGER", "SALES", name)).toEqual({ newRole: "SALES_EXECUTIVE" });
+    expect(moveCheck("SALES_EXECUTIVE", "ADMIN", name).problem).toMatch(/can't give/);
+    expect(moveCheck("SALES_EXECUTIVE", "HOUSEKEEPING", name).problem).toMatch(/No job role exists yet for Housekeeping/);
+  });
+
+  it("the roster shows departments with the main one first", async () => {
+    render(<Employees request={fakeRequest({
+      "/api/v1/admin/employees": () => ({ items: [sales], page: 0, size: 100, total: 1 }),
+      "/api/v1/admin/departments": () => DEPTS,
+    })} canManage />);
+    expect((await screen.findByLabelText("Departments of Ravi Kumar")).textContent).toBe("Sales (main) · Membership");
+  });
+
+  it("Add employee sends Sales as main department plus the ticked extras", async () => {
+    let sent: RequestInit | undefined;
+    render(<Employees request={fakeRequest({
+      "/api/v1/admin/employees?": () => ({ items: [], page: 0, size: 100, total: 0 }),
+      "/api/v1/admin/departments": () => DEPTS,
+      "/api/v1/admin/employees": (init) => { sent = init; return { ...ravi }; },
+    })} canManage />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Membership" }));
+    expect(screen.queryByRole("checkbox", { name: "Sales" })).toBeNull();   // Sales is the fixed main department
+    fill("First name", "Ravi"); fill("Last name", "Kumar"); fill("Email", "ravi@example.test");
+    fill("Username", "ravi.kumar"); fill("Mobile (e.g. +91 98765 43210)", "+91 98765 43210"); fill("PAN", "ABCPE1234F");
+    fireEvent.click(screen.getByRole("button", { name: "Add employee" }));
+    await screen.findByRole("status");
+    expect(JSON.parse(sent!.body as string)).toMatchObject({ primaryDepartment: "SALES", departments: ["MEMBERSHIP"] });
+  });
+
+  it("Add employee still works without the department list (server defaults)", async () => {
+    let sent: RequestInit | undefined;
+    render(<Employees request={fakeRequest({
+      "/api/v1/admin/employees?": () => ({ items: [], page: 0, size: 100, total: 0 }),
+      "/api/v1/admin/departments": () => { throw new Error("down"); },
+      "/api/v1/admin/employees": (init) => { sent = init; return { ...ravi }; },
+    })} canManage />);
+    fill("First name", "Ravi"); fill("Last name", "Kumar"); fill("Email", "ravi@example.test");
+    fill("Username", "ravi.kumar"); fill("Mobile (e.g. +91 98765 43210)", "+91 98765 43210"); fill("PAN", "ABCPE1234F");
+    fireEvent.click(screen.getByRole("button", { name: "Add employee" }));
+    await screen.findByRole("status");
+    expect(JSON.parse(sent!.body as string).primaryDepartment).toBeUndefined();
+  });
+
+  it("Change departments needs a reason and sends the new set", async () => {
+    let sent: { path: string; init?: RequestInit } | undefined;
+    const request = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.startsWith("/api/v1/admin/departments")) return DEPTS;
+      if (path.endsWith("/assignment")) { sent = { path, init }; return { ...sales, departments: ["SALES", "ACCOUNTS"] }; }
+      return { items: [sales], page: 0, size: 100, total: 1 };
+    }) as unknown as <T>(path: string, init?: RequestInit) => Promise<T>;
+    render(<Employees request={request} canManage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change departments for Ravi Kumar" }));
+    const dialog = screen.getByRole("dialog", { name: "Change departments for Ravi Kumar" });
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Membership" }));   // untick
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Accounts" }));
+    const save = within(dialog).getByRole("button", { name: "Save departments" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);   // no reason yet
+    fireEvent.change(within(dialog).getByLabelText("Reason (kept in the audit log)"), { target: { value: "Helps accounts" } });
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    expect((await screen.findByRole("status")).textContent).toContain("Departments changed for Ravi Kumar");
+    expect(sent!.path).toBe("/api/v1/admin/employees/e1/assignment");
+    expect(sent!.init!.method).toBe("PUT");
+    expect(JSON.parse(sent!.init!.body as string)).toEqual({ primaryDepartment: "SALES", departments: ["ACCOUNTS"], reason: "Helps accounts" });
+  });
+
+  it("moving a Manager to Sales says the role changes and sends it; impossible moves can't be saved", async () => {
+    let body: Record<string, unknown> | undefined;
+    const request = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.startsWith("/api/v1/admin/departments")) return DEPTS;
+      if (path.endsWith("/assignment")) { body = JSON.parse(init!.body as string); return gm; }
+      return { items: [gm], page: 0, size: 100, total: 1 };
+    }) as unknown as <T>(path: string, init?: RequestInit) => Promise<T>;
+    render(<Employees request={request} canManage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change departments for Gita Menon" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Reason (kept in the audit log)"), { target: { value: "Moves to sales" } });
+    const save = within(dialog).getByRole("button", { name: "Save departments" }) as HTMLButtonElement;
+
+    fireEvent.change(within(dialog).getByLabelText("Main department"), { target: { value: "HOUSEKEEPING" } });
+    expect(within(dialog).getByRole("alert").textContent).toMatch(/No job role exists yet for Housekeeping/);
+    expect(save.disabled).toBe(true);
+
+    fireEvent.change(within(dialog).getByLabelText("Main department"), { target: { value: "SALES" } });
+    expect(within(dialog).getByRole("note").textContent).toContain("changes the role to Sales executive");
+    fireEvent.click(save);
+    await screen.findByRole("status");
+    expect(body).toMatchObject({ primaryDepartment: "SALES", role: "SALES_EXECUTIVE", reason: "Moves to sales" });
+  });
+
+  it("read-only users (MANAGER) get no Departments button", async () => {
+    render(<Employees request={fakeRequest({
+      "/api/v1/admin/employees": () => ({ items: [sales], page: 0, size: 100, total: 1 }),
+      "/api/v1/admin/departments": () => DEPTS,
+    })} canManage={false} />);
+    await screen.findByText("ravi.kumar");
+    expect(screen.queryByRole("button", { name: /Change departments/ })).toBeNull();
   });
 });
