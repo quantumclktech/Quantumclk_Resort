@@ -66,9 +66,11 @@ test("the Admin adds a Sales Executive and the invite email names the role, with
   await form.getByRole("textbox", { name: "Username" }).fill(person.username);
   await form.getByRole("textbox", { name: /Mobile/ }).fill(person.mobile);
   await form.getByRole("textbox", { name: "PAN" }).fill(person.pan);
+  await form.getByRole("checkbox", { name: "Membership" }).check();   // 2.2-R3: an extra department; Sales is the main one
   const sentAfter = Date.now() - 5_000;
   await form.getByRole("button", { name: "Add employee" }).click();
   await expect(row(person.email)).toContainText(/Invited/i);
+  await expect(row(person.email)).toContainText("Sales (main) · Membership");
 
   const mail = await latestMail(person.email, sentAfter);
   expect(mail.subject).toBe("You've been added to the Golden Hills ERP");

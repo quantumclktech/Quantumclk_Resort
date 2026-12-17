@@ -29,12 +29,18 @@ Legend: ✅ automated test · 🟡 gap, added in 2.0-I9a · 🌐 browser E2E (I9
 | Permission decides, not the role name (ADMIN without the permission → 403) | ✅ | lead `SalesLeadSecurityTest.theRoleNameAloneIsNotEnough`; access `MembershipTest` (summary, ADMIN without `memberships.report`); access `MeModulesTest` (menus from permissions, real bundles); web `App.test.tsx` "Sales Performance follows the leads.report permission" (2.2-R2, D-420) |
 | Every endpoint has `@PreAuthorize` or `@PublicEndpoint`; no `hasRole`/`hasAnyRole` in annotations or filter chains | ✅ | `EndpointRulesTest` in access, lead, guest, gateway (rules: erp-security-test `EndpointRules`, proven on bad examples in its own `EndpointRulesTest`) (2.2-R2, D-230, D-421) |
 | Every role permission exists on erp-api; Sales Performance permissions ADMIN-only; no role's permission list over 4 KB | ✅ | infra/auth0 `roles.test.mjs` (ADR-007 §7, D-420) |
+| Scope read only from the token; missing or malformed claims = empty scope; out of scope → `OutOfScopeException` (2.2-R3) | ✅ | erp-security `ScopeTest`; access `MeEndpointTest.scopeIsEchoedFromTheTokenNotTheDatabase`, `aTokenWithoutScopeClaimsGivesAnEmptyScope` |
+| Out of scope answers like not found (404, same body), never 403 | ✅ | `OutOfScopeErrorTest` in access, guest, lead (2.2-R3) |
+| Department change: step-up OTP, reason, `employees.manage`; role part needs `roles.assign`, Sales Executive only; no own ADMIN removal; mover rule removes the old role; scope pushed and sessions ended; Auth0 down changes nothing | ✅ | access `AssignmentTest.*` (2.2-R3, D-425) |
+| Scope claims put in the token by the staff-login Action from `erp_scope` (access + ID token, also on refresh); none and sign-in allowed when absent or malformed; never for website logins; 9 departments < 200 B | ✅ | infra/auth0 `staff-login.test.mjs` (2.2-R3) |
+| Scope copied to Auth0 `app_metadata.erp_scope` (codes only); sync job pushes changed scopes once, retries after an outage | ✅ | access `Auth0AdminTest.scopeIsCopiedToAppMetadataOnlyAsCodes`, `AssignmentTest.theSyncJobPushesChangedScopesOnceAndRetriesAfterAnOutage` |
 | Drift check flags a manual dashboard edit | ✅ | `npm run drift` in infra/auth0 (live; dev tenant: no drift 2026-12-11); logic in `tenant-rules.test.mjs` "drift: …" |
 
 ## 3. Staff lifecycle
 | Check | Status | Test |
 |---|---|---|
 | Create → invite email → set password → sign in | ✅ 🌐 | access `EmployeeOnboardingTest.adminOnboardsAnEmployeeEndToEnd`; e2e `staff.spec.ts` steps 2–3 |
+| Admin creates an employee with an extra department and the roster shows it (2.2-R3) | ✅ 🌐 | e2e `staff.spec.ts` step 2 ("Sales (main) · Membership"); web `Employees.test.tsx` "Departments (2.2-R3)" |
 | Deactivate blocks in Auth0, ends sessions, writes the gateway blocklist | ✅ | access `AccountManagementTest.deactivateBlocksInTheIdentityProviderEndsSessionsAndReactivateRestores`; `Auth0AdminTest.deactivationBlocksMarksDisabledAndEndsSessions` |
 | Blocklisted employee refused at once at the gateway | ✅ | gateway `StaffBlocklistTest.aBlocklistedEmployeeIsRefusedAtOnceAndOthersPass` |
 | Deactivate → the very next API call is 401 (whole chain, real Redis) | ✅ 🌐 | e2e `staff.spec.ts` "after Deactivate the open session is refused…" (a fresh sign-in is refused too) |

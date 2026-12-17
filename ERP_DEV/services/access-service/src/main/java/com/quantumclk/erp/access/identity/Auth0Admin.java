@@ -138,6 +138,15 @@ public class Auth0Admin implements IdentityAdmin {
     }
 
     @Override
+    public void setScope(String userId, String property, List<String> departments) {
+        // Auth0 merges app_metadata at the top level only: erp_scope is replaced as a whole, erp_status is kept.
+        Map<String, Object> scope = Map.of("property", property, "departments", List.copyOf(departments));
+        call(() -> http.patch().uri(api + "/users/{id}", userId).headers(h -> h.setBearerAuth(token()))
+                .contentType(MediaType.APPLICATION_JSON).body(Map.of("app_metadata", Map.of("erp_scope", scope)))
+                .retrieve().toBodilessEntity());
+    }
+
+    @Override
     public void setEnabled(String userId, boolean enabled) {
         // erp_status lets the post-login Action refuse a disabled employee even if "blocked" were missed (D-366/I3).
         Map<String, Object> metadata = new HashMap<>();

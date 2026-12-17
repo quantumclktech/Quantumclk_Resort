@@ -29,6 +29,9 @@ public class Employee {
     private String status;
     @Column(name = "status_reason") private String statusReason;
     @Column(name = "invite_sent_at") private Instant inviteSentAt;
+    /** Last assignment change and last successful push of the scope to Auth0 (V8, 2.2-R3 plan §3.2). */
+    @Column(name = "scope_changed_at") private Instant scopeChangedAt;
+    @Column(name = "scope_synced_at") private Instant scopeSyncedAt;
     @Column(name = "created_by") private UUID createdBy;
     @Column(name = "updated_by") private UUID updatedBy;
     @Column(name = "created_at") private Instant createdAt;
@@ -65,7 +68,18 @@ public class Employee {
     /** A new set-password link went out; it expires 72 h from now (D-393). */
     public void inviteSent(Instant now) { this.inviteSentAt = now; }
 
+    /** Departments changed (2.2-R3): the scope must be pushed to Auth0 again. */
+    public void scopeChanged(UUID actor, Instant now) { this.scopeChangedAt = now; this.updatedBy = actor; this.updatedAt = now; }
+
+    /** Auth0 holds the scope as of {@code now}. */
+    public void scopeSynced(Instant now) { this.scopeSyncedAt = now; }
+
+    /** True when Auth0 may hold an older scope than access_db. */
+    public boolean scopeNeedsSync() { return scopeChangedAt != null && (scopeSyncedAt == null || scopeSyncedAt.isBefore(scopeChangedAt)); }
+
     public Instant getInviteSentAt() { return inviteSentAt; }
+    public Instant getScopeChangedAt() { return scopeChangedAt; }
+    public Instant getScopeSyncedAt() { return scopeSyncedAt; }
     String getPanHash() { return panHash; }
     public UUID getId() { return id; }
     public String getIdpSubject() { return idpSubject; }

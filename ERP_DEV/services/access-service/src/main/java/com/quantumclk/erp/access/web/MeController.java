@@ -1,5 +1,6 @@
 package com.quantumclk.erp.access.web;
 
+import com.quantumclk.erp.security.Scope;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.quantumclk.erp.access.employee.Employee;
 import com.quantumclk.erp.access.employee.EmployeeRepository;
@@ -28,8 +29,13 @@ public class MeController {
         }
     }
 
+    /** What the backend enforces: read from the token, not access_db (2.2-R3 plan §3.5). Empty when the token has no scope. */
+    public record MeScope(String property, List<String> departments) {
+        static MeScope of(Scope s) { return new MeScope(s.property(), List.copyOf(s.departments())); }
+    }
+
     /** employee is null when a signed-in user has no ERP record yet (e.g. created outside the ERP). */
-    public record Me(Profile employee, List<String> roles, List<String> permissions, List<String> modules) { }
+    public record Me(Profile employee, List<String> roles, List<String> permissions, List<String> modules, MeScope scope) { }
 
     @PreAuthorize("isAuthenticated()")   // own data of the signed-in caller; any valid token of this chain (D-421)
     @GetMapping("/api/v1/me")
@@ -37,7 +43,7 @@ public class MeController {
         List<String> roles = strip(auth, "ROLE_");
         List<String> permissions = strip(auth, "PERM_");
         Profile profile = employees.findByIdpSubject(auth.getToken().getSubject()).map(Profile::of).orElse(null);
-        return new Me(profile, roles, permissions, modules(roles, permissions));
+        return new Me(profile, roles, permissions, modules(roles, permissions), MeScope.of(Scope.of(auth.getToken())));
     }
 
     // Cosmetic only: the backend still checks every request (AUTHENTICATION §5 step 6).

@@ -46,7 +46,10 @@ public class EmployeeController {
             @NotBlank @Pattern(regexp = "^\\+[1-9][0-9 -]{7,18}$", message = "international format, e.g. +91 98765 43210") String mobile,
             JobRole jobRole,             // optional; a Sales Admin may only create Sales Executives (D-138)
             @NotBlank(message = "PAN is required.") @Size(max = 20) String pan,   // shape checked after normalising (D-139)
-            Boolean whatsappOptIn) { }   // optional, default false (Jackson 3 rejects a missing primitive)
+            Boolean whatsappOptIn,       // optional, default false (Jackson 3 rejects a missing primitive)
+            // 2.2-R3: main department code (optional: the role's default, SALES for a Sales Executive) and extra ones.
+            @Size(max = 30) String primaryDepartment,
+            @Size(max = 20) List<@Size(max = 30) String> departments) { }
 
     public record PageView<T>(List<T> items, int page, int size, long total) {
         static <T> PageView<T> of(Page<T> p) { return new PageView<>(p.getContent(), p.getNumber(), p.getSize(), p.getTotalElements()); }
@@ -64,13 +67,19 @@ public class EmployeeController {
     public record ReasonRequest(String reason) { }
     public record StatusRequest(@NotNull Boolean active, String reason) { }
     public record RoleRequest(@NotNull JobRole role, String reason) { }
+    /** 2.2-R3 plan §3.4: the full new set of departments; role only when the new main department needs another one. */
+    public record AssignmentRequest(@Size(max = 30) String primaryDepartment, @Size(max = 20) List<@Size(max = 30) String> departments,
+                                    JobRole role, String reason) { }
 
     private final EmployeeService service;
     private final AccountService accounts;
     private final EmployeeRepository employees;
     private final StepUp stepUp;
+    private final AssignmentService assignments;
 
-    EmployeeController(EmployeeService service, AccountService accounts, EmployeeRepository employees, StepUp stepUp) {
+    EmployeeController(EmployeeService service, AccountService accounts, EmployeeRepository employees, StepUp stepUp,
+                       AssignmentService assignments) {
+        this.assignments = assignments;
         this.service = service;
         this.accounts = accounts;
         this.employees = employees;
@@ -89,7 +98,8 @@ public class EmployeeController {
         String panProblem = IdentityNumbers.problem(IdentityNumbers.PAN, pan);
         if (panProblem != null) throw new FieldErrorsException(Map.of("pan", panProblem));
         var result = service.create(new CreateCommand(r.firstName(), r.lastName(), r.email(), r.username(), r.mobile(),
-                JobRole.SALES_EXECUTIVE, Boolean.TRUE.equals(r.whatsappOptIn()), pan), actor(auth, http), key);
+                JobRole.SALES_EXECUTIVE, Boolean.TRUE.equals(r.whatsappOptIn()), pan, assignments.callerProperty(auth.getToken()),
+                r.primaryDepartment(), r.departments()), actor(auth, http), key);
         // 201 when the identity account is set up; 202 when it is still pending (AUTHENTICATION §10 F1/F2).
         return ResponseEntity.status(result.provisioned() ? HttpStatus.CREATED : HttpStatus.ACCEPTED).body(result.employee());
     }
@@ -113,6 +123,7 @@ public class EmployeeController {
     EmployeeView retry(@PathVariable UUID id, JwtAuthenticationToken auth, HttpServletRequest http) {
         service.get(id); // 404 if unknown
         service.provision(id, actor(auth, http));
+        assignments.pushScopeQuietly(id);
         return service.get(id);
     }
 
@@ -125,15 +136,15 @@ public class EmployeeController {
             String panProblem = IdentityNumbers.problem(IdentityNumbers.PAN, pan);
             if (panProblem != null) throw new FieldErrorsException(Map.of("pan", panProblem));
         }
-        return accounts.edit(id, new AccountService.EditCommand(r.version(), r.firstName(), r.lastName(), r.mobile(),
-                r.whatsappOptIn(), pan), actor(auth, http));
+        return assignments.withScope(accounts.edit(id, new AccountService.EditCommand(r.version(), r.firstName(), r.lastName(), r.mobile(),
+                r.whatsappOptIn(), pan), actor(auth, http)));
     }
 
     @org.springframework.web.bind.annotation.PatchMapping("/{id}/status")
     @PreAuthorize("hasAuthority('PERM_employees.manage')")
     EmployeeView status(@PathVariable UUID id, @Valid @RequestBody StatusRequest r, JwtAuthenticationToken auth, HttpServletRequest http) {
         stepUp.require(auth.getToken());   // risky: needs an OTP from the last 5 minutes (D-191)
-        return accounts.setActive(id, r.active(), r.reason(), actor(auth, http));
+        return assignments.withScope(accounts.setActive(id, r.active(), r.reason(), actor(auth, http)));
     }
 
     @PostMapping("/{id}/reset-otp")
@@ -141,13 +152,13 @@ public class EmployeeController {
     EmployeeView resetOtp(@PathVariable UUID id, @RequestBody(required = false) ReasonRequest r, JwtAuthenticationToken auth,
                           HttpServletRequest http) {
         stepUp.require(auth.getToken());   // risky: needs an OTP from the last 5 minutes (D-191, D-392)
-        return accounts.resetOtp(id, r == null ? null : r.reason(), actor(auth, http));
+        return assignments.withScope(accounts.resetOtp(id, r == null ? null : r.reason(), actor(auth, http)));
     }
 
     @PostMapping("/{id}/resend-invite")
     @PreAuthorize("hasAuthority('PERM_employees.manage')")
     EmployeeView resend(@PathVariable UUID id, JwtAuthenticationToken auth, HttpServletRequest http) {
-        return accounts.resendInvite(id, actor(auth, http));
+        return assignments.withScope(accounts.resendInvite(id, actor(auth, http)));
     }
 
     @org.springframework.web.bind.annotation.PutMapping("/{id}/role")
@@ -157,7 +168,20 @@ public class EmployeeController {
         if (r.role() != JobRole.SALES_EXECUTIVE)
             throw new ApiException(HttpStatus.FORBIDDEN, "ROLE_NOT_ALLOWED", "Employees can only be given the Sales Executive role.");
         stepUp.require(auth.getToken());   // risky: needs an OTP from the last 5 minutes (D-191)
-        return accounts.changeRole(id, r.role(), r.reason(), actor(auth, http));
+        return assignments.withScope(accounts.changeRole(id, r.role(), r.reason(), actor(auth, http)));
+    }
+
+    /**
+     * Change departments (2.2-R3 plan §3.4, mover rule D-226/D-425). Risky like a role change: step-up OTP (D-191, plan
+     * §9 point 4). A role change inside it also needs roles.assign, checked in the service.
+     */
+    @org.springframework.web.bind.annotation.PutMapping("/{id}/assignment")
+    @PreAuthorize("hasAuthority('PERM_employees.manage')")
+    EmployeeView assignment(@PathVariable UUID id, @Valid @RequestBody AssignmentRequest r, JwtAuthenticationToken auth, HttpServletRequest http) {
+        stepUp.require(auth.getToken());
+        boolean mayAssignRoles = auth.getAuthorities().stream().anyMatch(a -> "PERM_roles.assign".equals(a.getAuthority()));
+        return assignments.change(id, new AssignmentService.ChangeCommand(r.primaryDepartment(), r.departments(), r.role(), r.reason()),
+                actor(auth, http), mayAssignRoles, assignments.callerProperty(auth.getToken()));
     }
 
     /** The acting employee (ERP id + username for created_by/updated_by and the audit); unknown subjects keep their sub. */

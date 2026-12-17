@@ -10,6 +10,10 @@
  *   5. asks for the OTP per role: ADMIN every login; MANAGER and SALES_EXECUTIVE on a new device or after 7 days.
  *      Sales Executives use the authenticator app until the WhatsApp phone factor exists (2.0-I6, D-366).
  *      A step-up sign-in (the ERP asks with acr_values multi-factor, D-191) always asks for the OTP, remembered or not;
+ *   5b. puts where the employee works into both tokens (2.2-R3, D-422): https://goldenhills/property_id (code) and
+ *      https://goldenhills/departments (codes, primary first), copied from app_metadata.erp_scope, which access-service
+ *      keeps in step with access_db. No or malformed erp_scope = no scope claims, and the login still works during the
+ *      rollout (D-424); services treat that as "no scope". Set on refresh too, so a refreshed token keeps them;
  *   6. puts https://goldenhills/mfa_time (epoch seconds) into the access token when this sign-in includes an OTP, so
  *      access-service can check "OTP in the last 5 minutes" for risky actions. Auth0 keeps amr/auth_time out of
  *      access tokens (found by the 2.0-I9a browser test, Q-211); a refresh never gets the claim.
@@ -20,6 +24,11 @@ const STAFF_APP = "erp-web";
 const STAFF_CONNECTION = "staff-db";
 const ROLES_CLAIM = "https://goldenhills/roles";
 const MFA_TIME_CLAIM = "https://goldenhills/mfa_time";
+const PROPERTY_CLAIM = "https://goldenhills/property_id";
+const DEPARTMENTS_CLAIM = "https://goldenhills/departments";
+/** Same shapes as access_db V8 (property.code, department.code). */
+const PROPERTY_CODE = /^[A-Z][A-Z0-9_]{1,19}$/;
+const DEPARTMENT_CODE = /^[A-Z][A-Z0-9_]{1,29}$/;
 /** What the ERP sends for a step-up sign-in (web/src/auth.ts stepUp). */
 const MFA_ACR = "http://schemas.openid.net/pape/policies/2007/06/multi-factor";
 /** ERP job roles known to this tenant (2.2 adds more through tenant.yaml). */
@@ -55,6 +64,15 @@ exports.onExecutePostLogin = async (event, api) => {
 
   api.accessToken.setCustomClaim(ROLES_CLAIM, roles);
   api.idToken.setCustomClaim(ROLES_CLAIM, roles);
+
+  const scope = metadata.erp_scope;
+  if (scope && typeof scope.property === "string" && PROPERTY_CODE.test(scope.property) && Array.isArray(scope.departments)) {
+    const departments = [...new Set(scope.departments.filter((d) => typeof d === "string" && DEPARTMENT_CODE.test(d)))];
+    for (const token of [api.accessToken, api.idToken]) {
+      token.setCustomClaim(PROPERTY_CLAIM, scope.property);
+      token.setCustomClaim(DEPARTMENTS_CLAIM, departments);
+    }
+  }
 
   const rule = MFA_RULES.find((r) => roles.includes(r.role));
   const transaction = event.transaction || {};

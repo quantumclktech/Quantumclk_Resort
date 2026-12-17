@@ -10,12 +10,14 @@ public class FakeIdentity implements IdentityAdmin {
     public final Map<String, UserState> users = new ConcurrentHashMap<>();
     public final Map<String, List<String>> roles = new ConcurrentHashMap<>();
     public final Map<String, String> names = new ConcurrentHashMap<>();
+    /** app_metadata.erp_scope per user: property then department codes, as pushed (2.2-R3). */
+    public final Map<String, List<String>> scopes = new ConcurrentHashMap<>();
     public final List<String> loggedOut = Collections.synchronizedList(new ArrayList<>());
     /** Order of the reset/logout calls, e.g. "resetMfa:auth0|…", "logout:auth0|…". */
     public final List<String> calls = Collections.synchronizedList(new ArrayList<>());
     public volatile boolean down;
 
-    public void reset() { users.clear(); roles.clear(); names.clear(); loggedOut.clear(); calls.clear(); down = false; }
+    public void reset() { users.clear(); roles.clear(); names.clear(); scopes.clear(); loggedOut.clear(); calls.clear(); down = false; }
 
     /** The employee signs in for the first time (Auth0 would count the login). */
     public void signIn(String id) {
@@ -56,6 +58,11 @@ public class FakeIdentity implements IdentityAdmin {
         check();
         UserState u = users.get(userId);
         users.put(userId, new UserState(u.id(), u.email(), enabled, u.emailVerified(), u.loginsCount(), u.lastPasswordReset()));
+    }
+    @Override public void setScope(String userId, String property, List<String> departments) {
+        check();
+        List<String> v = new ArrayList<>(); v.add(property); v.addAll(departments);
+        scopes.put(userId, v); calls.add("setScope:" + userId);
     }
     @Override public void logout(String userId) { check(); loggedOut.add(userId); calls.add("logout:" + userId); }
     @Override public void resetMfa(String userId) { check(); calls.add("resetMfa:" + userId); }

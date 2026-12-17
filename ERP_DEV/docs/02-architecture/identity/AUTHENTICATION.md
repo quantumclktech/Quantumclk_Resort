@@ -55,6 +55,8 @@ In the ERP, an Admin can create **Sales Executives only**, and can change a role
 
 **Every endpoint declares its check** (2.2-R2, D-421): `@PreAuthorize("hasAuthority('PERM_x')")`, or `@PreAuthorize("isAuthenticated()")` for a caller's own data, or `@PublicEndpoint(reason = …)`. The `EndpointRulesTest` in each service fails the build otherwise, and also on any role-name check. Public endpoints today: `POST /api/v1/portal/inquiries` only (anonymous website inquiries; gateway rate limit, honeypot, 24 h duplicate check). Own-data endpoints: `GET /api/v1/me`, `GET /api/v1/portal/membership/me`, `GET /api/v1/portal/me`, `GET /api/v1/portal/inquiries/me`.
 
+**Scope (2.2-R3, D-422…D-425).** Where an employee works lives in access_db (`property`, `department`, `employee_assignment`, §9). access-service copies it to Auth0 `app_metadata.erp_scope = { "property": "GHR", "departments": ["SALES", …] }` (primary first) on create, on every department change, and from the sync job (every 5 min and ~1 min after start) for any employee whose `scope_changed_at` is newer than `scope_synced_at`. The staff-login Action puts it in the access and ID tokens as `https://goldenhills/property_id` (code) and `https://goldenhills/departments` (codes), also on refresh (2.2-R3 slice 4; tests in infra/auth0 `staff-login.test.mjs`). A changed scope reaches the token at the next sign-in or refresh; a department change also ends the sessions. Services read scope **only from the token**, through `Scope` in `erp-security`; a record outside it throws `OutOfScopeException`, which every service answers exactly like "not found" (404). A token without scope claims (rollout, D-424) has an empty scope: it matches nothing.
+
 Authorization order in every service (Blueprint §11):
 1. No valid token → **401**.
 2. Permission missing → **403**.
@@ -124,7 +126,7 @@ sequenceDiagram
   E->>W: /erp/ → card "Sales Admin" or "Sales Executive"
   W->>Z: /authorize (erp-web, code + PKCE, audience erp-api, login_hint)
   E->>Z: email → password → 6-digit code (if the role/device rule asks)
-  Z->>Z: Action staff-login: staff connection? not disabled? has an ERP role? → roles + OTP rule + mfa_time
+  Z->>Z: Action staff-login: staff connection? not disabled? has an ERP role? → roles + scope (property_id, departments) + OTP rule + mfa_time
   Z-->>W: code → tokens (access 5 min, rotating refresh, ID)
   W->>G: GET /api/v1/me (Bearer)
   G->>G: signature (JWKS), iss, exp, aud=erp-api, azp=erp-web, blocklist
@@ -207,16 +209,19 @@ The status sync job (every 5 minutes, `ACCOUNT_SYNC_INTERVAL`) reads Auth0 and a
 | **Reset OTP** (reason, step-up, not on yourself) | `POST …/{id}/reset-otp` | Lost phone: all authenticators removed in Auth0 and sessions ended; the next sign-in asks to enrol again (D-392) |
 | **Change role** (reason, step-up, `roles.assign`) | `PUT …/{id}/role` | Other job roles removed, the new one added, sessions ended, so the new permissions apply at the next sign-in |
 | **Retry provisioning** | `POST …/{id}/retry-provisioning` | For `PENDING_PROVISIONING` / `INVITE_EMAIL_FAILED` |
+| **Change departments** (reason, step-up; `roles.assign` if the role changes) | `PUT …/{id}/assignment` | Mover rule (D-226, D-425): the new main department must allow the job role, else the request carries the new role and the old one is removed in Auth0. Auth0 first (role, `erp_scope`), sessions ended, then the rows and audit; the new scope applies at the next sign-in. Not yet linked to Auth0: rows only, the sync job pushes later |
 
 **Guards (409):**
-- no self-deactivation and no removing your own ADMIN role;
+- no self-deactivation and no removing your own ADMIN role (also through a department change);
 - the last active ADMIN can't be deactivated or demoted (advisory lock);
 - a reason is required (400);
 - employees are never deleted, only deactivated (an Auth0 delete permission isn't even granted).
 
 ## 8. Admin view of employees
 The Employees page (Admin; Manager read-only) shows each employee's name, username, email, masked PAN, mobile, role and **account status** (§7, with the reason).
-- Buttons appear only where they can work: **Edit**, **Resend invite** (invite states), **Retry**, **Reset OTP** (linked and ACTIVE, never on your own row), **Deactivate** / **Activate**.
+- Under the role, each row shows the employee's **departments**, main one first (2.2-R3).
+- Buttons appear only where they can work: **Edit**, **Departments** (not on disabled rows: main department, extra departments, reason; says when the move changes the role and refuses moves the ERP can't make, D-425), **Resend invite** (invite states), **Retry**, **Reset OTP** (linked and ACTIVE, never on your own row), **Deactivate** / **Activate**.
+- **Add employee**: main department fixed to Sales (Sales Executives only, D-138), optional extra departments.
 - **Sales Performance** is the second tab (D-137).
 - **Audit log** (`audit.read`) lists who did what, when and why.
 
@@ -228,7 +233,17 @@ employee
   pan_masked, pan_hash (keyed hash, unique)             -- D-139; never the full PAN
   job_role ADMIN | MANAGER | SALES_EXECUTIVE             -- copy for display; authorization always reads the token
   whatsapp_opt_in, status (§7), status_reason, invite_sent_at (V6)
+  scope_changed_at, scope_synced_at (V8)               -- last assignment change / last push of the scope to Auth0
   created_by, updated_by, created_at, updated_at, version (optimistic lock)
+property             -- V8 (2.2-R3, D-422): one row today, GHR "Golden Hills Resort", fixed id 00000000-0000-4000-8000-000000000001
+  id, code (unique, what the token carries), name, status ACTIVE | INACTIVE
+department           -- V8: 9 placeholder codes until Q-053 (D-423): FRONT_OFFICE, RESERVATIONS, HOUSEKEEPING, MAINTENANCE,
+                     --     ACCOUNTS, MEMBERSHIP, SALES, SPA, ADMIN. No DINING / HR until those add-ons are confirmed.
+  id, property_id, code (unique per property), name, status
+employee_assignment  -- V8: where an employee works
+  employee_id, property_id, department_id, is_primary, assigned_by (null = SYSTEM_*), assigned_at
+  unique (employee, department); at most one primary per employee; department must be in the same property (composite FK)
+  V8 backfill: ADMIN and MANAGER → ADMIN, SALES_EXECUTIVE → SALES (primary), audited as EMPLOYEE_ASSIGNMENT_CHANGED by SYSTEM_MIGRATION
 audit_event   -- append-only (trigger refuses UPDATE/DELETE/TRUNCATE)
 idempotency_key
 ```

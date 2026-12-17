@@ -959,6 +959,10 @@ td.is-empty { color: var(--muted); }
 
 /* ---------- Employees → Sales Performance (D-137) ---------- */
 .role-fixed { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin: 0.5rem 0 1rem; }
+/* 2.2-R3 departments: picker on Add employee and in the Change departments drawer */
+.dept-picker { border: 1px solid var(--border, #e2e8f0); border-radius: 10px; padding: 0.75rem 1rem; margin: 0 0 1rem; }
+.dept-picker legend { font-weight: 600; font-size: 14px; padding: 0 0.25rem; }
+.dept-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0 1rem; }
 .role-fixed small { color: var(--muted); }
 
 .perf-toolbar { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }

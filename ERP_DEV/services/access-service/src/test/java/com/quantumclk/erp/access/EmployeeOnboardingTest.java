@@ -72,7 +72,7 @@ class EmployeeOnboardingTest extends IdentityStack {
 
         // Audit trail (REQ-IAM-012)
         assertThat(jdbc.queryForList("SELECT action FROM audit_event WHERE entity_id = ?::uuid ORDER BY occurred_at", String.class, id))
-                .containsExactly("EMPLOYEE_CREATED", "EMPLOYEE_INVITED", "EMPLOYEE_STATUS_SYNCED");
+                .containsExactly("EMPLOYEE_CREATED", "EMPLOYEE_ASSIGNMENT_CHANGED", "EMPLOYEE_INVITED", "EMPLOYEE_STATUS_SYNCED");
     }
 
     @Test

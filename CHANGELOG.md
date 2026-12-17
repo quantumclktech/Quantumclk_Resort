@@ -9,9 +9,16 @@ All notable changes to the Golden Hills Resort ERP. Format: [Keep a Changelog](h
 - **Shared security library** (2.2-R2, D-419): `ERP_DEV/services/erp-security` (token rules, authorities, 401/403 bodies, `@PublicEndpoint`) and `erp-security-test` (test tokens, ArchUnit endpoint rules); `ERP_DEV/services/pom.xml` builds a service with it (`./mvnw -pl <service> -am verify`).
 - Auth0 `erp-api` permissions `leads.report` and `memberships.report` (ADMIN only until SALES_ADMIN, D-420).
 - Build rules in every service: each endpoint has a permission check or is marked public; no role-name checks (D-421).
+- **Departments and scope** (2.2-R3, D-422…D-426; SOW §22 department-level control):
+  - access_db Flyway V8: `property` (GHR), 9 placeholder departments (until Q-053), `employee_assignment`; existing employees backfilled (ADMIN/MANAGER → ADMIN, SALES_EXECUTIVE → SALES).
+  - `PUT /api/v1/admin/employees/{id}/assignment` (reason + step-up OTP; mover rule: a main department that needs another role must carry it, the old role is removed, sessions end) and `GET /api/v1/admin/departments`; create takes optional `primaryDepartment` / `departments`.
+  - Auth0: access-service copies the scope to `app_metadata.erp_scope`; the staff-login Action puts `https://goldenhills/property_id` and `…/departments` in the staff tokens; `/api/v1/me` returns `scope`.
+  - `Scope` helper in erp-security; a record outside the caller's scope answers 404 in access, guest and lead services.
+  - Web: departments in the Employees roster, extra departments on Add employee, a Departments drawer.
 
 ### Changed
 - Sales Performance, the membership summary, the `/me` menu and the web Sales Performance tab check permissions instead of the `ADMIN` role name (D-420). Same access and menus for ADMIN, MANAGER and SALES_EXECUTIVE.
+- Every employee API response now includes `property` and `departments`; creating an employee writes an extra `EMPLOYEE_ASSIGNMENT_CHANGED` audit event (2.2-R3).
 - CI builds each Java module from `ERP_DEV/services` with `-am` and has an `erp-security` job; run scripts install the library before `spring-boot:run`.
 
 ## [0.2.0] - 2026-12-02
