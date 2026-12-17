@@ -22,6 +22,9 @@
 | **Refresh token** | Longer-lived token used to get new access tokens; rotated on every use |
 | **Required action** | (Keycloak era) a step forced before login. On Auth0: MFA enrolment at the first sign-in |
 | **Sales Executive / SALES_EXECUTIVE** | Staff role that works leads (CR-001) |
-| **Scope (record scope)** | Which records a user may see even when they hold a permission (e.g. own leads only) |
+| **Scope (record scope)** | Which records a user may see even when they hold a permission (e.g. own leads only). For staff it comes from the token: `https://goldenhills/property_id` and `https://goldenhills/departments`, read by `Scope` in erp-security; a record outside it answers 404 (2.2-R3, D-422) |
+| **Property** | One resort in access_db (`property`); today only `GHR`, Golden Hills Resort (D-149) |
+| **Department** | A unit of a property (FRONT_OFFICE, HOUSEKEEPING, SALES …); codes travel in the staff token; placeholders until Q-053 (D-423) |
+| **Employee assignment** | A department an employee works in; one primary, optional extras (access_db `employee_assignment`, 2.2-R3) |
 | **SLA (claim SLA)** | Deadline for claiming a new lead (proposed 5 min, later increment) |
 | **SSO session** | The Auth0 login session behind the tokens; ends on logout, idle timeout or max lifespan |

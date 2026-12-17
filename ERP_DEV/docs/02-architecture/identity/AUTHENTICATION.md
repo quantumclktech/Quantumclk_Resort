@@ -228,7 +228,17 @@ employee
   pan_masked, pan_hash (keyed hash, unique)             -- D-139; never the full PAN
   job_role ADMIN | MANAGER | SALES_EXECUTIVE             -- copy for display; authorization always reads the token
   whatsapp_opt_in, status (§7), status_reason, invite_sent_at (V6)
+  scope_changed_at, scope_synced_at (V8)               -- last assignment change / last push of the scope to Auth0
   created_by, updated_by, created_at, updated_at, version (optimistic lock)
+property             -- V8 (2.2-R3, D-422): one row today, GHR "Golden Hills Resort", fixed id 00000000-0000-4000-8000-000000000001
+  id, code (unique, what the token carries), name, status ACTIVE | INACTIVE
+department           -- V8: 9 placeholder codes until Q-053 (D-423): FRONT_OFFICE, RESERVATIONS, HOUSEKEEPING, MAINTENANCE,
+                     --     ACCOUNTS, MEMBERSHIP, SALES, SPA, ADMIN. No DINING / HR until those add-ons are confirmed.
+  id, property_id, code (unique per property), name, status
+employee_assignment  -- V8: where an employee works
+  employee_id, property_id, department_id, is_primary, assigned_by (null = SYSTEM_*), assigned_at
+  unique (employee, department); at most one primary per employee; department must be in the same property (composite FK)
+  V8 backfill: ADMIN and MANAGER → ADMIN, SALES_EXECUTIVE → SALES (primary), audited as EMPLOYEE_ASSIGNMENT_CHANGED by SYSTEM_MIGRATION
 audit_event   -- append-only (trigger refuses UPDATE/DELETE/TRUNCATE)
 idempotency_key
 ```
