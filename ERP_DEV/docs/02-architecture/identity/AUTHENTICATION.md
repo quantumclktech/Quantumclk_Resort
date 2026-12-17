@@ -55,7 +55,7 @@ In the ERP, an Admin can create **Sales Executives only**, and can change a role
 
 **Every endpoint declares its check** (2.2-R2, D-421): `@PreAuthorize("hasAuthority('PERM_x')")`, or `@PreAuthorize("isAuthenticated()")` for a caller's own data, or `@PublicEndpoint(reason = …)`. The `EndpointRulesTest` in each service fails the build otherwise, and also on any role-name check. Public endpoints today: `POST /api/v1/portal/inquiries` only (anonymous website inquiries; gateway rate limit, honeypot, 24 h duplicate check). Own-data endpoints: `GET /api/v1/me`, `GET /api/v1/portal/membership/me`, `GET /api/v1/portal/me`, `GET /api/v1/portal/inquiries/me`.
 
-**Scope (2.2-R3, D-422…D-425).** Where an employee works lives in access_db (`property`, `department`, `employee_assignment`, §9). access-service copies it to Auth0 `app_metadata.erp_scope = { "property": "GHR", "departments": ["SALES", …] }` (primary first) on create, on every department change, and from the sync job (every 5 min and ~1 min after start) for any employee whose `scope_changed_at` is newer than `scope_synced_at`. The staff-login Action puts it in the token as `https://goldenhills/property_id` (code) and `https://goldenhills/departments` (codes) (slice 4 of 2.2-R3). Services read scope **only from the token**, through `Scope` in `erp-security`; a record outside it throws `OutOfScopeException`, which every service answers exactly like "not found" (404). A token without scope claims (rollout, D-424) has an empty scope: it matches nothing.
+**Scope (2.2-R3, D-422…D-425).** Where an employee works lives in access_db (`property`, `department`, `employee_assignment`, §9). access-service copies it to Auth0 `app_metadata.erp_scope = { "property": "GHR", "departments": ["SALES", …] }` (primary first) on create, on every department change, and from the sync job (every 5 min and ~1 min after start) for any employee whose `scope_changed_at` is newer than `scope_synced_at`. The staff-login Action puts it in the access and ID tokens as `https://goldenhills/property_id` (code) and `https://goldenhills/departments` (codes), also on refresh (2.2-R3 slice 4; tests in infra/auth0 `staff-login.test.mjs`). A changed scope reaches the token at the next sign-in or refresh; a department change also ends the sessions. Services read scope **only from the token**, through `Scope` in `erp-security`; a record outside it throws `OutOfScopeException`, which every service answers exactly like "not found" (404). A token without scope claims (rollout, D-424) has an empty scope: it matches nothing.
 
 Authorization order in every service (Blueprint §11):
 1. No valid token → **401**.
@@ -126,7 +126,7 @@ sequenceDiagram
   E->>W: /erp/ → card "Sales Admin" or "Sales Executive"
   W->>Z: /authorize (erp-web, code + PKCE, audience erp-api, login_hint)
   E->>Z: email → password → 6-digit code (if the role/device rule asks)
-  Z->>Z: Action staff-login: staff connection? not disabled? has an ERP role? → roles + OTP rule + mfa_time
+  Z->>Z: Action staff-login: staff connection? not disabled? has an ERP role? → roles + scope (property_id, departments) + OTP rule + mfa_time
   Z-->>W: code → tokens (access 5 min, rotating refresh, ID)
   W->>G: GET /api/v1/me (Bearer)
   G->>G: signature (JWKS), iss, exp, aud=erp-api, azp=erp-web, blocklist

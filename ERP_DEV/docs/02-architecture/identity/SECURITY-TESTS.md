@@ -32,6 +32,7 @@ Legend: ✅ automated test · 🟡 gap, added in 2.0-I9a · 🌐 browser E2E (I9
 | Scope read only from the token; missing or malformed claims = empty scope; out of scope → `OutOfScopeException` (2.2-R3) | ✅ | erp-security `ScopeTest`; access `MeEndpointTest.scopeIsEchoedFromTheTokenNotTheDatabase`, `aTokenWithoutScopeClaimsGivesAnEmptyScope` |
 | Out of scope answers like not found (404, same body), never 403 | ✅ | `OutOfScopeErrorTest` in access, guest, lead (2.2-R3) |
 | Department change: step-up OTP, reason, `employees.manage`; role part needs `roles.assign`, Sales Executive only; no own ADMIN removal; mover rule removes the old role; scope pushed and sessions ended; Auth0 down changes nothing | ✅ | access `AssignmentTest.*` (2.2-R3, D-425) |
+| Scope claims put in the token by the staff-login Action from `erp_scope` (access + ID token, also on refresh); none and sign-in allowed when absent or malformed; never for website logins; 9 departments < 200 B | ✅ | infra/auth0 `staff-login.test.mjs` (2.2-R3) |
 | Scope copied to Auth0 `app_metadata.erp_scope` (codes only); sync job pushes changed scopes once, retries after an outage | ✅ | access `Auth0AdminTest.scopeIsCopiedToAppMetadataOnlyAsCodes`, `AssignmentTest.theSyncJobPushesChangedScopesOnceAndRetriesAfterAnOutage` |
 | Drift check flags a manual dashboard edit | ✅ | `npm run drift` in infra/auth0 (live; dev tenant: no drift 2026-12-11); logic in `tenant-rules.test.mjs` "drift: …" |
 

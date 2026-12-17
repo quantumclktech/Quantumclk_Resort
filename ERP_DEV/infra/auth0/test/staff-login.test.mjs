@@ -139,3 +139,64 @@ test("website logins never get the OTP time", async () => {
   const r = await run(event({ client: "guest-web", connection: "sms" }));
   assert.equal(r.accessClaims[MFA_TIME], undefined);
 });
+
+// ---- Scope claims (2.2-R3 plan §3.2, D-422, D-424) -------------------------------------------------------------------
+const PROPERTY = "https://goldenhills/property_id";
+const DEPARTMENTS = "https://goldenhills/departments";
+const SCOPE = { erp_scope: { property: "GHR", departments: ["SALES", "MEMBERSHIP"] } };
+
+test("the scope from app_metadata.erp_scope goes into the access and ID token as codes", async () => {
+  const r = await run(event({ roles: ["SALES_EXECUTIVE"], appMetadata: SCOPE }));
+  assert.equal(r.denied, null);
+  assert.equal(r.accessClaims[PROPERTY], "GHR");
+  assert.deepEqual(r.accessClaims[DEPARTMENTS], ["SALES", "MEMBERSHIP"]);
+  assert.equal(r.idClaims[PROPERTY], "GHR");
+  assert.deepEqual(r.idClaims[DEPARTMENTS], ["SALES", "MEMBERSHIP"]);
+});
+
+test("an account without erp_scope still signs in, with no scope claims (rollout, D-424)", async () => {
+  const r = await run(event({ roles: ["ADMIN"] }));
+  assert.equal(r.denied, null);
+  assert.deepEqual(r.accessClaims[ROLES], ["ADMIN"]);
+  assert.equal(r.accessClaims[PROPERTY], undefined);
+  assert.equal(r.accessClaims[DEPARTMENTS], undefined);
+});
+
+test("a malformed erp_scope gives no scope claims, and bad department codes are dropped", async () => {
+  for (const erp_scope of [null, "GHR", { property: 7, departments: ["SALES"] }, { property: "ghr lower", departments: ["SALES"] },
+    { property: "GHR", departments: "SALES" }]) {
+    const r = await run(event({ roles: ["MANAGER"], appMetadata: { erp_scope } }));
+    assert.equal(r.denied, null, JSON.stringify(erp_scope));
+    assert.equal(r.accessClaims[PROPERTY], undefined, JSON.stringify(erp_scope));
+    assert.equal(r.accessClaims[DEPARTMENTS], undefined, JSON.stringify(erp_scope));
+  }
+  const mixed = await run(event({ roles: ["MANAGER"], appMetadata: { erp_scope: { property: "GHR", departments: ["ADMIN", 3, "x y", "ADMIN", "SPA"] } } }));
+  assert.equal(mixed.accessClaims[PROPERTY], "GHR");
+  assert.deepEqual(mixed.accessClaims[DEPARTMENTS], ["ADMIN", "SPA"]);
+});
+
+test("a token refresh keeps the scope claims", async () => {
+  const r = await run(event({ roles: ["ADMIN"], appMetadata: SCOPE, protocol: "oauth2-refresh-token" }));
+  assert.equal(r.accessClaims[PROPERTY], "GHR");
+  assert.deepEqual(r.accessClaims[DEPARTMENTS], ["SALES", "MEMBERSHIP"]);
+});
+
+test("a disabled employee or one without a role gets no scope claims", async () => {
+  const disabled = await run(event({ roles: ["SALES_EXECUTIVE"], appMetadata: { ...SCOPE, erp_status: "DISABLED" } }));
+  assert.equal(disabled.accessClaims[PROPERTY], undefined);
+  const noRole = await run(event({ roles: [], appMetadata: SCOPE }));
+  assert.equal(noRole.accessClaims[PROPERTY], undefined);
+});
+
+test("website logins never get staff scope claims", async () => {
+  const r = await run(event({ client: "guest-web", connection: "sms", appMetadata: SCOPE }));
+  assert.equal(r.accessClaims[PROPERTY], undefined);
+  assert.equal(r.idClaims[DEPARTMENTS], undefined);
+});
+
+test("all nine departments stay small in the token (ADR-007 §7 token-size check)", async () => {
+  const all = ["FRONT_OFFICE", "RESERVATIONS", "HOUSEKEEPING", "MAINTENANCE", "ACCOUNTS", "MEMBERSHIP", "SALES", "SPA", "ADMIN"];
+  const r = await run(event({ roles: ["ADMIN"], appMetadata: { erp_scope: { property: "GHR", departments: all } } }));
+  const bytes = Buffer.byteLength(JSON.stringify({ [PROPERTY]: r.accessClaims[PROPERTY], [DEPARTMENTS]: r.accessClaims[DEPARTMENTS] }));
+  assert.ok(bytes < 200, `scope claims are ${bytes} bytes`);
+});
