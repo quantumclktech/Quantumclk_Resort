@@ -17,6 +17,7 @@
 | **JWKS** | The identity provider's (Auth0's) published public keys; services use them to check token signatures |
 | **Lead** | A sales opportunity created from an inquiry; it is not a booking |
 | **Outbox** | Table where an event is saved in the same DB transaction as the business change, then published to Kafka |
+| **Permission catalogue** | The one list of staff permissions (`erp-security` `erp/permission-catalog.json`, 2.2-R4). Each permission has its module, SOW §22 control and a status: ENFORCED (an endpoint checks it), MENU (only opens a menu entry), RESERVED (granted, feature not built yet). The same file holds the menu rules behind `/me` `modules`. The build checks it against the code and `tenant.yaml` |
 | **PKCE** | Proof Key for Code Exchange; protects the browser login code flow |
 | **Realm** | (Keycloak era, removed in 2.0-I8a) an isolated user space. On Auth0: separate connections and APIs for staff and guests |
 | **Refresh token** | Longer-lived token used to get new access tokens; rotated on every use |
