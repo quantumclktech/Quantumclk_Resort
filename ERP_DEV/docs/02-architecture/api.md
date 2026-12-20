@@ -81,7 +81,7 @@ Gateway routes: `/api/v1/portal/auth/**` → guest-service, `/api/v1/portal/inqu
 
 | Method & path | Permission | Purpose |
 |---|---|---|
-| `GET /api/v1/me` | any authenticated employee | Own profile + roles + permissions + permitted modules + `scope: { property, departments[] }` read from the token's `https://goldenhills/property_id` / `…/departments` claims (2.2-R3; `{ property: null, departments: [] }` when the token has none) |
+| `GET /api/v1/me` | any authenticated employee | Own profile + roles + permissions + permitted modules (from the permission catalogue's menu rules, 2.2-R4; `[]` when none) + `scope: { property, departments[] }` read from the token's `https://goldenhills/property_id` / `…/departments` claims (2.2-R3; `{ property: null, departments: [] }` when the token has none) |
 | `GET /api/v1/admin/employees?status=&role=&q=` | `employees.read` | List with live account status |
 | `GET /api/v1/admin/employees/{id}` | `employees.read` | Detail. Every employee response (list, detail, create and each action) carries `property` (code) and `departments` (codes, primary first) from access_db (2.2-R3) |
 | `GET /api/v1/admin/departments` | `employees.read` | `[{ code, name }]`: active departments of the caller's property, by name (for the employee form; 2.2-R3) |

@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -93,7 +94,10 @@ class MeEndpointTest {
                 List.of("leads.read_queue")).build());
         me(t).andExpect(status().isOk())
                 .andExpect(jsonPath("$.employee").value(nullValue()))
-                .andExpect(jsonPath("$.modules", contains("dashboard", "leads")));
+                // 2.2-R4 (plan §3.3, D-429): modules come from the permission catalogue. leads.read_queue is RESERVED
+                // (no screen yet) and opens no module, so this made-up permission set, which no role has, gets no
+                // menu (was [dashboard, leads]); the web app shows its "no ERP screens yet" page.
+                .andExpect(jsonPath("$.modules", empty()));
     }
 
     @Test

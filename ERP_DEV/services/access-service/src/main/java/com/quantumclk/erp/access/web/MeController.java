@@ -1,5 +1,6 @@
 package com.quantumclk.erp.access.web;
 
+import com.quantumclk.erp.security.PermissionCatalog;
 import com.quantumclk.erp.security.Scope;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.quantumclk.erp.access.employee.Employee;
@@ -9,7 +10,6 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -47,21 +47,11 @@ public class MeController {
     }
 
     // Cosmetic only: the backend still checks every request (AUTHENTICATION §5 step 6).
+    // The menu rules live in the permission catalogue (erp-security erp/permission-catalog.json, 2.2-R4, D-429):
+    // dashboard and leads are hidden for Sales Performance holders (D-137), a Sales Executive gets memberships only
+    // (D-135). Decided from permissions, never role names (ADR-007, D-420); roles stay a parameter so tests can show it.
     static List<String> modules(List<String> roles, List<String> permissions) {
-        // A Sales Executive's ERP is their Loyalty Membership work only; the web app shows it as their "Dashboard"
-        // (owner decision D-135, 2026-11-16). Leads come back here when increment 2 builds that screen.
-        // Decided from permissions, never role names (ADR-007, D-420): registers memberships but can't see all of them
-        // = a Sales Executive.
-        if (permissions.contains("memberships.register") && !permissions.contains("memberships.read_all")) return List.of("memberships");
-        // Sales Performance holders (today ADMIN) have no Dashboard and no Leads tab: executive lead performance lives
-        // inside Employees (D-137), so Employees opens first.
-        boolean admin = permissions.contains("leads.report");
-        List<String> m = new ArrayList<>(admin ? List.of() : List.of("dashboard"));
-        if (permissions.contains("employees.read")) m.add("employees");
-        if (!admin && (permissions.contains("leads.read_queue") || permissions.contains("leads.read_team"))) m.add("leads");
-        if (permissions.contains("memberships.register") || permissions.contains("memberships.read_all")) m.add("memberships");
-        if (permissions.contains("audit.read")) m.add("audit");
-        return m;
+        return PermissionCatalog.load().modulesFor(permissions);
     }
 
     private static List<String> strip(JwtAuthenticationToken auth, String prefix) {
