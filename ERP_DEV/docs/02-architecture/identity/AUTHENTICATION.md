@@ -56,7 +56,7 @@ SALES_ADMIN and MEMBERSHIP exist in Auth0 from 2.2-R5 slice 1; the ERP can give 
 
 `guests.provision` on `erp-api` is held only by the **access-service machine app**, for its calls to guest-service.
 
-In the ERP, an Admin can create **Sales Executives only**, and can change a role only to Sales Executive (D-138). The first Admin comes from the bootstrap (§4 step 6).
+In the ERP (2.2-R5, D-433), an Admin (`employees.manage` + `roles.assign`) can create and give **Sales Executive, Sales Admin and Membership**; a role change stays inside the main department (D-425), otherwise departments and role change together. A Sales Admin (`employees.manage_sales`) creates and manages **Sales Executives only** (403 "You can manage Sales Executives only.") and changes no roles or departments. ADMIN and MANAGER are never given from the ERP until R6 (D-222); the first Admin comes from the bootstrap (§4 step 6).
 
 **Every endpoint declares its check** (2.2-R2, D-421): `@PreAuthorize("hasAuthority('PERM_x')")`, or `@PreAuthorize("isAuthenticated()")` for a caller's own data, or `@PublicEndpoint(reason = …)`. The `EndpointRulesTest` in each service fails the build otherwise, and also on any role-name check. Public endpoints today: `POST /api/v1/portal/inquiries` only (anonymous website inquiries; gateway rate limit, honeypot, 24 h duplicate check). Own-data endpoints: `GET /api/v1/me`, `GET /api/v1/portal/membership/me`, `GET /api/v1/portal/me`, `GET /api/v1/portal/inquiries/me`.
 

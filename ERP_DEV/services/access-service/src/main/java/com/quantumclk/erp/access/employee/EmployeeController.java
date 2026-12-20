@@ -87,18 +87,23 @@ public class EmployeeController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_employees.manage')")
+    @PreAuthorize("hasAnyAuthority('PERM_employees.manage', 'PERM_employees.manage_sales')")
     ResponseEntity<EmployeeView> create(@Valid @RequestBody CreateRequest r, @RequestHeader("Idempotency-Key") UUID key,
                                         JwtAuthenticationToken auth, HttpServletRequest http) {
-        // D-138: staff created through the API are Sales Executives only. The bootstrap ADMIN goes through the
-        // service directly (AccountJobs), not this endpoint.
-        if (r.jobRole() != null && r.jobRole() != JobRole.SALES_EXECUTIVE)
-            throw new FieldErrorsException(Map.of("jobRole", "Only Sales Executive accounts can be created."));
+        // D-433: the ERP creates Sales Executives, Sales Admins and Membership staff only; ADMIN and MANAGER come from the
+        // bootstrap (AccountJobs) or Auth0. A Sales Admin (manage_sales) creates Sales Executives only; the other two
+        // roles need roles.assign.
+        JobRole role = r.jobRole() == null ? JobRole.SALES_EXECUTIVE : r.jobRole();
+        if (role != JobRole.SALES_EXECUTIVE && !holds(auth, "employees.manage")) throw salesExecutivesOnly();
+        if (!JobRole.GIVEN_FROM_ERP.contains(role))
+            throw new FieldErrorsException(Map.of("jobRole", "Only Sales Executive, Sales Admin or Membership accounts can be created."));
+        if (role != JobRole.SALES_EXECUTIVE && !holds(auth, "roles.assign"))
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "You do not have permission to do this.");
         String pan = IdentityNumbers.normalise(IdentityNumbers.PAN, r.pan());
         String panProblem = IdentityNumbers.problem(IdentityNumbers.PAN, pan);
         if (panProblem != null) throw new FieldErrorsException(Map.of("pan", panProblem));
         var result = service.create(new CreateCommand(r.firstName(), r.lastName(), r.email(), r.username(), r.mobile(),
-                JobRole.SALES_EXECUTIVE, Boolean.TRUE.equals(r.whatsappOptIn()), pan, assignments.callerProperty(auth.getToken()),
+                role, Boolean.TRUE.equals(r.whatsappOptIn()), pan, assignments.callerProperty(auth.getToken()),
                 r.primaryDepartment(), r.departments()), actor(auth, http), key);
         // 201 when the identity account is set up; 202 when it is still pending (AUTHENTICATION §10 F1/F2).
         return ResponseEntity.status(result.provisioned() ? HttpStatus.CREATED : HttpStatus.ACCEPTED).body(result.employee());
@@ -119,17 +124,18 @@ public class EmployeeController {
     }
 
     @PostMapping("/{id}/retry-provisioning")
-    @PreAuthorize("hasAuthority('PERM_employees.manage')")
+    @PreAuthorize("hasAnyAuthority('PERM_employees.manage', 'PERM_employees.manage_sales')")
     EmployeeView retry(@PathVariable UUID id, JwtAuthenticationToken auth, HttpServletRequest http) {
-        service.get(id); // 404 if unknown
+        requireManageable(auth, id);   // also 404 if unknown
         service.provision(id, actor(auth, http));
         assignments.pushScopeQuietly(id);
         return service.get(id);
     }
 
     @org.springframework.web.bind.annotation.PatchMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_employees.manage')")
+    @PreAuthorize("hasAnyAuthority('PERM_employees.manage', 'PERM_employees.manage_sales')")
     EmployeeView edit(@PathVariable UUID id, @Valid @RequestBody EditRequest r, JwtAuthenticationToken auth, HttpServletRequest http) {
+        requireManageable(auth, id);
         String pan = null;
         if (r.pan() != null) {
             pan = IdentityNumbers.normalise(IdentityNumbers.PAN, r.pan());
@@ -141,32 +147,36 @@ public class EmployeeController {
     }
 
     @org.springframework.web.bind.annotation.PatchMapping("/{id}/status")
-    @PreAuthorize("hasAuthority('PERM_employees.manage')")
+    @PreAuthorize("hasAnyAuthority('PERM_employees.manage', 'PERM_employees.manage_sales')")
     EmployeeView status(@PathVariable UUID id, @Valid @RequestBody StatusRequest r, JwtAuthenticationToken auth, HttpServletRequest http) {
+        requireManageable(auth, id);
         stepUp.require(auth.getToken());   // risky: needs an OTP from the last 5 minutes (D-191)
         return assignments.withScope(accounts.setActive(id, r.active(), r.reason(), actor(auth, http)));
     }
 
     @PostMapping("/{id}/reset-otp")
-    @PreAuthorize("hasAuthority('PERM_employees.manage')")
+    @PreAuthorize("hasAnyAuthority('PERM_employees.manage', 'PERM_employees.manage_sales')")
     EmployeeView resetOtp(@PathVariable UUID id, @RequestBody(required = false) ReasonRequest r, JwtAuthenticationToken auth,
                           HttpServletRequest http) {
+        requireManageable(auth, id);
         stepUp.require(auth.getToken());   // risky: needs an OTP from the last 5 minutes (D-191, D-392)
         return assignments.withScope(accounts.resetOtp(id, r == null ? null : r.reason(), actor(auth, http)));
     }
 
     @PostMapping("/{id}/resend-invite")
-    @PreAuthorize("hasAuthority('PERM_employees.manage')")
+    @PreAuthorize("hasAnyAuthority('PERM_employees.manage', 'PERM_employees.manage_sales')")
     EmployeeView resend(@PathVariable UUID id, JwtAuthenticationToken auth, HttpServletRequest http) {
+        requireManageable(auth, id);
         return assignments.withScope(accounts.resendInvite(id, actor(auth, http)));
     }
 
     @org.springframework.web.bind.annotation.PutMapping("/{id}/role")
     @PreAuthorize("hasAuthority('PERM_roles.assign')")
     EmployeeView role(@PathVariable UUID id, @Valid @RequestBody RoleRequest r, JwtAuthenticationToken auth, HttpServletRequest http) {
-        // D-138: no promotions to Manager or Administrator from the ERP; moving someone to Sales Executive is allowed.
-        if (r.role() != JobRole.SALES_EXECUTIVE)
-            throw new ApiException(HttpStatus.FORBIDDEN, "ROLE_NOT_ALLOWED", "Employees can only be given the Sales Executive role.");
+        // D-433: no promotions to Manager or Administrator from the ERP; the role must fit the main department (D-425).
+        if (!JobRole.GIVEN_FROM_ERP.contains(r.role())) throw AssignmentService.roleNotAllowed();
+        service.get(id);   // 404 if unknown
+        assignments.requireRoleFitsMainDepartment(id, r.role());
         stepUp.require(auth.getToken());   // risky: needs an OTP from the last 5 minutes (D-191)
         return assignments.withScope(accounts.changeRole(id, r.role(), r.reason(), actor(auth, http)));
     }
@@ -182,6 +192,24 @@ public class EmployeeController {
         boolean mayAssignRoles = auth.getAuthorities().stream().anyMatch(a -> "PERM_roles.assign".equals(a.getAuthority()));
         return assignments.change(id, new AssignmentService.ChangeCommand(r.primaryDepartment(), r.departments(), r.role(), r.reason()),
                 actor(auth, http), mayAssignRoles, assignments.callerProperty(auth.getToken()));
+    }
+
+    private static boolean holds(JwtAuthenticationToken auth, String permission) {
+        return auth.getAuthorities().stream().anyMatch(a -> ("PERM_" + permission).equals(a.getAuthority()));
+    }
+
+    private static ApiException salesExecutivesOnly() {
+        return new ApiException(HttpStatus.FORBIDDEN, "SALES_EXECUTIVES_ONLY", "You can manage Sales Executives only.");
+    }
+
+    /**
+     * employees.manage acts on anyone; employees.manage_sales (a Sales Admin) only on Sales Executives (D-433). 404 for an
+     * unknown employee first. The check reads the current role; a concurrent role change by an ADMIN is the only way it
+     * could be stale, and the action itself is still audited.
+     */
+    private void requireManageable(JwtAuthenticationToken auth, UUID id) {
+        EmployeeView target = service.get(id);
+        if (!holds(auth, "employees.manage") && !JobRole.SALES_EXECUTIVE.name().equals(target.jobRole())) throw salesExecutivesOnly();
     }
 
     /** The acting employee (ERP id + username for created_by/updated_by and the audit); unknown subjects keep their sub. */

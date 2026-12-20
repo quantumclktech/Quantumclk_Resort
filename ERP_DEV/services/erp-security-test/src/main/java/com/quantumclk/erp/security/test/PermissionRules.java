@@ -55,6 +55,8 @@ public final class PermissionRules {
 
     static final Pattern PERM = Pattern.compile("PERM_([a-z]+\\.[a-z_]+)");
     static final Pattern SIMPLE = Pattern.compile("^hasAuthority\\('PERM_([a-z]+\\.[a-z_]+)'\\)$");
+    /** hasAnyAuthority('PERM_a', 'PERM_b', …): the caller needs any one of them (2.2-R5, e.g. employees.manage or manage_sales). */
+    static final Pattern ANY = Pattern.compile("^hasAnyAuthority\\(\\s*'PERM_[a-z]+\\.[a-z_]+'(\\s*,\\s*'PERM_[a-z]+\\.[a-z_]+')*\\s*\\)$");
 
     // ---- 1. endpoints ↔ catalogue ----------------------------------------------------------------------------------
 
@@ -122,32 +124,45 @@ public final class PermissionRules {
                         String expression = expression(type, m);
                         if (expression == null || !expression.contains("PERM_")) continue;   // isAuthenticated(), public
                         String name = type.getSimpleName() + "." + m.getName();
-                        Matcher simple = SIMPLE.matcher(expression.strip());
-                        if (!simple.matches()) {
+                        List<String> codes = codesOf(expression.strip());
+                        if (codes == null) {
                             tests.add(DynamicTest.dynamicTest(name + " has a supported check", () -> {
-                                throw new AssertionError(name + ": @PreAuthorize(\"" + expression + "\") is not hasAuthority('PERM_x'); "
-                                        + "extend PermissionRules before using another form");
+                                throw new AssertionError(name + ": @PreAuthorize(\"" + expression + "\") is not hasAuthority('PERM_x') or "
+                                        + "hasAnyAuthority('PERM_x', …); extend PermissionRules before using another form");
                             }));
                             continue;
                         }
-                        String code = simple.group(1);
-                        List<String> others = all.stream().filter(c -> !c.equals(code)).toList();
-                        tests.add(DynamicTest.dynamicTest(name + " refuses a caller without " + code, () -> {
+                        String needed = String.join(" or ", codes);
+                        List<String> others = all.stream().filter(c -> !codes.contains(c)).toList();
+                        tests.add(DynamicTest.dynamicTest(name + " refuses a caller without " + needed, () -> {
                             Throwable t = call(bean, m, others, tx);
                             if (!(t instanceof AuthorizationDeniedException))
-                                throw new AssertionError(name + " was not refused without " + code + " (got " + describe(t) + ")");
+                                throw new AssertionError(name + " was not refused without " + needed + " (got " + describe(t) + ")");
                         }));
-                        tests.add(DynamicTest.dynamicTest(name + " lets a caller with only " + code + " past the check", () -> {
-                            Throwable t = call(bean, m, List.of(code), tx);
-                            if (t instanceof AuthorizationDeniedException)
-                                throw new AssertionError(name + " refused a caller holding " + code);
-                        }));
+                        for (String code : codes) {
+                            tests.add(DynamicTest.dynamicTest(name + " lets a caller with only " + code + " past the check", () -> {
+                                Throwable t = call(bean, m, List.of(code), tx);
+                                if (t instanceof AuthorizationDeniedException)
+                                    throw new AssertionError(name + " refused a caller holding " + code);
+                            }));
+                        }
                     }
                 });
         if (tests.isEmpty()) tests.add(DynamicTest.dynamicTest("no guarded endpoints found", () -> {
             throw new AssertionError("No @RestController endpoint with hasAuthority('PERM_x') in this context");
         }));
         return tests.stream();
+    }
+
+    /** The permission codes of a supported expression, in order; null for any other form. */
+    static List<String> codesOf(String expression) {
+        Matcher simple = SIMPLE.matcher(expression);
+        if (simple.matches()) return List.of(simple.group(1));
+        if (!ANY.matcher(expression).matches()) return null;
+        List<String> codes = new ArrayList<>();
+        Matcher m = PERM.matcher(expression);
+        while (m.find()) codes.add(m.group(1));
+        return codes;
     }
 
     private static List<Method> endpoints(Class<?> type) {
