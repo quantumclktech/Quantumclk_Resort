@@ -60,7 +60,9 @@ describe("api request", () => {
 
   it("turns 403 into ForbiddenError without retrying", async () => {
     const fetchFn = vi.fn().mockResolvedValue(json(403));
-    await expect(createApi(fakeSession(), fetchFn)("/x")).rejects.toBeInstanceOf(ForbiddenError);
+    const refused = createApi(fakeSession(), fetchFn)("/x");
+    await expect(refused).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(refused).rejects.toThrow("You don't have permission to do this.");   // shown as is (2.2-R4, D-430)
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 

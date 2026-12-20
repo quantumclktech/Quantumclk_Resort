@@ -2,7 +2,12 @@
 import { config } from "./config";
 import type { Session } from "./auth";
 
-export class ForbiddenError extends Error {}
+/** 403: the caller lacks the permission. The message is shown to the user as is (2.2-R4, D-430). */
+export class ForbiddenError extends Error {
+  constructor() {
+    super("You don't have permission to do this.");
+  }
+}
 export class SessionEndedError extends Error {}
 /** The action needs an OTP from the last 5 minutes; the page is on its way to the OTP sign-in (D-191). */
 export class StepUpRequiredError extends Error {}

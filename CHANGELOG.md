@@ -15,10 +15,15 @@ All notable changes to the Golden Hills Resort ERP. Format: [Keep a Changelog](h
   - Auth0: access-service copies the scope to `app_metadata.erp_scope`; the staff-login Action puts `https://goldenhills/property_id` and `…/departments` in the staff tokens; `/api/v1/me` returns `scope`.
   - `Scope` helper in erp-security; a record outside the caller's scope answers 404 in access, guest and lead services.
   - Web: departments in the Employees roster, extra departments on Add employee, a Departments drawer.
+- **Permission catalogue** (2.2-R4, D-427…D-430):
+  - `erp-security` `erp/permission-catalog.json` + `PermissionCatalog`: all 17 `erp-api` permissions, each with its module, SOW §22 control and status: 11 ENFORCED, `leads.read_team` MENU, 5 lead-queue permissions RESERVED until 2.6a-L1…L5. The staff menu rules are in the same file.
+  - Build checks: `PermissionRulesTest` in access, guest and lead. A service's `PERM_` codes must match the catalogue, and every guarded endpoint gets generated denied/allowed tests (D-231). infra/auth0 `catalogue.test.mjs` checks that `tenant.yaml` matches the catalogue.
+  - Web: `usePermission` / `<Can>`, a "You don't have access to …" page for a link to a module the account lacks, a "no ERP screens yet" page for an account with no modules, and a 403 message.
 
 ### Changed
 - Sales Performance, the membership summary, the `/me` menu and the web Sales Performance tab check permissions instead of the `ADMIN` role name (D-420). Same access and menus for ADMIN, MANAGER and SALES_EXECUTIVE.
 - Every employee API response now includes `property` and `departments`; creating an employee writes an extra `EMPLOYEE_ASSIGNMENT_CHANGED` audit event (2.2-R3).
+- `/api/v1/me` `modules` come from the permission catalogue (2.2-R4). Menus are the same for ADMIN, MANAGER and SALES_EXECUTIVE; a token holding only RESERVED permissions now gets no modules.
 - CI builds each Java module from `ERP_DEV/services` with `-am` and has an `erp-security` job; run scripts install the library before `spring-boot:run`.
 
 ## [0.2.0] - 2026-12-02

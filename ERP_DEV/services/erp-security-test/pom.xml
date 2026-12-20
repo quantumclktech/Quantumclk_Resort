@@ -46,6 +46,24 @@
       <artifactId>spring-security-config</artifactId>
       <scope>provided</scope>
     </dependency>
+    <!-- PermissionRules (2.2-R4, D-231): generated JUnit tests, calls through the security proxy, rolled-back
+         transaction. Provided: every service's test classpath already has them (spring-boot-starter-test, data). -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-api</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-tx</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <!-- PermissionCatalog reads its JSON with Jackson (provided by every service; needed here for this module's tests). -->
+    <dependency>
+      <groupId>tools.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <scope>test</scope>
+    </dependency>
 
     <dependency>
       <groupId>org.springframework.boot</groupId>

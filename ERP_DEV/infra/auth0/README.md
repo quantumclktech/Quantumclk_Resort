@@ -25,8 +25,10 @@ npm ci              # once
 npm run deploy      # apply tenant/tenant.yaml to the tenant in ERP_DEV/.env
 npm run export      # write the live tenant to ./export/ (git-ignored) to compare or learn the format
 npm run drift       # export the live tenant and list where it differs from tenant.yaml (exit 1 on drift)
-npm test            # tests for the Actions, connection plan and security rules (Node's built-in runner)
+npm test            # tests for the Actions, connection plan, security rules and the permission catalogue (Node's built-in runner)
 ```
+
+`test/catalogue.test.mjs` (2.2-R4) reads `services/erp-security/src/main/resources/erp/permission-catalog.json`: the `erp-api` scopes here must equal the catalogue codes, roles may bundle only catalogue codes, and machine-only codes (`guests.provision`) stay out of roles. **Adding a permission** is one PR: a scope here, a catalogue row, and the endpoint that checks it. Expected `npm test`: `pass 58`, `fail 0`.
 
 Expected end of `npm run deploy`: `Import Successful`. Expected `npm run drift` on a tenant nobody edited by hand: `No drift: <domain> matches tenant.yaml (apps, connections, roles, APIs, action code).` It also warns that `AUTH0_EXCLUDED_CLIENTS` is deprecated: kept on purpose (see below).
 
