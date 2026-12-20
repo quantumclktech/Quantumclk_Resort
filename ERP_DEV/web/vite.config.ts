@@ -24,6 +24,9 @@ export default defineConfig(({ mode }) => {
       allowedHosts: [".ngrok-free.dev", ...extraHosts], // a tunnel/proxy forwards its own Host header
       hmr: { clientPort: 443 }, // HMR through HTTPS: wss://<public host>:443, not :5173
       proxy: { "/api": api },
+      // Tests only (vitest runs in mode "test"): App.test.tsx reads the permission catalogue from erp-security, outside
+      // this folder, to check every module has a label and icon (2.2-R4 plan §3.4 item 5). The dev server keeps the default.
+      ...(mode === "test" ? { fs: { allow: [".", "../services/erp-security/src/main/resources/erp"] } } : {}),
     },
     test: { environment: "jsdom" },
   };

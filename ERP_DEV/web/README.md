@@ -11,13 +11,14 @@
 | S4 shell | ✅ sign-in page (no password field in the ERP), sign-in redirect (Keycloak then, Auth0 since 2.0-I5), `/me` dashboard + module menu, "ERP record not set up" message, sign-out |
 | S5 Employees screen | ✅ list with readable account status, Add employee (Idempotency-Key per submission, server field errors inline), Retry for stuck invites; add/retry hidden without `employees.manage` |
 | S6 account actions | ✅ Deactivate/Activate and role change ask for a reason (stored in the audit); Resend invite; role selector only with `roles.assign`; Audit log page (`#audit`, ADMIN) |
+| 2.2-R4 permissions | ✅ `src/permissions.tsx`: `PermissionsProvider` (fed from `/me`), `usePermission(code)`, `<Can permission=…>` for the console's checks; a `#module` link the account lacks shows "You don't have access to …" with a way home (an unknown hash just opens home); an account with no modules sees "Your account has no ERP screens yet. Ask an administrator."; a 403 shows "You don't have permission to do this." `App.test.tsx` reads the permission catalogue and checks every module has a label, icon and line (vite allows that folder in test mode only). UX only: the backend checks every request |
 
 ## Commands
 ```bash
 cd ERP_DEV/web
 npm ci
 npm run lint     # ✅ 0 problems
-npm test         # ✅ 18 tests
+npm test         # ✅ 93 tests (2026-12-20)
 npm run build    # ✅ tsc -b + vite build
 npm run dev      # http://localhost:5173/erp/ (needs the infra stack, access-service and api-gateway running)
 ```

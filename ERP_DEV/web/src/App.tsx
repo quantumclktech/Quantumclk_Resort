@@ -2,6 +2,7 @@ import { useEffect, useState, type ComponentType } from "react";
 import type { Me } from "./api";
 import { AuditLog, Employees } from "./Employees";
 import { Memberships } from "./Memberships";
+import { Can, PermissionsProvider, usePermission } from "./permissions";
 import { useRoute } from "./route";
 import {
   ArrowRight,
@@ -47,7 +48,7 @@ const WORKSPACES = [
 ];
 
 /** What each module is for, in one line, for the dashboard. */
-const MODULE_LINES: Record<string, string> = {
+export const MODULE_LINES: Record<string, string> = {
   employees: "Staff accounts and invitations",
   memberships: "Register Loyalty members and verify payments",
   audit: "Every access and role change, as it happened",
@@ -120,33 +121,11 @@ function useTheme() {
 
 export function Dashboard({ loadMe, onSignOut, request }: { loadMe: () => Promise<Me>; onSignOut: () => void; request?: Request }) {
   const [me, setMe] = useState<Me | null>(null);
-  const [page] = useRoute();   // "#employees/performance/rohan" → "employees"
   const [error, setError] = useState<string | null>(null);
-  const [theme, toggleTheme] = useTheme();
-
-  // Live figures for the dashboard (only roles that have one, e.g. Manager)
-  const [employeeCount, setEmployeeCount] = useState<number | null>(null);
-  const [pendingMemberships, setPendingMemberships] = useState<number | null>(null);
-  const [auditCount, setAuditCount] = useState<number | null>(null);
 
   useEffect(() => {
     loadMe().then(setMe, (e: Error) => setError(e.message || "Could not load your profile."));
   }, [loadMe]);
-
-  const hasDashboard = !!me?.modules.includes("dashboard");
-  useEffect(() => {
-    if (!request || !me || !hasDashboard) return;
-    if (me.modules.includes("employees")) {
-      request<{ total: number }>("/api/v1/admin/employees?size=1").then((p) => setEmployeeCount(p.total)).catch(() => {});
-    }
-    if (me.permissions.includes("memberships.read_all")) {
-      request<{ total: number; pendingCount: number | null }>("/api/v1/admin/memberships?status=PENDING_VERIFICATION&size=1")
-        .then((p) => setPendingMemberships(p.pendingCount ?? p.total)).catch(() => {});
-    }
-    if (me.modules.includes("audit")) {
-      request<{ total: number }>("/api/v1/admin/audit?size=1").then((p) => setAuditCount(p.total)).catch(() => {});
-    }
-  }, [request, me, hasDashboard]);
 
   if (error) {
     return (
@@ -166,17 +145,65 @@ export function Dashboard({ loadMe, onSignOut, request }: { loadMe: () => Promis
     );
   }
 
+  // Signed in, but the token opens no module (2.2-R4, D-430): say so rather than show an empty dashboard.
+  if (me.modules.length === 0) {
+    return (
+      <main className="erp-state">
+        <p role="alert">Your account has no ERP screens yet. Ask an administrator.</p>
+        <button onClick={onSignOut}>Sign out</button>
+      </main>
+    );
+  }
+
+  return (
+    <PermissionsProvider permissions={me.permissions}>
+      <Console me={me} onSignOut={onSignOut} request={request} />
+    </PermissionsProvider>
+  );
+}
+
+function Console({ me, onSignOut, request }: { me: Me; onSignOut: () => void; request?: Request }) {
+  const [page] = useRoute();   // "#employees/performance/rohan" → "employees"
+  const [theme, toggleTheme] = useTheme();
+  // Visibility only; the backend checks every request (AUTHENTICATION §5 step 6).
+  const canVerifyMemberships = usePermission("memberships.read_all");
+  const canManageEmployees = usePermission("employees.manage");
+  const canRegisterMembers = usePermission("memberships.register");
+  // Sales Performance (D-137) follows the permission, never the role name (ADR-007, D-420).
+  const isSalesAdmin = usePermission("leads.report");
+
+  // Live figures for the dashboard (only roles that have one, e.g. Manager)
+  const [employeeCount, setEmployeeCount] = useState<number | null>(null);
+  const [pendingMemberships, setPendingMemberships] = useState<number | null>(null);
+  const [auditCount, setAuditCount] = useState<number | null>(null);
+
+  const hasDashboard = me.modules.includes("dashboard");
+  useEffect(() => {
+    if (!request || !hasDashboard) return;
+    if (me.modules.includes("employees")) {
+      request<{ total: number }>("/api/v1/admin/employees?size=1").then((p) => setEmployeeCount(p.total)).catch(() => {});
+    }
+    if (canVerifyMemberships) {
+      request<{ total: number; pendingCount: number | null }>("/api/v1/admin/memberships?status=PENDING_VERIFICATION&size=1")
+        .then((p) => setPendingMemberships(p.pendingCount ?? p.total)).catch(() => {});
+    }
+    if (me.modules.includes("audit")) {
+      request<{ total: number }>("/api/v1/admin/audit?size=1").then((p) => setAuditCount(p.total)).catch(() => {});
+    }
+  }, [request, me, hasDashboard, canVerifyMemberships]);
+
   const name = me.employee ? `${me.employee.firstName} ${me.employee.lastName}` : null;
   const initials = me.employee ? getInitials(me.employee.firstName, me.employee.lastName) : "GH";
   const friendlyRole = me.roles.map((r) => ROLE_LABELS[r] ?? r).join(", ") || "no role";
   // Without a "dashboard" module the first module is the home page: Memberships for a Sales Executive (shown as
   // "Dashboard", D-135), Employees for the Sales Admin (keeps its name, D-137).
-  const home = hasDashboard ? "dashboard" : (me.modules[0] ?? "dashboard");
+  const home = hasDashboard ? "dashboard" : me.modules[0];
+  // A link to a module this account doesn't have (e.g. #audit for a Sales Executive) says so (2.2-R4, D-430);
+  // an unknown hash just opens the home page.
+  const refused = page && !me.modules.includes(page) && page in MODULE_LABELS ? page : null;
   const current = page && me.modules.includes(page) ? page : home;
   const label = (m: string) => (m === home && m === "memberships" ? "Dashboard" : MODULE_LABELS[m] ?? m);
   const icon = (m: string) => (m === home && m === "memberships" ? LayoutDashboard : MODULE_ICONS[m] ?? LayoutDashboard);
-  // Sales Performance (D-137) follows the permission, never the role name (ADR-007, D-420).
-  const isSalesAdmin = me.permissions.includes("leads.report");
 
   const navigateTo = (mod: string) => { window.location.hash = `#${mod}`; };
   const today = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -199,7 +226,7 @@ export function Dashboard({ loadMe, onSignOut, request }: { loadMe: () => Promis
         <nav aria-label="Modules" className="erp-nav">
           {/* Visibility only; the backend checks every request (AUTHENTICATION §5 step 6). */}
           {me.modules.map((m) => {
-            const isActive = current === m;
+            const isActive = !refused && current === m;
             const Icon = icon(m);
             return (
               <a
@@ -230,7 +257,7 @@ export function Dashboard({ loadMe, onSignOut, request }: { loadMe: () => Promis
 
       <div className="erp-main">
         <header className="erp-top">
-          <p className="erp-top-title">{label(current)}</p>
+          <p className="erp-top-title">{refused ? "No access" : label(current)}</p>
           <div className="erp-top-actions">
             <button
               type="button"
@@ -245,10 +272,15 @@ export function Dashboard({ loadMe, onSignOut, request }: { loadMe: () => Promis
         </header>
 
         <main className="erp-canvas">
-          {!name ? (
+          {refused ? (
+            <section className="erp-noaccess">
+              <p role="alert" className="erp-notice">You don't have access to {MODULE_LABELS[refused]}.</p>
+              <button type="button" className="btn-secondary" onClick={() => navigateTo(home)}>Go to your home page</button>
+            </section>
+          ) : !name ? (
             <p role="alert" className="erp-notice">Your sign-in works, but your ERP employee record is not set up yet. Ask an administrator.</p>
           ) : current === "employees" && request ? (
-            <Employees request={request} canManage={me.permissions.includes("employees.manage")} showPerformance={isSalesAdmin}
+            <Employees request={request} canManage={canManageEmployees} showPerformance={isSalesAdmin}
                        selfId={me.employee?.id} />
           ) : current === "memberships" && request ? (
             <Memberships me={me} request={request} />
@@ -263,7 +295,7 @@ export function Dashboard({ loadMe, onSignOut, request }: { loadMe: () => Promis
               </header>
 
               {/* The one thing waiting on this person: payments to verify. */}
-              {me.permissions.includes("memberships.read_all") && me.modules.includes("memberships") && (
+              {canVerifyMemberships && me.modules.includes("memberships") && (
                 <button type="button" className="dash-lead" onClick={() => navigateTo("memberships")}>
                   <span className="dash-lead-label">Loyalty memberships waiting to be verified</span>
                   <span className="dash-lead-figure">{pendingMemberships ?? "—"}</span>
@@ -286,20 +318,20 @@ export function Dashboard({ loadMe, onSignOut, request }: { loadMe: () => Promis
                 </div>
               )}
 
-              {(me.permissions.includes("employees.manage") || me.permissions.includes("memberships.register")) && (
+              {(canManageEmployees || canRegisterMembers) && (
                 <div className="dash-actions">
-                  {me.permissions.includes("employees.manage") && (
+                  <Can permission="employees.manage">
                     <button type="button" className="btn-secondary" onClick={() => navigateTo("employees")}>
                       <Plus size={15} aria-hidden="true" />
                       <span>Add employee</span>
                     </button>
-                  )}
-                  {me.permissions.includes("memberships.register") && (
+                  </Can>
+                  <Can permission="memberships.register">
                     <button type="button" className="btn-secondary" onClick={() => navigateTo("memberships")}>
                       <Plus size={15} aria-hidden="true" />
                       <span>Register member</span>
                     </button>
-                  )}
+                  </Can>
                 </div>
               )}
 

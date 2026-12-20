@@ -181,7 +181,7 @@ sequenceDiagram
    - access token: JWT for `erp-api`, **5 minutes**;
    - refresh token: rotating, 30 minutes idle and 10 hours at most, so a session lasts one shift (Q-019);
    - ID token: for the app only.
-6. **Dashboard.** `GET /api/v1/me` returns the profile from `access_db` plus roles, permissions and modules from the token. The modules come from the permission catalogue's menu rules (§3); the web builds the menu and the home screen from them (Sales Executive → Memberships, Admin → Employees). Hiding is cosmetic; the backend checks every request.
+6. **Dashboard.** `GET /api/v1/me` returns the profile from `access_db` plus roles, permissions and modules from the token. The modules come from the permission catalogue's menu rules (§3); the web builds the menu and the home screen from them (Sales Executive → Memberships, Admin → Employees). Screens check permissions with `usePermission` / `<Can>` (web `src/permissions.tsx`, 2.2-R4). A link to a module the account lacks says "You don't have access to …"; no modules at all says "Your account has no ERP screens yet. Ask an administrator."; a refused action (403) says "You don't have permission to do this." Hiding is cosmetic; the backend checks every request.
 
 ### React token and session handling
 - `@auth0/auth0-spa-js` with `cacheLocation: "memory"` and rotating refresh tokens: nothing in localStorage or sessionStorage, so XSS can't read tokens.

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { Dashboard, SignIn } from "./App";
+import { Dashboard, MODULE_ICONS, MODULE_LABELS, MODULE_LINES, SignIn } from "./App";
+import catalogueFile from "../../services/erp-security/src/main/resources/erp/permission-catalog.json?raw";
 import type { Me } from "./api";
 
 afterEach(cleanup);
@@ -113,10 +114,55 @@ describe("Dashboard", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
   });
 
+  it("a link to a module the caller doesn't have says so and offers the way home (2.2-R4, D-430)", async () => {
+    window.location.hash = "#audit";
+    const exec: Me = { ...admin, roles: ["SALES_EXECUTIVE"], permissions: ["memberships.register", "memberships.read_own"], modules: ["memberships"] };
+    const request = vi.fn(async () => ({ items: [], page: 0, size: 100, total: 0 })) as never;
+    render(<Dashboard loadMe={() => Promise.resolve(exec)} onSignOut={() => {}} request={request} />);
+    expect((await screen.findByRole("alert")).textContent).toContain("You don't have access to Audit log");
+    fireEvent.click(screen.getByRole("button", { name: "Go to your home page" }));
+    expect(window.location.hash).toBe("#memberships");
+  });
+
+  it("an unknown hash still opens the home page, with no message", async () => {
+    window.location.hash = "#nothing-here";
+    const request = vi.fn(async () => ({ items: [], page: 0, size: 100, total: 0 })) as never;
+    render(<Dashboard loadMe={() => Promise.resolve(admin)} onSignOut={() => {}} request={request} />);
+    expect(await screen.findByRole("heading", { name: "Employees" })).toBeTruthy();
+    expect(screen.queryByText(/don't have access/)).toBeNull();
+  });
+
+  it("an account with no modules is told so instead of an empty dashboard (2.2-R4, D-430)", async () => {
+    window.location.hash = "";
+    const onSignOut = vi.fn();
+    render(<Dashboard loadMe={() => Promise.resolve({ ...admin, permissions: ["leads.read_queue"], modules: [] })} onSignOut={onSignOut} />);
+    expect((await screen.findByRole("alert")).textContent).toBe("Your account has no ERP screens yet. Ask an administrator.");
+    expect(screen.queryByRole("navigation")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(onSignOut).toHaveBeenCalled();
+  });
+
   it("signs out", async () => {
     const onSignOut = vi.fn();
     render(<Dashboard loadMe={() => Promise.resolve(admin)} onSignOut={onSignOut} />);
     fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
     expect(onSignOut).toHaveBeenCalled();
+  });
+});
+
+describe("the permission catalogue's modules (2.2-R4 plan §3.4 item 5)", () => {
+  const modules: { key: string; label: string }[] = JSON.parse(catalogueFile).modules;
+
+  it("every module the backend can send has a label and an icon here, so no menu entry is blank", () => {
+    expect(modules.length).toBeGreaterThan(0);
+    for (const m of modules) {
+      expect(MODULE_LABELS[m.key], m.key).toBeTruthy();
+      expect(MODULE_ICONS[m.key], m.key).toBeTruthy();
+      if (m.key !== "dashboard") expect(MODULE_LINES[m.key], m.key).toBeTruthy();
+    }
+  });
+
+  it("the web app knows no module the catalogue doesn't have", () => {
+    expect(Object.keys(MODULE_LABELS).sort()).toEqual(modules.map((m) => m.key).sort());
   });
 });
