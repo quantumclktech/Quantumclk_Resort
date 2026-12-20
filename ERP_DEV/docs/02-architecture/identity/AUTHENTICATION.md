@@ -34,20 +34,25 @@ Job roles are **Auth0 roles**, defined in `infra/auth0/tenant/tenant.yaml`. Perm
 |---|---|
 | `ADMIN` | "Super Admin" (Owner/MD): employees, roles, audit log |
 | `MANAGER` | "Resort Manager (GM)" plus the Blueprint's Sales Supervisor permissions |
+| `SALES_ADMIN` | Sales Admin (D-221, D-431): Sales Performance, leads oversight, membership verification as fallback, manages Sales Executives only; CR-001 |
+| `MEMBERSHIP` | SOW §22 Membership (D-432): membership records and payment verification |
 | `SALES_EXECUTIVE` | Blueprint §10, not in SOW §22 ([CR-001](../../01-requirements/CHANGE_REQUESTS.md)) |
 
-| Permission | ADMIN | MANAGER | SALES_EXECUTIVE |
-|---|:-:|:-:|:-:|
-| `employees.read` | ✓ | ✓ | |
-| `employees.manage` (create, edit, activate, deactivate, resend invite, Reset OTP) | ✓ | | |
-| `roles.assign` | ✓ | | |
-| `audit.read` | ✓ | | |
-| `leads.read_queue`, `leads.read_assigned` | ✓ | ✓ | ✓ |
-| `leads.read_team`, `leads.assign`, `leads.reassign` | ✓ | ✓ | |
-| `leads.claim` | | ✓ | ✓ |
-| `memberships.register`, `memberships.read_own` | ✓ | ✓ | ✓ |
-| `memberships.read_all`, `memberships.verify` (never one's own registration, D-118) | ✓ | ✓ | |
-| `leads.report`, `memberships.report` (Sales Performance: leads and memberships per executive, D-137/D-140; SALES_ADMIN from 2.2-R5, D-420) | ✓ | | |
+| Permission | ADMIN | MANAGER | SALES_ADMIN | MEMBERSHIP | SALES_EXECUTIVE |
+|---|:-:|:-:|:-:|:-:|:-:|
+| `employees.read` | ✓ | ✓ | ✓ |  | |
+| `employees.manage` (create, edit, activate, deactivate, resend invite, Reset OTP) | ✓ | |  |  | |
+| `employees.manage_sales` (the same actions, **Sales Executives only**; 2.2-R5, D-433) | | | ✓ | | |
+| `roles.assign` | ✓ | |  |  | |
+| `audit.read` | ✓ | |  |  | |
+| `leads.read_queue`, `leads.read_assigned` | ✓ | ✓ | ✓ |  | ✓ |
+| `leads.read_team`, `leads.assign`, `leads.reassign` | ✓ | ✓ | ✓ |  | |
+| `leads.claim` | | ✓ |  |  | ✓ |
+| `memberships.register`, `memberships.read_own` | ✓ | ✓ | ✓ |  | ✓ |
+| `memberships.read_all`, `memberships.verify` (never one's own registration, D-118) | ✓ | ✓ | ✓ | ✓ | |
+| `leads.report`, `memberships.report` (Sales Performance: leads and memberships per executive, D-137/D-140; SALES_ADMIN from 2.2-R5, D-420) | ✓ | | ✓ |  | |
+
+SALES_ADMIN and MEMBERSHIP exist in Auth0 from 2.2-R5 slice 1; the ERP can give them from slice 2 (an ADMIN with `roles.assign`, D-433). Both may skip the OTP on a known device for 7 days, like MANAGER and SALES_EXECUTIVE (D-435); only ADMIN passes it at every sign-in.
 
 `guests.provision` on `erp-api` is held only by the **access-service machine app**, for its calls to guest-service.
 

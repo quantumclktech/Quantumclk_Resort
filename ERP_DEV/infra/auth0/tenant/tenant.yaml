@@ -36,6 +36,8 @@ resourceServers:
         description: See employees
       - value: employees.manage
         description: Create, edit, deactivate employees
+      - value: employees.manage_sales
+        description: Create, edit, deactivate Sales Executives only (SALES_ADMIN; 2.2-R5, D-433)
       - value: roles.assign
         description: Change an employee's job role
       - value: guests.provision
@@ -262,6 +264,42 @@ roles:
       - permission_name: memberships.read_own
         resource_server_identifier: erp-api
       - permission_name: memberships.register
+        resource_server_identifier: erp-api
+      - permission_name: memberships.verify
+        resource_server_identifier: erp-api
+  - name: SALES_ADMIN
+    description: "Sales Admin (CR-001, D-221/D-431): Sales Performance, leads oversight, manages Sales Executives only"
+    permissions:
+      - permission_name: employees.manage_sales
+        resource_server_identifier: erp-api
+      - permission_name: employees.read
+        resource_server_identifier: erp-api
+      - permission_name: leads.assign
+        resource_server_identifier: erp-api
+      - permission_name: leads.read_assigned
+        resource_server_identifier: erp-api
+      - permission_name: leads.read_queue
+        resource_server_identifier: erp-api
+      - permission_name: leads.read_team
+        resource_server_identifier: erp-api
+      - permission_name: leads.reassign
+        resource_server_identifier: erp-api
+      - permission_name: leads.report
+        resource_server_identifier: erp-api
+      - permission_name: memberships.read_all
+        resource_server_identifier: erp-api
+      - permission_name: memberships.read_own
+        resource_server_identifier: erp-api
+      - permission_name: memberships.register
+        resource_server_identifier: erp-api
+      - permission_name: memberships.report
+        resource_server_identifier: erp-api
+      - permission_name: memberships.verify
+        resource_server_identifier: erp-api
+  - name: MEMBERSHIP
+    description: "Membership desk (SOW §22, D-432): membership records and payment verification"
+    permissions:
+      - permission_name: memberships.read_all
         resource_server_identifier: erp-api
       - permission_name: memberships.verify
         resource_server_identifier: erp-api

@@ -7,7 +7,8 @@
  *   3. refuses accounts without any ERP job role (no role = no access);
  *   4. puts the ERP job roles into the tokens as https://goldenhills/roles (services map them to ROLE_x;
  *      permissions arrive separately in the standard "permissions" claim, because erp-api has RBAC on);
- *   5. asks for the OTP per role: ADMIN every login; MANAGER and SALES_EXECUTIVE on a new device or after 7 days.
+ *   5. asks for the OTP per role: ADMIN every login; MANAGER, SALES_ADMIN, MEMBERSHIP and SALES_EXECUTIVE on a new
+ *      device or after 7 days (D-191, D-435).
  *      Sales Executives use the authenticator app until the WhatsApp phone factor exists (2.0-I6, D-366).
  *      A step-up sign-in (the ERP asks with acr_values multi-factor, D-191) always asks for the OTP, remembered or not;
  *   5b. puts where the employee works into both tokens (2.2-R3, D-422): https://goldenhills/property_id (code) and
@@ -32,11 +33,13 @@ const DEPARTMENT_CODE = /^[A-Z][A-Z0-9_]{1,29}$/;
 /** What the ERP sends for a step-up sign-in (web/src/auth.ts stepUp). */
 const MFA_ACR = "http://schemas.openid.net/pape/policies/2007/06/multi-factor";
 /** ERP job roles known to this tenant (2.2 adds more through tenant.yaml). */
-const STAFF_ROLES = ["ADMIN", "MANAGER", "SALES_EXECUTIVE"];
+const STAFF_ROLES = ["ADMIN", "MANAGER", "SALES_ADMIN", "MEMBERSHIP", "SALES_EXECUTIVE"];
 /** OTP rule per role, strictest first. remember = may skip the OTP on a known device (7 days, guardianSettings). */
 const MFA_RULES = [
   { role: "ADMIN", remember: false },
   { role: "MANAGER", remember: true },
+  { role: "SALES_ADMIN", remember: true },   // 2.2-R5, D-435
+  { role: "MEMBERSHIP", remember: true },
   { role: "SALES_EXECUTIVE", remember: true },
 ];
 

@@ -7,6 +7,8 @@
       "description": "Employee list and details, account status, departments, department list", "sensitive": false, "status": "ENFORCED", "services": ["access-service"] },
     { "code": "employees.manage", "module": "employees", "control": "EDIT", "label": "Manage employees",
       "description": "Create, edit, activate, deactivate, resend invites, retry setup, reset OTP, change departments", "sensitive": false, "status": "ENFORCED", "services": ["access-service"] },
+    { "code": "employees.manage_sales", "module": "employees", "control": "EDIT", "label": "Manage Sales Executives",
+      "description": "Create, edit, activate, deactivate, resend invites, retry setup, reset OTP: Sales Executives only (SALES_ADMIN, D-433)", "sensitive": false, "status": "RESERVED", "plannedIn": "2.2-R5 slice 2", "services": ["access-service"] },
     { "code": "roles.assign", "module": "roles", "control": "CONFIGURE", "label": "Change job roles",
       "description": "Change an employee's job role, alone or as part of a department change (Sales Executive only, D-138)", "sensitive": false, "status": "ENFORCED", "services": ["access-service"] },
     { "code": "guests.provision", "module": "guests", "control": "CREATE", "label": "Create guest accounts",

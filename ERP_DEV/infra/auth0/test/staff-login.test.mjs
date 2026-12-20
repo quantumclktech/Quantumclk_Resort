@@ -91,6 +91,26 @@ test("SALES_EXECUTIVE uses the authenticator app (7-day remember) until WhatsApp
   assert.equal(r.denied, null);
 });
 
+test("SALES_ADMIN and MEMBERSHIP sign in with their role claim and a 7-day remembered OTP (2.2-R5, D-435)", async () => {
+  for (const role of ["SALES_ADMIN", "MEMBERSHIP"]) {
+    const r = await run(event({ roles: [role] }));
+    assert.equal(r.denied, null, role);
+    assert.deepEqual(r.accessClaims[ROLES], [role]);
+    assert.deepEqual(r.idClaims[ROLES], [role]);
+    assert.equal(r.mfa.allowRememberBrowser, true, role);
+  }
+});
+
+test("ADMIN's every-login OTP still wins over SALES_ADMIN when someone holds both", async () => {
+  const r = await run(event({ roles: ["SALES_ADMIN", "ADMIN"] }));
+  assert.equal(r.mfa.allowRememberBrowser, false);
+});
+
+test("a role this tenant doesn't know is still not enough to sign in", async () => {
+  const r = await run(event({ roles: ["RECEPTION"] }));
+  assert.match(r.denied, /no ERP role/);
+});
+
 test("website logins are left alone: no staff claims, no staff checks", async () => {
   const r = await run(event({ client: "guest-web", connection: "sms", roles: [] }));
   assert.equal(r.denied, null);
