@@ -55,10 +55,10 @@ describe("Employees", () => {
     expect(JSON.parse(sent!.body as string)).toMatchObject({ email: "ravi@example.test", jobRole: "SALES_EXECUTIVE", whatsappOptIn: false, pan: "ABCPE1234F" });
   });
 
-  it("only creates Sales Executives: no role picker", async () => {
+  it("without roles.assign it only creates Sales Executives: no role picker", async () => {
     render(<Employees request={fakeRequest({ "/api/v1/admin/employees?": () => ({ items: [], page: 0, size: 100, total: 0 }) })} canManage />);
     await screen.findByRole("form", { name: "Add employee" });
-    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByLabelText("Job role")).toBeNull();
     expect(screen.getByText(/Only Sales Executive accounts can be created/)).toBeTruthy();
   });
 
@@ -189,10 +189,10 @@ describe("Employees account actions", () => {
     expect(screen.getByRole("button", { name: "Resend invite" })).toBeTruthy();
   });
 
-  it("never offers a role selector", async () => {
+  it("offers no role change without roles.assign", async () => {
     render(<Employees request={fakeRequest({ "/api/v1/admin/employees": () => ({ items: [ravi], page: 0, size: 100, total: 1 }) })} canManage />);
     await screen.findByText("ravi.kumar");
-    expect(screen.queryByLabelText("Role for ravi.kumar")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Change role/ })).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
   });
 });
@@ -234,6 +234,10 @@ describe("Departments (2.2-R3)", () => {
     expect(moveCheck("MANAGER", "SALES", name)).toEqual({ newRole: "SALES_EXECUTIVE" });
     expect(moveCheck("SALES_EXECUTIVE", "ADMIN", name).problem).toMatch(/can't give/);
     expect(moveCheck("SALES_EXECUTIVE", "HOUSEKEEPING", name).problem).toMatch(/No job role exists yet for Housekeeping/);
+    // 2.2-R5 (D-433): Sales also allows Sales Admin; Membership allows the Membership role
+    expect(moveCheck("SALES_ADMIN", "SALES", name)).toEqual({});
+    expect(moveCheck("SALES_EXECUTIVE", "MEMBERSHIP", name)).toEqual({ newRole: "MEMBERSHIP" });
+    expect(moveCheck("MEMBERSHIP", "SALES", name)).toEqual({ newRole: "SALES_EXECUTIVE" });
   });
 
   it("the roster shows departments with the main one first", async () => {
@@ -328,5 +332,95 @@ describe("Departments (2.2-R3)", () => {
     })} canManage={false} />);
     await screen.findByText("ravi.kumar");
     expect(screen.queryByRole("button", { name: /Change departments/ })).toBeNull();
+  });
+});
+
+describe("Sales Admin and Membership roles (2.2-R5 slice 4, D-433)", () => {
+  const DEPTS = [{ code: "MEMBERSHIP", name: "Membership" }, { code: "SALES", name: "Sales" }, { code: "SPA", name: "Spa" }];
+  const exec: Employee = { ...ravi, status: "ACTIVE", departments: ["SALES"] };
+  const boss: Employee = { ...ravi, id: "a1", firstName: "Asha", lastName: "Rao", username: "asha", jobRole: "ADMIN", status: "ACTIVE", departments: ["ADMIN"] };
+  const member: Employee = { ...ravi, id: "m1", firstName: "Meena", lastName: "Shah", username: "meena", jobRole: "MEMBERSHIP", status: "ACTIVE", departments: ["MEMBERSHIP"] };
+  const list = (items: Employee[]) => fakeRequest({
+    "/api/v1/admin/employees?": () => ({ items, page: 0, size: 100, total: items.length }),
+    "/api/v1/admin/departments": () => DEPTS,
+  });
+
+  it("names the roles: Administrator, Sales Admin, Membership, Sales executive", async () => {
+    render(<Employees request={list([exec, boss, member])} canManage />);
+    await screen.findByText("asha");
+    const roster = within(screen.getByRole("table"));
+    expect(roster.getAllByText(/./, { selector: ".role-badge" }).map((b) => b.textContent)).toEqual(["Sales executive", "Administrator", "Membership"]);
+  });
+
+  it("with roles.assign, Add employee offers the three roles and a Membership hire gets Membership as main department", async () => {
+    let sent: RequestInit | undefined;
+    const request = fakeRequest({
+      "/api/v1/admin/employees?": () => ({ items: [], page: 0, size: 100, total: 0 }),
+      "/api/v1/admin/departments": () => DEPTS,
+      "/api/v1/admin/employees": (init) => { sent = init; return { ...ravi, jobRole: "MEMBERSHIP" }; },
+    });
+    render(<Employees request={request} canManage canAssignRoles />);
+    const picker = await screen.findByLabelText("Job role");
+    expect(within(picker).getAllByRole("option").map((o) => o.textContent)).toEqual(["Sales executive", "Sales Admin", "Membership"]);
+    fireEvent.change(picker, { target: { value: "MEMBERSHIP" } });
+    await screen.findByText(/Main department: /);
+    expect(screen.getByText("Membership", { selector: "strong" })).toBeTruthy();
+    fill("First name", "Meena"); fill("Last name", "Shah"); fill("Email", "meena@example.test");
+    fill("Username", "meena"); fill("Mobile (e.g. +91 98765 43210)", "+91 98765 11111"); fill("PAN", "ABCPS1234K");
+    fireEvent.click(screen.getByRole("button", { name: "Add employee" }));
+    await screen.findByRole("status");
+    expect(JSON.parse(sent!.body as string)).toMatchObject({ jobRole: "MEMBERSHIP", primaryDepartment: "MEMBERSHIP", departments: [] });
+  });
+
+  it("a Sales Admin (employees.manage_sales) adds Sales Executives and acts only on Sales Executive rows", async () => {
+    render(<Employees request={list([exec, boss, member])} canManage={false} canManageSales />);
+    await screen.findByText("asha");
+    expect(screen.getByRole("form", { name: "Add employee" })).toBeTruthy();
+    expect(screen.queryByLabelText("Job role")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Edit / }).map((b) => b.getAttribute("aria-label"))).toEqual(["Edit Ravi Kumar"]);
+    expect(screen.getAllByRole("button", { name: "Deactivate" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Reset OTP for / })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /Change departments/ })).toBeNull();   // department moves stay with ADMIN (D-425)
+    expect(screen.queryByRole("button", { name: /Change role/ })).toBeNull();
+  });
+
+  it("Change role offers the roles the main department allows and sends the reason; never for an Administrator or yourself", async () => {
+    let sent: { path: string; init?: RequestInit } | undefined;
+    const request = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.startsWith("/api/v1/admin/departments")) return DEPTS;
+      if (path.startsWith("/api/v1/admin/employees?")) return { items: [exec, boss, member], page: 0, size: 100, total: 3 };
+      sent = { path, init };
+      return { ...exec, jobRole: "SALES_ADMIN" };
+    }) as unknown as <T>(path: string, init?: RequestInit) => Promise<T>;
+    render(<Employees request={request} canManage canAssignRoles selfId="m1" />);
+    await screen.findByText("asha");
+    expect(screen.queryByRole("button", { name: "Change role for Asha Rao" })).toBeNull();     // ADMIN: not given from the ERP
+    expect(screen.queryByRole("button", { name: "Change role for Meena Shah" })).toBeNull();   // yourself
+    fireEvent.click(screen.getByRole("button", { name: "Change role for Ravi Kumar" }));
+    const dialog = screen.getByRole("dialog", { name: "Change role for Ravi Kumar" });
+    const role = within(dialog).getByLabelText("New role");
+    expect(within(role).getAllByRole("option").map((o) => o.textContent)).toEqual(["Sales executive", "Sales Admin"]);   // Sales main department
+    fireEvent.change(role, { target: { value: "SALES_ADMIN" } });
+    const save = within(dialog).getByRole("button", { name: "Save role" });
+    expect((save as HTMLButtonElement).disabled).toBe(true);   // a reason is required
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: "Leads the sales team" } });
+    fireEvent.click(save);
+    await screen.findByRole("status");
+    expect(sent!.path).toBe("/api/v1/admin/employees/e1/role");
+    expect(sent!.init!.method).toBe("PUT");
+    expect(JSON.parse(sent!.init!.body as string)).toEqual({ role: "SALES_ADMIN", reason: "Leads the sales team" });
+  });
+
+  it("shows the server's message when the target rule refuses (403)", async () => {
+    const request = vi.fn(async (path: string) => {
+      if (path.startsWith("/api/v1/admin/employees?")) return { items: [exec], page: 0, size: 100, total: 1 };
+      if (path.startsWith("/api/v1/admin/departments")) return DEPTS;
+      throw new Error("You can manage Sales Executives only.");
+    }) as unknown as <T>(path: string, init?: RequestInit) => Promise<T>;
+    vi.spyOn(window, "prompt").mockReturnValue("Left");
+    render(<Employees request={request} canManage={false} canManageSales />);
+    fireEvent.click(await screen.findByRole("button", { name: "Deactivate" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("You can manage Sales Executives only.");
+    vi.restoreAllMocks();
   });
 });

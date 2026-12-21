@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentType } from "react";
 import type { Me } from "./api";
 import { AuditLog, Employees } from "./Employees";
+import { ROLE_LABELS } from "./roles";
 import { Memberships } from "./Memberships";
 import { Can, PermissionsProvider, usePermission } from "./permissions";
 import { useRoute } from "./route";
@@ -36,12 +37,8 @@ export const MODULE_ICONS: Record<string, ComponentType<{ size?: number; classNa
   leads: Inbox,
 };
 
-/** Friendly names for the realm roles (REQ-IAM-008). Unknown roles fall through unchanged. */
-export const ROLE_LABELS: Record<string, string> = {
-  ADMIN: "Sales Admin",
-  MANAGER: "Manager",
-  SALES_EXECUTIVE: "Sales Executive",
-};
+/** Friendly names for the job roles (REQ-IAM-008; 2.2-R5 names in roles.ts). */
+export { ROLE_LABELS };
 
 /** The workspaces offered on the start screen. Both open the same Auth0 sign-in: the card only
  *  starts the flow, the account's role decides what loads (backend enforces every request). */
@@ -171,12 +168,15 @@ function Console({ me, onSignOut, request }: { me: Me; onSignOut: () => void; re
   // Visibility only; the backend checks every request (AUTHENTICATION §5 step 6).
   const canVerifyMemberships = usePermission("memberships.read_all");
   const canManageEmployees = usePermission("employees.manage");
+  // 2.2-R5 (D-433): a Sales Admin manages Sales Executives only; an Administrator gives the three ERP roles.
+  const canManageSales = usePermission("employees.manage_sales");
+  const canAssignRoles = usePermission("roles.assign");
   const canRegisterMembers = usePermission("memberships.register");
   // Sales Performance (D-137) follows the permission, never the role name (ADR-007, D-420).
   const isSalesAdmin = usePermission("leads.report");
   // Role previews (2.2-P1, D-437): sample dashboards for roles not built yet. Not a module: shown to whoever can
   // assign roles, while VITE_ROLE_PREVIEWS allows it. They make no request.
-  const canPreview = usePermission("roles.assign") && previewsEnabled();
+  const canPreview = canAssignRoles && previewsEnabled();
   const previewing = canPreview && page === "previews";
 
   // Live figures for the dashboard (only roles that have one, e.g. Manager)
@@ -297,7 +297,8 @@ function Console({ me, onSignOut, request }: { me: Me; onSignOut: () => void; re
           ) : !name ? (
             <p role="alert" className="erp-notice">Your sign-in works, but your ERP employee record is not set up yet. Ask an administrator.</p>
           ) : current === "employees" && request ? (
-            <Employees request={request} canManage={canManageEmployees} showPerformance={isSalesAdmin}
+            <Employees request={request} canManage={canManageEmployees} canManageSales={canManageSales} canAssignRoles={canAssignRoles}
+                       showPerformance={isSalesAdmin}
                        selfId={me.employee?.id} />
           ) : current === "memberships" && request ? (
             <Memberships me={me} request={request} />

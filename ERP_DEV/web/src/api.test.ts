@@ -66,6 +66,15 @@ describe("api request", () => {
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
+  it("a 403 with its own code shows the server's message (2.2-R5, target rule D-433)", async () => {
+    const fetchFn = vi.fn().mockResolvedValue(json(403, { code: "SALES_EXECUTIVES_ONLY", message: "You can manage Sales Executives only." }));
+    const refused = createApi(fakeSession(), fetchFn)("/x");
+    await expect(refused).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(refused).rejects.toThrow("You can manage Sales Executives only.");
+    const generic = vi.fn().mockResolvedValue(json(403, { code: "FORBIDDEN", message: "You do not have permission to do this." }));
+    await expect(createApi(fakeSession(), generic)("/x")).rejects.toThrow("You don't have permission to do this.");
+  });
+
   it("surfaces the server's error message", async () => {
     const fetchFn = vi.fn().mockResolvedValue(json(409, { code: "CONFLICT", message: "Email already exists." }));
     await expect(createApi(fakeSession(), fetchFn)("/x")).rejects.toThrow("Email already exists.");

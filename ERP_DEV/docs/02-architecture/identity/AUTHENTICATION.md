@@ -245,10 +245,12 @@ The status sync job (every 5 minutes, `ACCOUNT_SYNC_INTERVAL`) reads Auth0 and a
 - employees are never deleted, only deactivated (an Auth0 delete permission isn't even granted).
 
 ## 8. Admin view of employees
-The Employees page (Admin; Manager read-only) shows each employee's name, username, email, masked PAN, mobile, role and **account status** (§7, with the reason).
+The Employees page (Admin; Sales Admin for Sales Executives; Manager read-only) shows each employee's name, username, email, masked PAN, mobile, role and **account status** (§7, with the reason).
 - Under the role, each row shows the employee's **departments**, main one first (2.2-R3).
 - Buttons appear only where they can work: **Edit**, **Departments** (not on disabled rows: main department, extra departments, reason; says when the move changes the role and refuses moves the ERP can't make, D-425), **Resend invite** (invite states), **Retry**, **Reset OTP** (linked and ACTIVE, never on your own row), **Deactivate** / **Activate**.
-- **Add employee**: main department fixed to Sales (Sales Executives only, D-138), optional extra departments.
+- **Add employee**: without `roles.assign`, Sales Executives only with Sales as main department (D-138); with `roles.assign` (Administrator) a **Job role** picker offers Sales Executive, Sales Admin and Membership, and the main department follows the role (Sales, or Membership for the Membership role; D-433). Optional extra departments.
+- **Role** (`roles.assign`, 2.2-R5): opens *Change role* for a Sales Executive, Sales Admin or Membership employee (never an Administrator or Manager, never your own row). It offers the roles the main department allows (mover rule D-425; Sales → Sales Executive or Sales Admin); to change department and role together, use **Departments**. Reason and step-up OTP; the person's next click is refused until they sign in again (D-434).
+- **Sales Admin** (`employees.manage_sales`, no `employees.manage`): sees Add employee (Sales Executives only) and the row buttons only on Sales Executive rows; no Departments and no Role. The server applies the same rule; any other target answers 403 "You can manage Sales Executives only.", shown as the server says it (a 403 with code `FORBIDDEN` shows the web's own "You don't have permission to do this.").
 - **Sales Performance** is the second tab (D-137).
 - **Audit log** (`audit.read`) lists who did what, when and why.
 
