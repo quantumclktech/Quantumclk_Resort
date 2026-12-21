@@ -166,3 +166,37 @@ describe("the permission catalogue's modules (2.2-R4 plan §3.4 item 5)", () => 
     expect(Object.keys(MODULE_LABELS).sort()).toEqual(modules.map((m) => m.key).sort());
   });
 });
+
+describe("Role previews entry (2.2-P1, D-437)", () => {
+  const assigner: Me = { ...admin, permissions: ["employees.read", "roles.assign"] };
+  afterEach(() => { vi.unstubAllEnvs(); window.location.hash = ""; });
+
+  it("shows for a roles.assign holder and opens a preview without any API request", async () => {
+    vi.stubEnv("VITE_ROLE_PREVIEWS", "true");
+    window.location.hash = "#previews/reception";
+    const request = vi.fn(async () => ({ items: [], page: 0, size: 100, total: 0 })) as never;
+    render(<Dashboard loadMe={() => Promise.resolve(assigner)} onSignOut={() => {}} request={request} />);
+    expect(await screen.findByRole("heading", { name: "Reception" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Role previews/ }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("note").textContent).toContain("Preview with sample data");
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("is hidden without roles.assign, even with the flag on", async () => {
+    vi.stubEnv("VITE_ROLE_PREVIEWS", "true");
+    window.location.hash = "#previews";
+    const request = vi.fn(async () => ({ items: [], page: 0, size: 100, total: 0 })) as never;
+    render(<Dashboard loadMe={() => Promise.resolve(admin)} onSignOut={() => {}} request={request} />);
+    expect(await screen.findByRole("heading", { name: "Employees" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Role previews/ })).toBeNull();
+  });
+
+  it("is hidden when the flag is off", async () => {
+    vi.stubEnv("VITE_ROLE_PREVIEWS", "false");
+    window.location.hash = "#previews";
+    const request = vi.fn(async () => ({ items: [], page: 0, size: 100, total: 0 })) as never;
+    render(<Dashboard loadMe={() => Promise.resolve(assigner)} onSignOut={() => {}} request={request} />);
+    expect(await screen.findByRole("heading", { name: "Employees" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Role previews/ })).toBeNull();
+  });
+});

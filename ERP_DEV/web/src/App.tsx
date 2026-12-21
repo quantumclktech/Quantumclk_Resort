@@ -4,6 +4,8 @@ import { AuditLog, Employees } from "./Employees";
 import { Memberships } from "./Memberships";
 import { Can, PermissionsProvider, usePermission } from "./permissions";
 import { useRoute } from "./route";
+import { RolePreviews } from "./dashboards/RolePreviews";
+import { previewsEnabled } from "./dashboards/registry";
 import {
   ArrowRight,
   Award,
@@ -11,6 +13,7 @@ import {
   LayoutDashboard,
   LogOut,
   Moon,
+  PanelsTopLeft,
   Plus,
   ShieldCheck,
   Sun,
@@ -163,7 +166,7 @@ export function Dashboard({ loadMe, onSignOut, request }: { loadMe: () => Promis
 }
 
 function Console({ me, onSignOut, request }: { me: Me; onSignOut: () => void; request?: Request }) {
-  const [page] = useRoute();   // "#employees/performance/rohan" → "employees"
+  const [page, sub] = useRoute();   // "#employees/performance/rohan" → "employees", "performance"
   const [theme, toggleTheme] = useTheme();
   // Visibility only; the backend checks every request (AUTHENTICATION §5 step 6).
   const canVerifyMemberships = usePermission("memberships.read_all");
@@ -171,6 +174,10 @@ function Console({ me, onSignOut, request }: { me: Me; onSignOut: () => void; re
   const canRegisterMembers = usePermission("memberships.register");
   // Sales Performance (D-137) follows the permission, never the role name (ADR-007, D-420).
   const isSalesAdmin = usePermission("leads.report");
+  // Role previews (2.2-P1, D-437): sample dashboards for roles not built yet. Not a module: shown to whoever can
+  // assign roles, while VITE_ROLE_PREVIEWS allows it. They make no request.
+  const canPreview = usePermission("roles.assign") && previewsEnabled();
+  const previewing = canPreview && page === "previews";
 
   // Live figures for the dashboard (only roles that have one, e.g. Manager)
   const [employeeCount, setEmployeeCount] = useState<number | null>(null);
@@ -226,7 +233,7 @@ function Console({ me, onSignOut, request }: { me: Me; onSignOut: () => void; re
         <nav aria-label="Modules" className="erp-nav">
           {/* Visibility only; the backend checks every request (AUTHENTICATION §5 step 6). */}
           {me.modules.map((m) => {
-            const isActive = !refused && current === m;
+            const isActive = !refused && !previewing && current === m;
             const Icon = icon(m);
             return (
               <a
@@ -241,6 +248,14 @@ function Console({ me, onSignOut, request }: { me: Me; onSignOut: () => void; re
               </a>
             );
           })}
+          {canPreview && (
+            <a href="#previews" className={`erp-nav-item${previewing ? " active" : ""}`} data-active={previewing}
+               aria-current={previewing ? "page" : undefined}>
+              <PanelsTopLeft size={18} aria-hidden="true" />
+              <span>Role previews</span>
+              <span className="erp-preview">Preview</span>
+            </a>
+          )}
         </nav>
 
         <div className="erp-user">
@@ -257,7 +272,7 @@ function Console({ me, onSignOut, request }: { me: Me; onSignOut: () => void; re
 
       <div className="erp-main">
         <header className="erp-top">
-          <p className="erp-top-title">{refused ? "No access" : label(current)}</p>
+          <p className="erp-top-title">{refused ? "No access" : previewing ? "Role previews" : label(current)}</p>
           <div className="erp-top-actions">
             <button
               type="button"
@@ -277,6 +292,8 @@ function Console({ me, onSignOut, request }: { me: Me; onSignOut: () => void; re
               <p role="alert" className="erp-notice">You don't have access to {MODULE_LABELS[refused]}.</p>
               <button type="button" className="btn-secondary" onClick={() => navigateTo(home)}>Go to your home page</button>
             </section>
+          ) : previewing ? (
+            <RolePreviews role={sub} />
           ) : !name ? (
             <p role="alert" className="erp-notice">Your sign-in works, but your ERP employee record is not set up yet. Ask an administrator.</p>
           ) : current === "employees" && request ? (

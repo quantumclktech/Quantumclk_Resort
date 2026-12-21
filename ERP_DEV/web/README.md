@@ -12,16 +12,17 @@
 | S5 Employees screen | ✅ list with readable account status, Add employee (Idempotency-Key per submission, server field errors inline), Retry for stuck invites; add/retry hidden without `employees.manage` |
 | S6 account actions | ✅ Deactivate/Activate and role change ask for a reason (stored in the audit); Resend invite; role selector only with `roles.assign`; Audit log page (`#audit`, ADMIN) |
 | 2.2-R4 permissions | ✅ `src/permissions.tsx`: `PermissionsProvider` (fed from `/me`), `usePermission(code)`, `<Can permission=…>` for the console's checks; a `#module` link the account lacks shows "You don't have access to …" with a way home (an unknown hash just opens home); an account with no modules sees "Your account has no ERP screens yet. Ask an administrator."; a 403 shows "You don't have permission to do this." `App.test.tsx` reads the permission catalogue and checks every module has a label, icon and line (vite allows that folder in test mode only). UX only: the backend checks every request |
+| 2.2-P1 role previews | ✅ `src/dashboards/`: previews of the eight planned roles' home screens with made-up sample data (D-437): Reception, Reservations Manager, Housekeeping Supervisor, Housekeeper, Accounts, Maintenance, Spa / Facilities, Owner. Sidebar "Role previews" (`#previews`, `#previews/<slug>`) only with `roles.assign` and `VITE_ROLE_PREVIEWS`. Each screen reads a `DashboardSource<T>` (`sample` now; the role's unit adds an API source with the same view model in `types.ts`). Shared widgets in `widgets.tsx` (StatTile, ListCard, Card, AlertList, BarList, Timeline, TrendChart with a table view); no chart library, no API call; buttons say "Not connected yet". Not roles: AUTHENTICATION §3 |
 
 ## Commands
 ```bash
 cd ERP_DEV/web
 npm ci
 npm run lint     # ✅ 0 problems
-npm test         # ✅ 93 tests (2026-12-20)
+npm test         # ✅ 118 tests (2026-12-21)
 npm run build    # ✅ tsc -b + vite build
 npm run dev      # http://localhost:5173/erp/ (needs the infra stack, access-service and api-gateway running)
 ```
-Settings (not secrets; copy `.env.example` to `.env.local` only to change them): `VITE_API_URL` (**leave empty**: same origin), `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID` (erp-web's Client ID).
+Settings (not secrets; copy `.env.example` to `.env.local` only to change them): `VITE_API_URL` (**leave empty**: same origin), `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID` (erp-web's Client ID), `VITE_ROLE_PREVIEWS` (empty: previews on in dev, off in a build; `true` / `false` to force).
 
 `index.html` sets a Content-Security-Policy that allows the app itself, the gateway and the Auth0 tenant (`%VITE_AUTH0_DOMAIN%`, filled in by Vite) plus `worker-src blob:` for the SDK (D-376); `src/csp.test.ts` guards it.

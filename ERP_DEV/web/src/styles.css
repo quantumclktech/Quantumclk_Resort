@@ -1051,3 +1051,83 @@ td.is-empty { color: var(--muted); }
 
 /* "No access" (2.2-R4, D-430): the message, then the way home. */
 .erp-noaccess { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; }
+
+/* --- Role previews (2.2-P1, D-437) -------------------------------------------
+   Sample dashboards for roles not built yet. The widgets reuse the dashboard and
+   table styles above; these rules only add tones, bars, lists and the banner. */
+.erp-nav-item .erp-preview { margin-left: auto; padding: 1px 8px; font-size: 11px; }
+.preview-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; padding: 12px 16px;
+  border-radius: var(--r-lg); background: var(--warn-bg); color: var(--warn-ink); font-size: 14px; }
+.preview-banner .erp-preview { background: var(--surface); }
+.preview-back { display: inline-flex; align-items: center; gap: 6px; color: var(--brass-ink); font-size: 14px; text-decoration: none; }
+.preview-date, .tile-hint, .preview-unit { color: var(--muted); font-size: 13px; }
+.preview-date { margin: 0; }
+.preview-status { margin: 8px 0 0; color: var(--warn-ink); font-size: 14px; }
+.preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.preview-grid .table-card { margin-bottom: 0; }
+.preview-wide { grid-column: 1 / -1; }
+.preview-card-body { padding: 12px 16px 16px; }
+.card-empty { padding: 16px; color: var(--muted); }
+.preview-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.preview-link { position: relative; display: grid; gap: 6px; padding: 18px 40px 18px 18px; border-radius: var(--r-lg);
+  background: var(--surface); border: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.preview-link span:not(.preview-unit) { color: var(--ink-2); font-size: 14px; }
+@media (hover: hover) and (pointer: fine) { .preview-link:hover { background: var(--surface-2); border-color: var(--line-strong); } }
+.vip-tag { margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--brass-soft); color: var(--brass-ink); font-size: 11px; font-weight: 600; }
+
+.tone-ok { --tone-bg: var(--ok-bg); --tone-ink: var(--ok-ink); --tone-dot: var(--ok-dot); }
+.tone-info { --tone-bg: var(--info-bg); --tone-ink: var(--info-ink); --tone-dot: var(--info-dot); }
+.tone-warn { --tone-bg: var(--warn-bg); --tone-ink: var(--warn-ink); --tone-dot: var(--warn-dot); }
+.tone-bad { --tone-bg: var(--bad-bg); --tone-ink: var(--bad-ink); --tone-dot: var(--bad-dot); }
+.tone-neutral { --tone-bg: var(--surface-2); --tone-ink: var(--ink-2); --tone-dot: var(--muted); }
+.status-pill[class*="tone-"] { background: var(--tone-bg); color: var(--tone-ink); }
+.tile-ok .dash-figure-value { color: var(--ok-ink); }
+.tile-warn .dash-figure-value { color: var(--warn-ink); }
+.tile-bad .dash-figure-value { color: var(--bad-ink); }
+
+.alert-list, .bar-list, .timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.alert-item { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 10px 12px;
+  border-radius: var(--r); background: var(--tone-bg); color: var(--tone-ink); font-size: 14px; }
+.alert-item .status-dot { background: var(--tone-dot); opacity: 1; }
+.alert-ref { font-size: 12px; opacity: 0.8; font-variant-numeric: tabular-nums; }
+.bar-list li { display: grid; grid-template-columns: minmax(90px, 30%) 1fr auto; align-items: center; gap: 10px; font-size: 14px; }
+.bar-track { height: 10px; border-radius: var(--radius-full); background: var(--line); overflow: hidden; }
+.bar-fill { display: block; height: 100%; border-radius: inherit; background: var(--tone-dot); }
+.bar-value { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.timeline li { display: grid; grid-template-columns: 56px 1fr; gap: 12px; padding-left: 10px; border-left: 3px solid var(--tone-dot); }
+.timeline-time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.timeline-body { display: grid; gap: 2px; font-size: 14px; }
+.timeline-body span { color: var(--muted); font-size: 13px; }
+.cell-sub { display: block; color: var(--muted); font-size: 12px; }
+.phone-frame { width: 100%; max-width: 420px; display: grid; gap: 12px; }
+.task-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.task-card { display: grid; gap: 6px; padding: 14px; border-radius: var(--r-lg); background: var(--surface);
+  border: 1px solid var(--line); border-left: 4px solid var(--tone-dot); }
+.task-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.task-note { font-size: 14px; color: var(--tone-ink); }
+.task-card.tone-neutral .task-note { color: var(--ink-2); }
+.task-progress { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.task-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.task-actions button { flex: 1 1 auto; min-height: 44px; }
+/* step 3: maintenance tickets, spa appointment book, member verification */
+.ticket-due { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ticket-due.is-overdue { color: var(--bad-ink); font-weight: 600; }
+.appt-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.appt-column { display: grid; gap: 10px; align-content: start; }
+.appt-column h3 { margin: 0; font-size: 14px; color: var(--ink-2); }
+.verify-result { display: grid; gap: 8px; }
+.verify-benefits { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.verify-benefits strong { margin-right: 6px; color: var(--brass-ink); }
+/* step 4: owner trend chart and members */
+.trend { display: grid; gap: 10px; }
+.trend-toggle { justify-self: end; }
+.trend-figure { margin: 0; display: grid; gap: 6px; }
+.trend-figure svg { width: 100%; height: 160px; overflow: visible; }
+.trend-grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.trend-line { fill: none; stroke: var(--info-dot); stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.trend-axis { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 13px; }
+.owner-preview { display: grid; gap: 16px; }
+.owner-members { margin: 0; display: grid; gap: 10px; }
+.owner-members div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.owner-members dt { color: var(--ink-2); }
+.owner-members dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
