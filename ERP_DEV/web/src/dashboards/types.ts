@@ -76,3 +76,45 @@ export interface MyTasksData {
     status: "ASSIGNED" | "IN_PROGRESS"; note?: string; checklist?: { done: number; total: number };
   }[];
 }
+
+/** Accounts (2.5-B2; reconciliation dashboard 2.5 §5.9, tiles 2.9 §2.6). Amounts in rupees, display only. */
+export type PaymentMethod = "CASH" | "TERMINAL_CARD" | "TERMINAL_UPI" | "GATEWAY" | "MANUAL";
+export interface AccountsData {
+  businessDate: string;
+  paymentsByMethod: { method: PaymentMethod; count: number; amount: number }[];
+  exceptions: {
+    kind: "UNMATCHED_SETTLEMENT" | "WEBHOOK_NOT_PROCESSED" | "MANUAL_TO_VERIFY" | "DISPUTE";
+    ref: string; detail: string; amount: number; age: string;
+  }[];
+  openShifts: number;
+  shifts: { shift: string; cashier: string; expected: number; counted: number; status: "WAITING_APPROVAL" | "APPROVED" }[];
+  /** Outstanding receivables by age bucket (2.5 §5.7): 0–30, 31–60, 61–90, 90+ days. */
+  ageing: { bucket: "0–30 days" | "31–60 days" | "61–90 days" | "90+ days"; amount: number }[];
+  refunds: { ref: string; guest: string; amount: number; reason: string; status: "REQUESTED" | "APPROVED" | "FAILED"; requestedBy: string }[];
+}
+
+/** Maintenance technician (2.8-O2/O3; ticket model 2.8 §2.1, "My tickets" phone view §2.2). */
+export type TicketPriority = "P1" | "P2" | "P3" | "P4";
+export interface MyTicketsData {
+  name: string;
+  department: string;
+  tickets: {
+    number: string; priority: TicketPriority; category: string; location: string; summary: string;
+    status: "ASSIGNED" | "IN_PROGRESS" | "ON_HOLD"; resolveBy: string; overdue?: boolean; holdReason?: string;
+  }[];
+}
+
+/** Spa / Facilities (2.8-O8; spa appointment book §4, facility board and check-in §3). */
+export interface SpaFacilitiesData {
+  businessDate: string;
+  therapists: {
+    name: string;
+    appointments: { time: string; service: string; guest: string; room: string; status: "BOOKED" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "NO_SHOW" }[];
+  }[];
+  facilities: {
+    name: string; status: "OPEN" | "CLOSED" | "MAINTENANCE"; hours: string;
+    checkIns: number; inside: number; capacity: number; note?: string;
+  }[];
+  /** One sample result of "Verify member" (2.7 verification, 2.8 §3.2). */
+  verification: { member: string; number: string; tier: string; status: "ACTIVE" | "EXPIRED"; validTill: string; benefits: { code: string; text: string }[] };
+}

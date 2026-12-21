@@ -1,6 +1,8 @@
 // Sample data for the role previews (2.2-P1, D-437). Made up: no real guest, booking, rate or tax. Names are invented,
 // channels are generic ("OTA A"), and every figure is a fixed number, never computed from a rule.
-import type { FrontDeskData, HousekeepingData, MyTasksData, ReservationsData } from "./types";
+import type {
+  AccountsData, FrontDeskData, HousekeepingData, MyTasksData, MyTicketsData, ReservationsData, SpaFacilitiesData,
+} from "./types";
 
 export const FRONT_DESK: FrontDeskData = {
   businessDate: "Monday, 21 December (sample day)",
@@ -99,4 +101,88 @@ export const MY_TASKS: MyTasksData = {
     { id: "T-305", room: "205", zone: "MAIN_BUILDING", type: "TOUCH_UP", priority: "NORMAL", status: "ASSIGNED" },
     { id: "T-309", room: "110", zone: "MAIN_BUILDING", type: "WELCOME_AMENITY", priority: "NORMAL", status: "ASSIGNED" },
   ],
+};
+
+export const ACCOUNTS: AccountsData = {
+  businessDate: "Monday, 21 December (sample day)",
+  paymentsByMethod: [
+    { method: "TERMINAL_CARD", count: 14, amount: 186400 },
+    { method: "TERMINAL_UPI", count: 22, amount: 142750 },
+    { method: "GATEWAY", count: 9, amount: 96300 },
+    { method: "CASH", count: 7, amount: 28600 },
+    { method: "MANUAL", count: 2, amount: 15200 },
+  ],
+  exceptions: [
+    { kind: "UNMATCHED_SETTLEMENT", ref: "PAY-88412", detail: "Terminal sale not in the settlement file", amount: 12400, age: "1 day" },
+    { kind: "MANUAL_TO_VERIFY", ref: "PAY-88430", detail: "Recorded by hand while the terminal was down", amount: 8200, age: "Today" },
+    { kind: "WEBHOOK_NOT_PROCESSED", ref: "PAY-88377", detail: "Gateway payment without a confirmed callback", amount: 5500, age: "2 days" },
+    { kind: "DISPUTE", ref: "DSP-0012", detail: "Card dispute, evidence due 24 Dec", amount: 9800, age: "3 days" },
+  ],
+  openShifts: 1,
+  shifts: [
+    { shift: "Morning · 20 Dec", cashier: "Pooja Shetty", expected: 24500, counted: 24300, status: "WAITING_APPROVAL" },
+    { shift: "Evening · 20 Dec", cashier: "Nikhil Kamath", expected: 18900, counted: 18900, status: "APPROVED" },
+    { shift: "Night · 20 Dec", cashier: "Pooja Shetty", expected: 6200, counted: 6350, status: "WAITING_APPROVAL" },
+  ],
+  ageing: [
+    { bucket: "0–30 days", amount: 184000 },
+    { bucket: "31–60 days", amount: 62500 },
+    { bucket: "61–90 days", amount: 21000 },
+    { bucket: "90+ days", amount: 9400 },
+  ],
+  refunds: [
+    { ref: "RF-0217", guest: "Lakshmi Iyer", amount: 3000, reason: "Cancelled 10 days before arrival", status: "REQUESTED", requestedBy: "Front office" },
+    { ref: "RF-0215", guest: "Arjun Nair", amount: 1450, reason: "Charged twice for the minibar", status: "APPROVED", requestedBy: "Front office" },
+    { ref: "RF-0211", guest: "Neha Gupta", amount: 6000, reason: "Advance for a shortened stay", status: "FAILED", requestedBy: "Reservations" },
+  ],
+};
+
+export const MY_TICKETS: MyTicketsData = {
+  name: "Ravi Kumar",
+  department: "Electrical",
+  tickets: [
+    { number: "SR-2026-000418", priority: "P3", category: "Electrical", location: "Lobby", summary: "Two ceiling lights flickering",
+      status: "ASSIGNED", resolveBy: "Tomorrow 10:00" },
+    { number: "SR-2026-000421", priority: "P1", category: "Electrical", location: "Room 203 (occupied)", summary: "No power in the room",
+      status: "ASSIGNED", resolveBy: "Today 14:10" },
+    { number: "SR-2026-000409", priority: "P2", category: "AC / HVAC", location: "Room C2 · AC unit 1", summary: "AC not cooling",
+      status: "IN_PROGRESS", resolveBy: "Today 13:30", overdue: true },
+    { number: "SR-2026-000396", priority: "P2", category: "Electrical", location: "Pool deck", summary: "Underwater light not working",
+      status: "ON_HOLD", resolveBy: "Paused", holdReason: "Waiting for the vendor" },
+  ],
+};
+
+export const SPA_FACILITIES: SpaFacilitiesData = {
+  businessDate: "Monday, 21 December (sample day)",
+  therapists: [
+    { name: "Divya Shenoy", appointments: [
+      { time: "10:00", service: "Therapy A · 60 min", guest: "Ananya Rao (C2)", room: "Treatment room 1", status: "COMPLETED" },
+      { time: "12:30", service: "Therapy B · 90 min", guest: "Kiran Patil (P1)", room: "Treatment room 1", status: "IN_PROGRESS" },
+      { time: "16:00", service: "Therapy A · 60 min", guest: "Walk-in", room: "Treatment room 1", status: "BOOKED" },
+    ] },
+    { name: "Imran Sheikh", appointments: [
+      { time: "11:00", service: "Couple therapy · 90 min", guest: "Priya Menon (203)", room: "Couple room", status: "NO_SHOW" },
+      { time: "15:00", service: "Therapy C · 45 min", guest: "Member, Gold", room: "Treatment room 2", status: "CONFIRMED" },
+    ] },
+    { name: "Shalini Rao", appointments: [
+      { time: "13:00", service: "Couple therapy · 90 min", guest: "Meera Kulkarni (C4)", room: "Couple room", status: "CONFIRMED" },
+      { time: "17:30", service: "Therapy B · 90 min", guest: "Sandeep Joshi (106)", room: "Treatment room 2", status: "BOOKED" },
+    ] },
+  ],
+  facilities: [
+    { name: "Swimming pool", status: "OPEN", hours: "07:00–19:00", checkIns: 46, inside: 18, capacity: 40 },
+    { name: "Kids pool", status: "OPEN", hours: "09:00–18:00", checkIns: 21, inside: 9, capacity: 15 },
+    { name: "Gym", status: "OPEN", hours: "06:00–21:00", checkIns: 12, inside: 3, capacity: 12 },
+    { name: "Zip line", status: "OPEN", hours: "10:00–17:00", checkIns: 18, inside: 4, capacity: 4, note: "Sessions · signed waiver needed" },
+    { name: "Sky cycling", status: "MAINTENANCE", hours: "10:00–17:00", checkIns: 0, inside: 0, capacity: 2, note: "Ticket SR-2026-000402" },
+    { name: "Indoor games", status: "OPEN", hours: "09:00–22:00", checkIns: 27, inside: 11, capacity: 30 },
+    { name: "Rain dance", status: "CLOSED", hours: "Weekends 11:00–14:00", checkIns: 0, inside: 0, capacity: 60 },
+  ],
+  verification: {
+    member: "Farah Siddiqui", number: "GHM-••••-2241", tier: "Gold", status: "ACTIVE", validTill: "31 Mar 2027",
+    benefits: [
+      { code: "C13", text: "20% discount on all therapies" },
+      { code: "V14", text: "Buy one spa package, get one free (1 of 2 left)" },
+    ],
+  },
 };

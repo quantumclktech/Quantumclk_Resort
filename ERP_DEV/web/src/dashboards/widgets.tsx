@@ -69,15 +69,15 @@ export function ListCard<R>({ title, icon, rows, columns, rowKey, empty = "Nothi
   );
 }
 
-/** A plain card with a title, for lists and charts. */
+/** A plain card with a title, for lists and charts. It is a named region, so the title also labels it. */
 export function Card({ title, icon, children }: { title: string; icon?: ReactNode; children: ReactNode }) {
   return (
-    <div className="table-card preview-card">
+    <section className="table-card preview-card" aria-label={title}>
       <div className="table-header-bar">
         <div className="table-title-group">{icon}<h2>{title}</h2></div>
       </div>
       <div className="preview-card-body">{children}</div>
-    </div>
+    </section>
   );
 }
 

@@ -103,3 +103,43 @@ describe("role previews, step 2 (2.2-P1)", () => {
     expect(screen.getByRole("status").textContent).toContain("Not connected yet");
   });
 });
+
+describe("role previews, step 3 (2.2-P1)", () => {
+  it("Accounts: payments by method, reconciliation exceptions, shift variances, outstanding by age, refunds (2.5 §5.9, 2.9 §2.6)", async () => {
+    render(<RolePreviews role="accounts" />);
+    expect((await screen.findByRole("note")).textContent).toContain("2.5-B2");
+    expect(within(screen.getByRole("list", { name: "Payments by method today" })).getAllByRole("listitem").length).toBeGreaterThan(3);
+    expect(screen.getByRole("table", { name: "Reconciliation exceptions" })).toBeTruthy();
+    expect(screen.getByRole("table", { name: "Shift variances" })).toBeTruthy();
+    const ageing = within(screen.getByRole("list", { name: "Outstanding by age" })).getAllByRole("listitem");
+    expect(ageing.map((li) => li.textContent)).toEqual([
+      expect.stringContaining("0–30 days"), expect.stringContaining("31–60 days"),
+      expect.stringContaining("61–90 days"), expect.stringContaining("90+ days"),
+    ]);
+    expect(screen.getByRole("table", { name: "Refunds queue" })).toBeTruthy();
+  });
+
+  it("Maintenance: my tickets on the phone, P1 first, with SLA due and Start / Hold / Resolve not connected (2.8 §2.1–2.2)", async () => {
+    render(<RolePreviews role="maintenance" />);
+    expect((await screen.findByRole("note")).textContent).toContain("2.8-O2");
+    const tickets = within(screen.getByRole("list", { name: "My tickets" })).getAllByRole("listitem");
+    expect(tickets.length).toBeGreaterThan(2);
+    expect(tickets[0].textContent).toContain("P1");
+    expect(tickets[0].textContent).toMatch(/SR-\d{4}-\d{6}/);
+    expect(tickets[0].textContent).toContain("Resolve by");
+    fireEvent.click(within(tickets[0]).getByRole("button", { name: /Hold/ }));
+    expect(screen.getByRole("status").textContent).toContain("Not connected yet");
+  });
+
+  it("Spa / Facilities: appointment book by therapist, facility check-ins against capacity, member verification (2.8 §3–4)", async () => {
+    render(<RolePreviews role="spa-facilities" />);
+    expect((await screen.findByRole("note")).textContent).toContain("2.8-O8");
+    const book = screen.getByRole("region", { name: "Appointment book" });
+    expect(within(book).getAllByRole("list").length).toBeGreaterThan(1);   // one column per therapist
+    const facilities = screen.getByRole("table", { name: "Facilities today" });
+    expect(within(facilities).getByText("Zip line")).toBeTruthy();
+    expect(within(facilities).getAllByText(/Maintenance|Open|Closed/).length).toBeGreaterThan(0);
+    const verify = screen.getByRole("region", { name: "Member verification" });
+    expect(verify.textContent).toContain("C13");
+  });
+});
