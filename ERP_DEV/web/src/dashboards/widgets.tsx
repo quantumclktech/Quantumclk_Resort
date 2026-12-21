@@ -133,17 +133,24 @@ export function Timeline({ label, items }: { label: string; items: readonly { ti
   );
 }
 
+/** Preview buttons are not connected: press(action) shows one status line saying so (plan §Banner). */
+export function useNotConnected(): [(action: string) => void, ReactNode] {
+  const [pressed, setPressed] = useState<string | null>(null);
+  const note = pressed && <p role="status" className="preview-status">{pressed}: Not connected yet.</p>;
+  return [setPressed, note];
+}
+
 /** Buttons for the role's everyday actions. In a preview none is connected, and pressing one says so. */
 export function PreviewActions({ actions }: { actions: readonly string[] }) {
-  const [pressed, setPressed] = useState<string | null>(null);
+  const [press, note] = useNotConnected();
   return (
     <section className="preview-actions" aria-label="Quick actions">
       <div className="dash-actions">
         {actions.map((a) => (
-          <button key={a} type="button" className="btn-secondary" onClick={() => setPressed(a)}>{a}</button>
+          <button key={a} type="button" className="btn-secondary" onClick={() => press(a)}>{a}</button>
         ))}
       </div>
-      {pressed && <p role="status" className="preview-status">{pressed}: Not connected yet.</p>}
+      {note}
     </section>
   );
 }

@@ -1098,3 +1098,14 @@ td.is-empty { color: var(--muted); }
 .timeline-time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
 .timeline-body { display: grid; gap: 2px; font-size: 14px; }
 .timeline-body span { color: var(--muted); font-size: 13px; }
+.cell-sub { display: block; color: var(--muted); font-size: 12px; }
+.phone-frame { width: 100%; max-width: 420px; display: grid; gap: 12px; }
+.task-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.task-card { display: grid; gap: 6px; padding: 14px; border-radius: var(--r-lg); background: var(--surface);
+  border: 1px solid var(--line); border-left: 4px solid var(--tone-dot); }
+.task-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.task-note { font-size: 14px; color: var(--tone-ink); }
+.task-card.tone-neutral .task-note { color: var(--ink-2); }
+.task-progress { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.task-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.task-actions button { flex: 1 1 auto; min-height: 44px; }

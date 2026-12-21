@@ -64,3 +64,42 @@ describe("role dashboard previews (2.2-P1, D-437)", () => {
     expect(previewsEnabled()).toBe(true);
   });
 });
+
+describe("role previews, step 2 (2.2-P1)", () => {
+  it.each(ROLE_PREVIEWS.map((p) => [p.slug, p] as const))("%s renders its title and the banner naming its unit", async (_slug, p) => {
+    render(<RolePreviews role={p.slug} />);
+    expect((await screen.findByRole("note")).textContent).toContain(p.unit);
+    expect(screen.getByRole("heading", { level: 1, name: p.title })).toBeTruthy();
+  });
+
+  it("Reservations Manager: 14-day occupancy, rate plans awaiting the GM, channel sync, pickup by source (2.1-B5)", async () => {
+    render(<RolePreviews role="reservations-manager" />);
+    expect((await screen.findByRole("note")).textContent).toContain("2.1-A3");
+    expect(within(screen.getByRole("list", { name: "Occupancy, next 14 days" })).getAllByRole("listitem")).toHaveLength(14);
+    expect(screen.getByRole("table", { name: "Rate plans waiting for the GM" })).toBeTruthy();
+    const channels = screen.getByRole("table", { name: "OTA channels" });
+    expect(within(channels).getByText("OTA A")).toBeTruthy();
+    expect(within(channels).getAllByText(/Failed|Needs review/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("list", { name: "Pickup by source" })).toBeTruthy();
+  });
+
+  it("Housekeeping Supervisor: tasks by status and zone, inspections, urgent rooms, staff load, lost and found (2.4 §4.3)", async () => {
+    render(<RolePreviews role="housekeeping-supervisor" />);
+    expect((await screen.findByRole("note")).textContent).toContain("2.3-M5");
+    expect(screen.getByRole("table", { name: "Tasks by zone" })).toBeTruthy();
+    expect(screen.getByRole("table", { name: "Waiting for inspection" })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Urgent rooms" })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Staff load" })).toBeTruthy();
+    expect(screen.getByRole("table", { name: "Lost and found" })).toBeTruthy();
+  });
+
+  it("Housekeeper: my tasks in priority order, urgent first, with Start / Finish not connected", async () => {
+    render(<RolePreviews role="housekeeper" />);
+    expect((await screen.findByRole("note")).textContent).toContain("2.3-M5");
+    const tasks = within(screen.getByRole("list", { name: "My tasks" })).getAllByRole("listitem");
+    expect(tasks.length).toBeGreaterThan(2);
+    expect(tasks[0].textContent).toContain("Urgent");
+    fireEvent.click(within(tasks[0]).getByRole("button", { name: /Start/ }));
+    expect(screen.getByRole("status").textContent).toContain("Not connected yet");
+  });
+});

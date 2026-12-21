@@ -42,3 +42,37 @@ export interface FrontDeskData {
   inHouse: { room: string; guest: string; nightsLeft: number; departure: string }[];
   alerts: { kind: "ROOM_READY" | "OVERBOOKED" | "NEEDS_REASSIGNMENT" | "SETTLEMENT_PENDING"; text: string; ref: string }[];
 }
+
+/** Reservations Manager (2.1-A3; dashboard content from 2.1-B5 and ADR-007 §3). */
+export interface ReservationsData {
+  /** One entry per day, the next 14 days: rooms sold out of rooms available. */
+  occupancy: { day: string; sold: number; available: number }[];
+  ratePlans: { plan: string; roomType: string; current: number; proposed: number; from: string; requestedBy: string }[];
+  channels: { channel: string; status: "HEALTHY" | "FAILED" | "NEEDS_REVIEW"; lastPush: string; failedJobs: number; needsReview: number }[];
+  /** Bookings made in the last 7 days, by source. */
+  pickup: { source: string; bookings: number }[];
+}
+
+export type HkTaskType =
+  | "CHECKOUT_CLEAN" | "DAILY_SERVICE" | "TOUCH_UP" | "DEEP_CLEAN" | "AFTER_BLOCK_CLEAN" | "INSPECTION" | "WELCOME_AMENITY";
+export type HkPriority = "URGENT" | "HIGH" | "NORMAL";
+export type HkZone = "MAIN_BUILDING" | "COTTAGE_ZONE";
+
+/** Housekeeping Supervisor (2.3-M5; HK dashboard from 2.4 §4.3, task fields from §4.1). */
+export interface HousekeepingData {
+  counts: { open: number; assigned: number; inProgress: number; done: number; waitingInspection: number };
+  byZone: { zone: HkZone; open: number; assigned: number; inProgress: number; done: number }[];
+  inspections: { room: string; type: HkTaskType; cleanedBy: string; finished: string }[];
+  urgent: { room: string; reason: string }[];
+  staffLoad: { name: string; zone: HkZone; tasks: number }[];
+  lostFound: { item: string; foundIn: string; foundBy: string; status: "FOUND" | "STORED" | "RETURNED" }[];
+}
+
+/** Housekeeper (2.3-M5; "My tasks (phone)" from 2.4 §4.3). */
+export interface MyTasksData {
+  name: string;
+  tasks: {
+    id: string; room: string; zone: HkZone; type: HkTaskType; priority: HkPriority;
+    status: "ASSIGNED" | "IN_PROGRESS"; note?: string; checklist?: { done: number; total: number };
+  }[];
+}
