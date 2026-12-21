@@ -22,8 +22,9 @@
 | 400 | `VALIDATION_FAILED` | Bad input; `fields` lists the problems |
 | 401 | `AUTH_REQUIRED` | No, expired, wrong-issuer, wrong-audience or wrong-app (`azp`) token |
 | 401 | `ACCOUNT_DISABLED` | Gateway: the employee was deactivated (blocklist; 2.0-I2) |
+| 401 | `PERMISSIONS_CHANGED` | Gateway: the token was issued before a role change, department change or Reset OTP for this person; sign in again (2.2-R5, D-434) |
 | 401 | `STEP_UP_REQUIRED` | Risky action without an OTP from the last 5 minutes (D-191; applied in 2.0-I4) |
-| 503 | `SERVICE_UNAVAILABLE` | Gateway: the blocklist or a fail-closed rate limit can't reach Redis |
+| 503 | `SERVICE_UNAVAILABLE` | Gateway: the blocklist / permission-change check or a fail-closed rate limit can't reach Redis |
 | 403 | `FORBIDDEN` | Valid token, missing permission |
 | 404 | `NOT_FOUND` | Missing **or out of the caller's scope** (existence not revealed) |
 | 409 | `CONFLICT` | Duplicate, optimistic-lock clash, lead already claimed, invalid transition |

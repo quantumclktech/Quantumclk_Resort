@@ -48,6 +48,8 @@ Legend: ✅ automated test · 🟡 gap, added in 2.0-I9a · 🌐 browser E2E (I9
 | Admin creates an employee with an extra department and the roster shows it (2.2-R3) | ✅ 🌐 | e2e `staff.spec.ts` step 2 ("Sales (main) · Membership"); web `Employees.test.tsx` "Departments (2.2-R3)" |
 | Deactivate blocks in Auth0, ends sessions, writes the gateway blocklist | ✅ | access `AccountManagementTest.deactivateBlocksInTheIdentityProviderEndsSessionsAndReactivateRestores`; `Auth0AdminTest.deactivationBlocksMarksDisabledAndEndsSessions` |
 | Blocklisted employee refused at once at the gateway | ✅ | gateway `StaffBlocklistTest.aBlocklistedEmployeeIsRefusedAtOnceAndOthersPass` |
+| Role change, department change and Reset OTP write the permission-change marker; a Redis failure doesn't undo the change (2.2-R5, D-434) | ✅ | access `PermChangeMarkerTest.*` |
+| A token older than the marker is refused (401 `PERMISSIONS_CHANGED`); newer or same second passes; blocklist wins; unreadable marker refused; Redis down 503 | ✅ | gateway `StaffBlocklistFilterTest.*`, `StaffBlocklistTest.aTokenOlderThanAPermissionChangeIsRefusedAndANewerOnePasses` (real Redis) |
 | Deactivate → the very next API call is 401 (whole chain, real Redis) | ✅ 🌐 | e2e `staff.spec.ts` "after Deactivate the open session is refused…" (a fresh sign-in is refused too) |
 | Disabled employee can't sign in even if the Auth0 block was missed | ✅ | infra/auth0 `staff-login.test.mjs` |
 | Last ADMIN can't be deactivated or demoted; no self-deactivation | ✅ | access `ProvisioningFailureTest.theLastActiveAdminCannotBeDeactivatedOrDemoted`, `anAdminCannotDeactivateThemselves` |

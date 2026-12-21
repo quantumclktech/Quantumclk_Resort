@@ -5,6 +5,7 @@ import com.quantumclk.erp.access.assignment.DepartmentRepository;
 import com.quantumclk.erp.access.assignment.PropertyRepository;
 import com.quantumclk.erp.access.employee.AuditLog.Actor;
 import com.quantumclk.erp.access.identity.IdentityAdmin;
+import com.quantumclk.erp.access.identity.PermissionChanges;
 import com.quantumclk.erp.access.web.ApiException;
 import com.quantumclk.erp.access.web.FieldErrorsException;
 import com.quantumclk.erp.security.Scope;
@@ -72,13 +73,15 @@ public class AssignmentService {
     private final DepartmentRepository departments;
     private final PropertyRepository properties;
     private final IdentityAdmin identity;
+    private final PermissionChanges permChanges;
     private final AuditLog audit;
     private final TransactionTemplate tx;
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate named;
 
     AssignmentService(EmployeeRepository employees, DepartmentRepository departments, PropertyRepository properties,
-                      IdentityAdmin identity, AuditLog audit, TransactionTemplate tx, JdbcTemplate jdbc) {
+                      IdentityAdmin identity, PermissionChanges permChanges, AuditLog audit, TransactionTemplate tx, JdbcTemplate jdbc) {
+        this.permChanges = permChanges;
         this.employees = employees;
         this.departments = departments;
         this.properties = properties;
@@ -242,6 +245,7 @@ public class AssignmentService {
                 identity.setScope(sub, after.property(), after.departments());
                 identity.logout(sub);   // the old scope must not live on in a refresh token (plan §3.2 step 3)
             });
+            if (sub != null) permChanges.mark(sub);   // nor in the last access token (2.2-R5 §3.4, D-434)
             Instant now = Instant.now();
             jdbc.update("DELETE FROM employee_assignment WHERE employee_id = ?", id);
             write(id, deps, actor, now);
