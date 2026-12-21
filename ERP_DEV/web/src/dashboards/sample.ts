@@ -1,7 +1,8 @@
 // Sample data for the role previews (2.2-P1, D-437). Made up: no real guest, booking, rate or tax. Names are invented,
 // channels are generic ("OTA A"), and every figure is a fixed number, never computed from a rule.
 import type {
-  AccountsData, FrontDeskData, HousekeepingData, MyTasksData, MyTicketsData, ReservationsData, SpaFacilitiesData,
+  AccountsData, FrontDeskData, HousekeepingData, MyTasksData, MyTicketsData, OwnerData, ReservationsData,
+  SpaFacilitiesData,
 } from "./types";
 
 export const FRONT_DESK: FrontDeskData = {
@@ -185,4 +186,40 @@ export const SPA_FACILITIES: SpaFacilitiesData = {
       { code: "V14", text: "Buy one spa package, get one free (1 of 2 left)" },
     ],
   },
+};
+
+export const OWNER: OwnerData = {
+  asOf: "Sample figures as of 07:00, Monday 21 December",
+  trend: [
+    { day: "Mon 7", occupancy: 58, adr: 6850, revpar: 3970 },
+    { day: "Tue 8", occupancy: 61, adr: 6900, revpar: 4210 },
+    { day: "Wed 9", occupancy: 66, adr: 7050, revpar: 4650 },
+    { day: "Thu 10", occupancy: 72, adr: 7200, revpar: 5180 },
+    { day: "Fri 11", occupancy: 79, adr: 7600, revpar: 6000 },
+    { day: "Sat 12", occupancy: 84, adr: 7900, revpar: 6640 },
+    { day: "Sun 13", occupancy: 81, adr: 7800, revpar: 6320 },
+    { day: "Mon 14", occupancy: 63, adr: 6950, revpar: 4380 },
+    { day: "Tue 15", occupancy: 60, adr: 6900, revpar: 4140 },
+    { day: "Wed 16", occupancy: 65, adr: 7100, revpar: 4620 },
+    { day: "Thu 17", occupancy: 71, adr: 7300, revpar: 5180 },
+    { day: "Fri 18", occupancy: 80, adr: 7700, revpar: 6160 },
+    { day: "Sat 19", occupancy: 88, adr: 8100, revpar: 7130 },
+    { day: "Sun 20", occupancy: 90, adr: 8250, revpar: 7420 },
+  ],
+  revenue: [
+    { category: "Rooms", monthToDate: 2486000, lastMonthSameDays: 2198000 },
+    { category: "Dining", monthToDate: 812000, lastMonthSameDays: 776000 },
+    { category: "Spa", monthToDate: 214000, lastMonthSameDays: 231000 },
+    { category: "Facilities and activities", monthToDate: 168000, lastMonthSameDays: 142000 },
+    { category: "Memberships", monthToDate: 450000, lastMonthSameDays: 375000 },
+  ],
+  ageing: ACCOUNTS.ageing,
+  members: { active: 412, newThisMonth: 18, renewalsDue30Days: 23 },
+  sourceShare: [
+    { source: "Direct", percent: 38 },
+    { source: "OTA A", percent: 27 },
+    { source: "OTA B", percent: 14 },
+    { source: "Members", percent: 15 },
+    { source: "Walk-in", percent: 6 },
+  ],
 };

@@ -19,6 +19,7 @@ All notable changes to the Golden Hills Resort ERP. Format: [Keep a Changelog](h
   - `erp-security` `erp/permission-catalog.json` + `PermissionCatalog`: all 17 `erp-api` permissions, each with its module, SOW §22 control and status: 11 ENFORCED, `leads.read_team` MENU, 5 lead-queue permissions RESERVED until 2.6a-L1…L5. The staff menu rules are in the same file.
   - Build checks: `PermissionRulesTest` in access, guest and lead. A service's `PERM_` codes must match the catalogue, and every guarded endpoint gets generated denied/allowed tests (D-231). infra/auth0 `catalogue.test.mjs` checks that `tenant.yaml` matches the catalogue.
   - Web: `usePermission` / `<Can>`, a "You don't have access to …" page for a link to a module the account lacks, a "no ERP screens yet" page for an account with no modules, and a 403 message.
+- **Role dashboard previews** (2.2-P1, D-437): staff web "Role previews" page with sample-data home screens for the eight planned roles (Reception, Reservations Manager, Housekeeping Supervisor, Housekeeper, Accounts, Maintenance, Spa / Facilities, Owner), for `roles.assign` holders when `VITE_ROLE_PREVIEWS` is on. Frontend only: no Auth0, permission, catalogue or `/me` change.
 
 ### Changed
 - Sales Performance, the membership summary, the `/me` menu and the web Sales Performance tab check permissions instead of the `ADMIN` role name (D-420). Same access and menus for ADMIN, MANAGER and SALES_EXECUTIVE.

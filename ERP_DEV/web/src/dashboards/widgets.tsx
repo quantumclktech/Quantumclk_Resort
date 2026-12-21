@@ -164,3 +164,51 @@ export function PreviewBanner({ unit }: { unit: string }) {
     </p>
   );
 }
+
+/**
+ * A line chart over days (plain SVG, no library) with a table as its alternative (project chart rules: labelled,
+ * one palette, a table for screen readers and for reading exact values). The first series is drawn; every series
+ * is in the table.
+ */
+export function TrendChart<R extends { day: string }>({ label, rows, series, max }: {
+  label: string;
+  rows: readonly R[];
+  series: { header: string; value: (r: R) => number; format: (v: number) => string }[];
+  max: number;
+}) {
+  const [asTable, setAsTable] = useState(false);
+  const main = series[0];
+  const w = 300, h = 100, step = rows.length > 1 ? w / (rows.length - 1) : 0;
+  const points = rows.map((r, i) => `${(i * step).toFixed(1)},${(h - (main.value(r) / max) * h).toFixed(1)}`).join(" ");
+  const first = rows[0], last = rows[rows.length - 1];
+  return (
+    <div className="trend">
+      <button type="button" className="btn-secondary trend-toggle" onClick={() => setAsTable((t) => !t)}>
+        {asTable ? "Show as chart" : "Show as table"}
+      </button>
+      {asTable ? (
+        <div className="table-container">
+          <table aria-label={label}>
+            <thead><tr><th>Day</th>{series.map((s) => <th key={s.header} style={{ textAlign: "right" }}>{s.header}</th>)}</tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.day}><td>{r.day}</td>{series.map((s) => <td key={s.header} style={{ textAlign: "right" }}>{s.format(s.value(r))}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <figure className="trend-figure">
+          <svg viewBox={`-4 -6 ${w + 8} ${h + 12}`} role="img" preserveAspectRatio="none"
+            aria-label={`${main.header}: ${main.format(main.value(first))} on ${first.day} to ${main.format(main.value(last))} on ${last.day}`}>
+            {[0, 0.5, 1].map((g) => <line key={g} className="trend-grid" x1={0} x2={w} y1={h * g} y2={h * g} />)}
+            <polyline className="trend-line" points={points} />
+          </svg>
+          <figcaption className="trend-axis">
+            <span>{first.day}</span><span>{main.header}, 0–{main.format(max)}</span><span>{last.day}</span>
+          </figcaption>
+        </figure>
+      )}
+    </div>
+  );
+}

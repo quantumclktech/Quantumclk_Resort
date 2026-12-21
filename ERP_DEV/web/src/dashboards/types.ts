@@ -118,3 +118,15 @@ export interface SpaFacilitiesData {
   /** One sample result of "Verify member" (2.7 verification, 2.8 §3.2). */
   verification: { member: string; number: string; tier: string; status: "ACTIVE" | "EXPIRED"; validTill: string; benefits: { code: string; text: string }[] };
 }
+
+/** Owner (2.9-P6; tiles from 2.9 §2.6, KPI definitions §2.3, phone layout D-295). Amounts in rupees, display only. */
+export interface OwnerData {
+  asOf: string;
+  /** The last 14 business dates. Figures are fixed sample values, never worked out on the client. */
+  trend: { day: string; occupancy: number; adr: number; revpar: number }[];
+  revenue: { category: string; monthToDate: number; lastMonthSameDays: number }[];
+  ageing: AccountsData["ageing"];
+  members: { active: number; newThisMonth: number; renewalsDue30Days: number };
+  /** Share of room nights this month, by source (generic channel names). */
+  sourceShare: { source: string; percent: number }[];
+}

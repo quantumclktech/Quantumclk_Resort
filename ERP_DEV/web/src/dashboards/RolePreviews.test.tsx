@@ -143,3 +143,28 @@ describe("role previews, step 3 (2.2-P1)", () => {
     expect(verify.textContent).toContain("C13");
   });
 });
+
+describe("role previews, step 4 (2.2-P1)", () => {
+  it("the registry has exactly the eight planned roles (plan §2)", () => {
+    expect(ROLE_PREVIEWS.map((p) => p.role)).toEqual([
+      "RECEPTION", "RESERVATIONS_MANAGER", "HOUSEKEEPING_SUPERVISOR", "HOUSEKEEPER",
+      "ACCOUNTS", "MAINTENANCE", "SPA_FACILITIES", "OWNER",
+    ]);
+  });
+
+  it("Owner: occupancy / ADR / RevPAR trend, revenue by category vs last month, outstanding, members, OTA share (2.9 §2.6)", async () => {
+    render(<RolePreviews role="owner" />);
+    expect((await screen.findByRole("note")).textContent).toContain("2.9-P6");
+    for (const kpi of ["Occupancy", "ADR", "RevPAR"]) expect(screen.getByText(kpi, { selector: ".dash-figure-label" })).toBeTruthy();
+    // D-296: each KPI says how it is worked out
+    expect(screen.getAllByText(/to be confirmed/).length).toBeGreaterThan(0);
+    // the trend chart has a table as its alternative, one row per day
+    fireEvent.click(screen.getByRole("button", { name: "Show as table" }));
+    expect(within(screen.getByRole("table", { name: "Daily occupancy, ADR and RevPAR" })).getAllByRole("row")).toHaveLength(15);
+    const revenue = screen.getByRole("table", { name: "Revenue by category, month to date" });
+    expect(within(revenue).getByText("Last month, same days")).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Outstanding by age" })).getAllByRole("listitem")).toHaveLength(4);
+    expect(screen.getByRole("region", { name: "Members" })).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Room nights by source" })).getByText(/OTA A/)).toBeTruthy();
+  });
+});

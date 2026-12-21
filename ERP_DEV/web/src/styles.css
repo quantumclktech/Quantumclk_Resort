@@ -1118,3 +1118,16 @@ td.is-empty { color: var(--muted); }
 .verify-result { display: grid; gap: 8px; }
 .verify-benefits { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
 .verify-benefits strong { margin-right: 6px; color: var(--brass-ink); }
+/* step 4: owner trend chart and members */
+.trend { display: grid; gap: 10px; }
+.trend-toggle { justify-self: end; }
+.trend-figure { margin: 0; display: grid; gap: 6px; }
+.trend-figure svg { width: 100%; height: 160px; overflow: visible; }
+.trend-grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.trend-line { fill: none; stroke: var(--info-dot); stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.trend-axis { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 13px; }
+.owner-preview { display: grid; gap: 16px; }
+.owner-members { margin: 0; display: grid; gap: 10px; }
+.owner-members div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.owner-members dt { color: var(--ink-2); }
+.owner-members dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }

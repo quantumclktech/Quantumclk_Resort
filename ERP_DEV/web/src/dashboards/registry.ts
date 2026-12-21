@@ -2,11 +2,12 @@
 // permission and not a catalogue module; it is a design sample shown to holders of roles.assign while the flag is on.
 // When a role's unit is built, its entry leaves this list and its real module appears through /me (ADR-007).
 import type { ComponentType } from "react";
-import { ACCOUNTS, FRONT_DESK, HOUSEKEEPING, MY_TASKS, MY_TICKETS, RESERVATIONS, SPA_FACILITIES } from "./sample";
+import { ACCOUNTS, FRONT_DESK, HOUSEKEEPING, MY_TASKS, MY_TICKETS, OWNER, RESERVATIONS, SPA_FACILITIES } from "./sample";
 import { AccountsPreview } from "./AccountsPreview";
 import { HousekeeperPreview } from "./HousekeeperPreview";
 import { HousekeepingPreview } from "./HousekeepingPreview";
 import { MaintenancePreview } from "./MaintenancePreview";
+import { OwnerPreview } from "./OwnerPreview";
 import { ReceptionPreview } from "./ReceptionPreview";
 import { ReservationsPreview } from "./ReservationsPreview";
 import { SpaFacilitiesPreview } from "./SpaFacilitiesPreview";
@@ -69,6 +70,11 @@ export const ROLE_PREVIEWS: readonly RolePreview<unknown>[] = [
     slug: "spa-facilities", role: "SPA_FACILITIES", title: "Spa / Facilities", unit: "2.8-O8", source: "2.8 plan §3–4",
     summary: "Today's appointment book by therapist, facility use against capacity, member verification.",
     data: sample(SPA_FACILITIES), View: SpaFacilitiesPreview,
+  }),
+  entry({
+    slug: "owner", role: "OWNER", title: "Owner", unit: "2.9-P6", source: "2.9 plan §2.6, D-295 (phone-friendly)",
+    summary: "Occupancy, ADR and RevPAR trend, revenue vs last month, outstanding, members, share by source.",
+    data: sample(OWNER), View: OwnerPreview,
   }),
 ];
 
