@@ -10,6 +10,8 @@
 | **Composite role** | (Keycloak era) a role containing other roles. On Auth0 a job role is an RBAC role that holds API permissions |
 | **Conversion** | Turning a lead into a reservation. Phase 1 only *requests* it; a reservation is confirmed by the Reservation module later |
 | **Correlation ID** | ID that follows one request across services and logs (`X-Correlation-Id`) |
+| **Membership (role) / MEMBERSHIP** | Staff role that keeps membership records and verifies membership payments (2.2-R5, D-432); renewals and RFID cards come with 2.7. Not to be confused with a resort member (guest) |
+| **Permission-change marker** | Redis key `erp:permchanged:<user>` with the time of a role, department or OTP change; the gateway refuses that person's older tokens (401 `PERMISSIONS_CHANGED`) so the change applies at their next click (2.2-R5, D-434) |
 | **Set-password link (ticket)** | One-time Auth0 link (72 h) in the staff invite email; using it sets the password and marks the email verified. (Keycloak era: "execute-actions email") |
 | **Gateway** | `api-gateway`, the single entry for API calls (Spring Cloud Gateway) |
 | **Idempotency key** | Client-chosen ID that makes a retried request safe (no duplicates) |
@@ -22,6 +24,7 @@
 | **Realm** | (Keycloak era, removed in 2.0-I8a) an isolated user space. On Auth0: separate connections and APIs for staff and guests |
 | **Refresh token** | Longer-lived token used to get new access tokens; rotated on every use |
 | **Required action** | (Keycloak era) a step forced before login. On Auth0: MFA enrolment at the first sign-in |
+| **Sales Admin / SALES_ADMIN** | Staff role for the sales team lead (2.2-R5, D-431): Sales Performance, lead oversight, membership verification as fallback, and managing **Sales Executives only** (`employees.manage_sales`). Not the Administrator (ADMIN), who keeps the audit log, roles and every employee. Before R5 the ADMIN role was shown as "Sales Admin" |
 | **Sales Executive / SALES_EXECUTIVE** | Staff role that works leads (CR-001) |
 | **Scope (record scope)** | Which records a user may see even when they hold a permission (e.g. own leads only). For staff it comes from the token: `https://goldenhills/property_id` and `https://goldenhills/departments`, read by `Scope` in erp-security; a record outside it answers 404 (2.2-R3, D-422) |
 | **Property** | One resort in access_db (`property`); today only `GHR`, Golden Hills Resort (D-149) |

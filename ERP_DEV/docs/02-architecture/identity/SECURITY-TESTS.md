@@ -39,7 +39,8 @@ Legend: ✅ automated test · 🟡 gap, added in 2.0-I9a · 🌐 browser E2E (I9
 | Department change: step-up OTP, reason, `employees.manage`; role part needs `roles.assign`, Sales Executive only; no own ADMIN removal; mover rule removes the old role; scope pushed and sessions ended; Auth0 down changes nothing | ✅ | access `AssignmentTest.*` (2.2-R3, D-425) |
 | Scope claims put in the token by the staff-login Action from `erp_scope` (access + ID token, also on refresh); none and sign-in allowed when absent or malformed; never for website logins; 9 departments < 200 B | ✅ | infra/auth0 `staff-login.test.mjs` (2.2-R3) |
 | Scope copied to Auth0 `app_metadata.erp_scope` (codes only); sync job pushes changed scopes once, retries after an outage | ✅ | access `Auth0AdminTest.scopeIsCopiedToAppMetadataOnlyAsCodes`, `AssignmentTest.theSyncJobPushesChangedScopesOnceAndRetriesAfterAnOutage` |
-| Drift check flags a manual dashboard edit | ✅ | `npm run drift` in infra/auth0 (live; dev tenant: no drift 2026-12-11); logic in `tenant-rules.test.mjs` "drift: …" |
+| Drift check flags a manual dashboard edit | ✅ | `npm run drift` in infra/auth0 (live; dev tenant: no drift 2026-12-11, 2026-12-22); logic in `tenant-rules.test.mjs` "drift: …" |
+| Daily drift check runs with a read-only app: client credentials only, `read:` Management API scopes only, no `read:client_keys` / `read:connections_options`, in no connection; `--read-only-client` refuses import/export and skips only connection options (2.2-R5, D-435, D-438) | ✅ | infra/auth0 `drift-client.test.mjs`; live `npm run drift -- --read-only-client` no drift 2026-12-22; GitHub `auth0-drift.yml` runs once it is on `main` |
 
 ## 3. Staff lifecycle
 | Check | Status | Test |

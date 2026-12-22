@@ -33,9 +33,9 @@ On 2026-12-15 Ashish approved nine roles for the target design (D-415). This ADR
 | `ADMIN` | SOW §22 Super Admin | exists | Q-050 | exists |
 | `MANAGER` | SOW §22 Resort Manager (GM) | exists | Q-050 | exists; gains permissions per module |
 | `SALES_EXECUTIVE` | CR-001 | exists | pending CR-001 (Q-027) | exists |
-| `SALES_ADMIN` | CR-001 note, D-221 | approved 2026-11-30 | pending CR-001 (Q-027), accounts Q-154 | 2.2-R5 |
+| `SALES_ADMIN` | CR-001 note, D-221 | approved 2026-11-30 | pending CR-001 (Q-027), accounts Q-154 | **created 2.2-R5** (D-431; dev tenant 2026-12-20) |
 | `RECEPTION` | SOW §22 Reception | **approved 2026-12-15** | pending Q-050 | 2.1-A5 |
-| `MEMBERSHIP` | SOW §22 Membership | **approved 2026-12-15** | pending Q-050 | 2.2-R5 (the membership module exists since Phase 1) |
+| `MEMBERSHIP` | SOW §22 Membership | **approved 2026-12-15** | pending Q-050 | **created 2.2-R5** (D-432; the membership module exists since Phase 1) |
 | `ACCOUNTS` | SOW §22 Accounts | **approved 2026-12-15** | pending Q-050 | 2.5-B2 |
 | `HOUSEKEEPING_SUPERVISOR` | SOW §22 Housekeeping | **approved 2026-12-15** | pending Q-050 | 2.3-M5 |
 | `SPA_FACILITIES` | SOW §22 Spa/Facilities | **approved 2026-12-15** | pending Q-050 | 2.8-O8 |

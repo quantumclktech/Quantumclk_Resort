@@ -20,12 +20,18 @@ All notable changes to the Golden Hills Resort ERP. Format: [Keep a Changelog](h
   - Build checks: `PermissionRulesTest` in access, guest and lead. A service's `PERM_` codes must match the catalogue, and every guarded endpoint gets generated denied/allowed tests (D-231). infra/auth0 `catalogue.test.mjs` checks that `tenant.yaml` matches the catalogue.
   - Web: `usePermission` / `<Can>`, a "You don't have access to …" page for a link to a module the account lacks, a "no ERP screens yet" page for an account with no modules, and a 403 message.
 - **Role dashboard previews** (2.2-P1, D-437): staff web "Role previews" page with sample-data home screens for the eight planned roles (Reception, Reservations Manager, Housekeeping Supervisor, Housekeeper, Accounts, Maintenance, Spa / Facilities, Owner), for `roles.assign` holders when `VITE_ROLE_PREVIEWS` is on. Frontend only: no Auth0, permission, catalogue or `/me` change.
+- **Sales Admin and Membership roles** (2.2-R5, D-431…D-438):
+  - Auth0 roles `SALES_ADMIN` (today's ADMIN sales set without audit, roles or all-employee management) and `MEMBERSHIP` (membership records and verification); permission `employees.manage_sales`; access_db Flyway V9 job roles.
+  - A Sales Admin creates and manages Sales Executives only (403 "You can manage Sales Executives only." otherwise); an Administrator gives Sales Executive, Sales Admin or Membership from the ERP (role picker on Add employee, new *Change role* drawer).
+  - A role change, department change or Reset OTP takes effect at the person's next click: the gateway refuses older tokens with 401 `PERMISSIONS_CHANGED` (Redis marker).
+  - Daily Auth0 drift check in GitHub Actions (`auth0-drift.yml`) with a read-only `drift-check` app; runs once the workflow is on `main`.
 
 ### Changed
 - Sales Performance, the membership summary, the `/me` menu and the web Sales Performance tab check permissions instead of the `ADMIN` role name (D-420). Same access and menus for ADMIN, MANAGER and SALES_EXECUTIVE.
 - Every employee API response now includes `property` and `departments`; creating an employee writes an extra `EMPLOYEE_ASSIGNMENT_CHANGED` audit event (2.2-R3).
 - `/api/v1/me` `modules` come from the permission catalogue (2.2-R4). Menus are the same for ADMIN, MANAGER and SALES_EXECUTIVE; a token holding only RESERVED permissions now gets no modules.
 - CI builds each Java module from `ERP_DEV/services` with `-am` and has an `erp-security` job; run scripts install the library before `spring-boot:run`.
+- The ADMIN role is shown as "Administrator" (was "Sales Admin"); the sign-in cards are unchanged (2.2-R5).
 
 ## [0.2.0] - 2026-12-02
 
