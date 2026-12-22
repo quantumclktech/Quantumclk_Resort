@@ -1,0 +1,41 @@
+name: auth0-drift
+
+# Daily Auth0 drift check (2.2-R5 slice 5, D-435): exports the dev tenant with the read-only drift-check app and fails
+# when the tenant differs from ERP_DEV/infra/auth0/tenant/tenant.yaml (a dashboard edit, a missed deploy). The app has
+# read: scopes only and no read:client_keys, so these secrets can't change the tenant or reveal app secrets; the deploy
+# credentials never come to GitHub. GitHub runs scheduled and manual workflows only from the default branch.
+# Secrets (repository settings → Secrets and variables → Actions): AUTH0_DRIFT_CLIENT_ID, AUTH0_DRIFT_CLIENT_SECRET.
+
+on:
+  schedule:
+    - cron: "30 0 * * *"   # 06:00 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auth0-drift
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ERP_DEV/infra/auth0
+    env:
+      AUTH0_DOMAIN: goldenhills-dev.us.auth0.com   # not a secret
+      AUTH0_DRIFT_CLIENT_ID: ${{ secrets.AUTH0_DRIFT_CLIENT_ID }}
+      AUTH0_DRIFT_CLIENT_SECRET: ${{ secrets.AUTH0_DRIFT_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ERP_DEV/infra/auth0/package-lock.json
+      - run: npm ci
+      # Exit 1 with the list of differences when the tenant drifted; exit 2 when a secret is missing.
+      - run: npm run drift -- --read-only-client

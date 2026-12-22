@@ -2,6 +2,9 @@
 //   npm run export   → writes the live tenant to ./export/ (git-ignored) to look at
 //   npm run deploy   → applies ./tenant/tenant.yaml to the tenant (refused if it breaks a security rule, 2.0-I9a)
 //   npm run drift    → exports the live tenant and lists where it differs from tenant.yaml (exit 1 if it does)
+//   npm run drift -- --read-only-client
+//                    → the same with the read-only drift-check app (AUTH0_DRIFT_CLIENT_ID / _SECRET), as GitHub Actions
+//                      runs it every day (2.2-R5, D-435); exports only what drift compares, and refuses import/export
 // Secrets come only from ERP_DEV/.env (AUTH0_DOMAIN, AUTH0_DEPLOY_CLIENT_ID, AUTH0_DEPLOY_CLIENT_SECRET) and are
 // passed to the CLI as environment variables, never written to disk or printed.
 import { spawnSync } from "node:child_process";
@@ -13,8 +16,14 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");                       // ERP_DEV/infra/auth0
 const envFile = resolve(root, "..", "..", ".env");      // ERP_DEV/.env
 const mode = process.argv[2];
+const readOnly = process.argv.slice(3).includes("--read-only-client");
 if (!["export", "import", "drift"].includes(mode)) {
-  console.error("usage: node scripts/run.mjs export|import|drift");
+  console.error("usage: node scripts/run.mjs export|import|drift [--read-only-client]");
+  process.exit(2);
+}
+// The drift app can only read; the deploy app is never used with it, and nothing but drift runs with it (D-435).
+if (readOnly && mode !== "drift") {
+  console.error("--read-only-client works only with drift");
   process.exit(2);
 }
 
@@ -28,7 +37,8 @@ if (existsSync(envFile)) {
     if (!(key in process.env)) env[key] = line.slice(i + 1).trim().replace(/^"(.*)"$/, "$1");
   }
 }
-for (const k of ["AUTH0_DOMAIN", "AUTH0_DEPLOY_CLIENT_ID", "AUTH0_DEPLOY_CLIENT_SECRET"]) {
+const credentialKeys = readOnly ? ["AUTH0_DRIFT_CLIENT_ID", "AUTH0_DRIFT_CLIENT_SECRET"] : ["AUTH0_DEPLOY_CLIENT_ID", "AUTH0_DEPLOY_CLIENT_SECRET"];
+for (const k of ["AUTH0_DOMAIN", ...credentialKeys]) {
   if (!env[k]) {
     console.error(`${k} is missing: add it to ERP_DEV/.env (see .env.example and infra/auth0/README.md)`);
     process.exit(2);
@@ -53,8 +63,10 @@ if (mode === "import" && !linking) console.log("guest-linking app not found yet:
 
 const cliEnv = {
   ...env,
-  AUTH0_CLIENT_ID: env.AUTH0_DEPLOY_CLIENT_ID,
-  AUTH0_CLIENT_SECRET: env.AUTH0_DEPLOY_CLIENT_SECRET,
+  AUTH0_CLIENT_ID: readOnly ? env.AUTH0_DRIFT_CLIENT_ID : env.AUTH0_DEPLOY_CLIENT_ID,
+  AUTH0_CLIENT_SECRET: readOnly ? env.AUTH0_DRIFT_CLIENT_SECRET : env.AUTH0_DEPLOY_CLIENT_SECRET,
+  // The read-only app has read: scopes for these types only (tenant.yaml drift-check grant); drift compares no others.
+  ...(readOnly ? { AUTH0_INCLUDED_ONLY: JSON.stringify(["clients", "databases", "connections", "roles", "resourceServers", "actions"]) } : {}),
   // Never touch the app the CLI itself signs in with, or one bad file could lock us out of the tenant.
   AUTH0_EXCLUDED_CLIENTS: JSON.stringify(["deploy-cli"]),
   // Deletes only when asked for explicitly (AUTH0_ALLOW_DELETE=true in the shell, dev tenant only).
@@ -82,7 +94,9 @@ if (mode === "drift") {
   // A manual edit in the Auth0 dashboard shows up here (2.0 §11 #2). Secrets are not compared and never printed.
   const yaml = (await import("js-yaml")).default;
   const live = yaml.load(readFileSync(join(root, "export", "tenant.yaml"), "utf8"));
-  const diffs = drift(load(tenantFile, keywords(env, phoneMode, null)), live, join(root, "tenant"), join(root, "export"));
+  const diffs = drift(load(tenantFile, keywords(env, phoneMode, null)), live, join(root, "tenant"), join(root, "export"),
+    { skipConnectionOptions: readOnly });
+  if (readOnly) console.log("Not checked with the read-only app: connection options (brute-force protection, sign-up off); `npm run drift` with the deploy app checks them (D-438).");
   if (diffs.length) { console.error(`Drift on ${env.AUTH0_DOMAIN}:\n- ` + diffs.join("\n- ")); process.exit(1); }
   console.log(`No drift: ${env.AUTH0_DOMAIN} matches tenant.yaml (apps, connections, roles, APIs, action code).`);
   process.exit(0);

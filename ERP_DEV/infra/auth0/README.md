@@ -25,6 +25,7 @@ npm ci              # once
 npm run deploy      # apply tenant/tenant.yaml to the tenant in ERP_DEV/.env
 npm run export      # write the live tenant to ./export/ (git-ignored) to compare or learn the format
 npm run drift       # export the live tenant and list where it differs from tenant.yaml (exit 1 on drift)
+npm run drift -- --read-only-client   # the same with the read-only drift-check app, as GitHub runs it daily
 npm test            # tests for the Actions, connection plan, security rules and the permission catalogue (Node's built-in runner)
 ```
 
@@ -46,6 +47,17 @@ Expected end of `npm run deploy`: `Import Successful`. Expected `npm run drift` 
   | `@@ERP_WEB_ORIGINS@@` | `AUTH0_ERP_WEB_ORIGINS` | `http://localhost:5173,http://localhost:8088` |
   | `@@GUEST_WEB_URLS@@` | `AUTH0_GUEST_WEB_URLS` | `http://localhost:3000/,http://localhost:8088/` |
   | `@@GUEST_WEB_ORIGINS@@` | `AUTH0_GUEST_WEB_ORIGINS` | `http://localhost:3000,http://localhost:8088` |
+
+## Daily drift check in GitHub (2.2-R5, D-435)
+
+`.github/workflows/auth0-drift.yml` runs `npm run drift -- --read-only-client` every day at 06:00 IST, and on demand (Actions → auth0-drift → Run workflow). A red run lists what differs from `tenant.yaml`: someone edited the dashboard, or a change was merged but not deployed.
+
+- It signs in as the **`drift-check`** app (in `tenant.yaml`): client credentials only, a Management API grant with `read:clients`, `read:connections`, `read:roles`, `read:resource_servers` and `read:actions` only. It can't change the tenant, has no `read:client_keys` (so it can't read any app's secret) and is enabled for no sign-in connection. `test/drift-client.test.mjs` keeps it that way.
+- **Not checked by the read-only app: connection options** (brute-force protection, sign-up off). Auth0 shows them only with `read:connections_options`, which also reveals connection secrets (e.g. the Google client secret), so the app doesn't get it (D-438) and the run says "Not checked with the read-only app: connection options…". `npm run drift` with the deploy app on the laptop still checks them; the deploy itself refuses a file that turns them off (security rules above).
+- With `--read-only-client`, `run.mjs` uses `AUTH0_DRIFT_CLIENT_ID` / `AUTH0_DRIFT_CLIENT_SECRET`, exports only what drift compares (`AUTH0_INCLUDED_ONLY`: apps, databases, connections, roles, APIs, actions) and refuses `import` and `export`. The deploy app's credentials never go to GitHub.
+- **Setup (once, after the deploy that creates `drift-check`):** copy its id and secret into `ERP_DEV/.env` without showing them, `node scripts/app-secret.mjs drift-check AUTH0_DRIFT`, then add both values as repository secrets `AUTH0_DRIFT_CLIENT_ID` and `AUTH0_DRIFT_CLIENT_SECRET` (GitHub → Settings → Secrets and variables → Actions). Check locally first: `npm run drift -- --read-only-client` → `No drift: …`.
+- GitHub runs scheduled and manual workflows **only from the default branch** (`main`), so the daily check starts when this workflow reaches `main`. A failed scheduled run is emailed to the person who last changed the workflow's schedule.
+- If the secret leaks: rotate the `drift-check` secret in Auth0 and update the two places above. It can only read.
 
 ## What is managed (2.0-I1) and what comes later
 
