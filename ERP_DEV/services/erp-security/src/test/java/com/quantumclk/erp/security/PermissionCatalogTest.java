@@ -21,12 +21,17 @@ class PermissionCatalogTest {
             "leads.read_team", "leads.reassign", "memberships.read_all", "memberships.read_own", "memberships.register", "memberships.verify");
     static final List<String> SALES_EXECUTIVE = List.of("leads.claim", "leads.read_assigned", "leads.read_queue", "memberships.read_own",
             "memberships.register");
+    /** Added in 2.2-R5 (D-431, D-432). */
+    static final List<String> SALES_ADMIN = List.of("employees.manage_sales", "employees.read", "leads.assign", "leads.read_assigned",
+            "leads.read_queue", "leads.read_team", "leads.reassign", "leads.report", "memberships.read_all", "memberships.read_own",
+            "memberships.register", "memberships.report", "memberships.verify");
+    static final List<String> MEMBERSHIP = List.of("memberships.read_all", "memberships.verify");
 
     final PermissionCatalog catalog = PermissionCatalog.load();
 
     @Test
-    void theRealFileLoadsWithTodaysSeventeenPermissions() {
-        assertThat(catalog.all()).hasSize(17);
+    void theRealFileLoadsWithTodaysEighteenPermissions() {   // 17 + employees.manage_sales (2.2-R5)
+        assertThat(catalog.all()).hasSize(18);
         assertThat(catalog.find("employees.manage")).get().satisfies(p -> {
             assertThat(p.status()).isEqualTo(Status.ENFORCED);
             assertThat(p.services()).containsExactly("access-service");
@@ -53,6 +58,8 @@ class PermissionCatalogTest {
         assertThat(catalog.modulesFor(ADMIN)).containsExactly("employees", "memberships", "audit");
         assertThat(catalog.modulesFor(MANAGER)).containsExactly("dashboard", "employees", "leads", "memberships");
         assertThat(catalog.modulesFor(SALES_EXECUTIVE)).containsExactly("memberships");
+        assertThat(catalog.modulesFor(SALES_ADMIN)).containsExactly("employees", "memberships");   // 2.2-R5 plan §3.1
+        assertThat(catalog.modulesFor(MEMBERSHIP)).containsExactly("memberships");
         assertThat(catalog.modulesFor(List.of())).isEmpty();
         assertThat(catalog.modulesFor(List.of("leads.read_queue"))).isEmpty();   // a made-up set: no screen (plan §3.3)
     }

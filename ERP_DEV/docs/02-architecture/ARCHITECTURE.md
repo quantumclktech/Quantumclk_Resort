@@ -89,7 +89,7 @@ Full detail: [identity/AUTHENTICATION.md](identity/AUTHENTICATION.md) (staff), [
   - `aud=erp-api`, and `azp` = the staff app (staff and website share one issuer, D-369).
 
   Roles come from the Action claim `https://goldenhills/roles`, permissions from `permissions` (Auth0 RBAC). Every request goes through the checks authenticated → permission → record scope → transition → audit.
-- Deactivation is immediate: the gateway refuses blocklisted employees (Redis; fail closed). Risky actions need an OTP from the last 5 minutes, read from the Action claim `https://goldenhills/mfa_time` (D-191, D-409).
+- Deactivation is immediate: the gateway refuses blocklisted employees (Redis; fail closed). A role, department or OTP change refuses the person's older tokens at their next call (2.2-R5, D-434). Risky actions need an OTP from the last 5 minutes, read from the Action claim `https://goldenhills/mfa_time` (D-191, D-409).
 - Guests: separate Auth0 connections (`sms` WhatsApp code, Google) and API `guest-api` (2.0-I6a).
 - Secrets come only from environment variables or a secrets manager; gitleaks runs in CI.
 - HTTPS everywhere outside local dev.

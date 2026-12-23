@@ -13,13 +13,14 @@
 | S6 account actions | ✅ Deactivate/Activate and role change ask for a reason (stored in the audit); Resend invite; role selector only with `roles.assign`; Audit log page (`#audit`, ADMIN) |
 | 2.2-R4 permissions | ✅ `src/permissions.tsx`: `PermissionsProvider` (fed from `/me`), `usePermission(code)`, `<Can permission=…>` for the console's checks; a `#module` link the account lacks shows "You don't have access to …" with a way home (an unknown hash just opens home); an account with no modules sees "Your account has no ERP screens yet. Ask an administrator."; a 403 shows "You don't have permission to do this." `App.test.tsx` reads the permission catalogue and checks every module has a label, icon and line (vite allows that folder in test mode only). UX only: the backend checks every request |
 | 2.2-P1 role previews | ✅ `src/dashboards/`: previews of the eight planned roles' home screens with made-up sample data (D-437): Reception, Reservations Manager, Housekeeping Supervisor, Housekeeper, Accounts, Maintenance, Spa / Facilities, Owner. Sidebar "Role previews" (`#previews`, `#previews/<slug>`) only with `roles.assign` and `VITE_ROLE_PREVIEWS`. Each screen reads a `DashboardSource<T>` (`sample` now; the role's unit adds an API source with the same view model in `types.ts`). Shared widgets in `widgets.tsx` (StatTile, ListCard, Card, AlertList, BarList, Timeline, TrendChart with a table view); no chart library, no API call; buttons say "Not connected yet". Not roles: AUTHENTICATION §3 |
+| 2.2-R5 roles | ✅ `src/roles.ts`: role names (ADMIN "Administrator", SALES_ADMIN "Sales Admin", MEMBERSHIP "Membership"), the three roles the ERP gives and the mover rule table. Employees: role picker on Add employee and a *Change role* drawer with `roles.assign`; with only `employees.manage_sales` the row buttons show on Sales Executive rows only, no Departments. A 403 with its own code (e.g. `SALES_EXECUTIVES_ONLY`) shows the server's message. AUTHENTICATION §8 |
 
 ## Commands
 ```bash
 cd ERP_DEV/web
 npm ci
 npm run lint     # ✅ 0 problems
-npm test         # ✅ 118 tests (2026-12-21)
+npm test         # ✅ 125 tests (2026-12-21)
 npm run build    # ✅ tsc -b + vite build
 npm run dev      # http://localhost:5173/erp/ (needs the infra stack, access-service and api-gateway running)
 ```

@@ -2,10 +2,13 @@
 import { config } from "./config";
 import type { Session } from "./auth";
 
-/** 403: the caller lacks the permission. The message is shown to the user as is (2.2-R4, D-430). */
+/**
+ * 403: the caller lacks the permission. The message is shown to the user as is (2.2-R4, D-430). A 403 with its own code
+ * (e.g. SALES_EXECUTIVES_ONLY, the target rule of 2.2-R5 D-433) keeps the server's message, which says what's allowed.
+ */
 export class ForbiddenError extends Error {
-  constructor() {
-    super("You don't have permission to do this.");
+  constructor(message = "You don't have permission to do this.") {
+    super(message);
   }
 }
 export class SessionEndedError extends Error {}
@@ -60,7 +63,10 @@ export function createApi(session: Session, fetchFn: typeof fetch = fetch) {
         throw new SessionEndedError();
       }
     }
-    if (res.status === 403) throw new ForbiddenError();
+    if (res.status === 403) {
+      const body = (await res.json().catch(() => null)) as ApiErrorBody | null;
+      throw body?.message && body.code && body.code !== "FORBIDDEN" ? new ForbiddenError(body.message) : new ForbiddenError();
+    }
     if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
     if (res.status === 204) return undefined as T;
     // Images (e.g. a payment screenshot) come back as a Blob; everything else is JSON.

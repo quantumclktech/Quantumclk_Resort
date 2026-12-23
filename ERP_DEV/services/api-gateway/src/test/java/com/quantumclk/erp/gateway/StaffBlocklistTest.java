@@ -48,6 +48,22 @@ class StaffBlocklistTest {
                 .exchange().expectStatus().isOk();
     }
 
+    /** 2.2-R5 §3.4 (D-434): access-service marks a permission change; tokens issued before it are refused. */
+    @Test
+    void aTokenOlderThanAPermissionChangeIsRefusedAndANewerOnePasses() {
+        String changed = "auth0|" + UUID.randomUUID();
+        String earlier = "auth0|" + UUID.randomUUID();
+        long now = java.time.Instant.now().getEpochSecond();
+        redis.opsForValue().set(StaffBlocklistFilter.PERM_CHANGED_PREFIX + changed, Long.toString(now + 30), Duration.ofMinutes(6)).block();
+        redis.opsForValue().set(StaffBlocklistFilter.PERM_CHANGED_PREFIX + earlier, Long.toString(now - 600), Duration.ofMinutes(6)).block();
+
+        web.get().uri("/api/v1/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + GatewayTestSupport.token("erp-api", GatewayTestSupport.STAFF_APP, changed))
+                .exchange().expectStatus().isUnauthorized()
+                .expectBody().jsonPath("$.code").isEqualTo("PERMISSIONS_CHANGED");
+        web.get().uri("/api/v1/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + GatewayTestSupport.token("erp-api", GatewayTestSupport.STAFF_APP, earlier))
+                .exchange().expectStatus().isOk();
+    }
+
     @Test
     void publicWebsitePathsAreNotChecked() {
         web.post().uri("/api/v1/portal/inquiries").contentType(MediaType.APPLICATION_JSON)

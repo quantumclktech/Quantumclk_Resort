@@ -4,6 +4,7 @@ import com.quantumclk.erp.access.employee.AuditLog.Actor;
 import com.quantumclk.erp.access.identity.Blocklist;
 import com.quantumclk.erp.access.identity.IdentityAdmin;
 import com.quantumclk.erp.access.identity.InviteMailer;
+import com.quantumclk.erp.access.identity.PermissionChanges;
 import com.quantumclk.erp.access.membership.IdentityNumbers;
 import com.quantumclk.erp.access.web.ApiException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -36,6 +37,7 @@ public class AccountService {
     private final IdentityAdmin identity;
     private final InviteMailer invites;
     private final Blocklist blocklist;
+    private final PermissionChanges permChanges;
     private final AuditLog audit;
     private final TransactionTemplate tx;
     private final JdbcTemplate jdbc;
@@ -46,8 +48,9 @@ public class AccountService {
         @Override public String toString() { return "EditCommand[v" + version + "]"; }
     }
 
-    AccountService(EmployeeRepository employees, IdentityAdmin identity, InviteMailer invites, Blocklist blocklist, AuditLog audit,
-                   TransactionTemplate tx, JdbcTemplate jdbc, IdentityNumbers ids) {
+    AccountService(EmployeeRepository employees, IdentityAdmin identity, InviteMailer invites, Blocklist blocklist,
+                   PermissionChanges permChanges, AuditLog audit, TransactionTemplate tx, JdbcTemplate jdbc, IdentityNumbers ids) {
+        this.permChanges = permChanges;
         this.ids = ids;
         this.employees = employees;
         this.identity = identity;
@@ -158,6 +161,7 @@ public class AccountService {
             String kc = linked(e);
             if (e.getId().equals(actor.id())) throw conflict("You can't reset your own OTP; ask another administrator.");
             upstream(() -> { identity.resetMfa(kc); identity.logout(kc); });
+            permChanges.mark(kc);   // the last token stops at its next call (D-434)
             audit.record(actor, "EMPLOYEE_OTP_RESET", id, null, null, reason, true);
             return EmployeeView.of(e);
         });
@@ -176,8 +180,9 @@ public class AccountService {
             }
             upstream(() -> {
                 identity.replaceJobRole(kc, role.name(), JOB_ROLES);
-                identity.logout(kc); // new permissions take effect at the next sign-in instead of in up to 5 minutes
+                identity.logout(kc);
             });
+            permChanges.mark(kc);   // the old token is refused at its next call; the new role comes with the next sign-in (D-434)
             String before = e.getJobRole();
             e.setJobRole(role.name(), actor.idOrNil(), Instant.now());
             employees.save(e);

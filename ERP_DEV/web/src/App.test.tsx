@@ -39,10 +39,21 @@ describe("Dashboard", () => {
     const request = vi.fn(async () => ({ items: [], page: 0, size: 100, total: 0 })) as never;
     render(<Dashboard loadMe={() => Promise.resolve(admin)} onSignOut={() => {}} request={request} />);
     expect(await screen.findByRole("heading", { name: "Employees" })).toBeTruthy();
-    expect(screen.getByText(/Sales Admin/)).toBeTruthy(); // the token role, in friendly words
+    expect(screen.getByText(/Administrator/)).toBeTruthy(); // the token role, in friendly words (ADMIN, 2.2-R5)
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Employees", "Audit log"]);
     expect(screen.getByRole("tab", { name: "Sales Performance" })).toBeTruthy();
     expect(screen.queryByText("Keycloak Verified")).toBeNull();
+  });
+
+  it("a Sales Admin (SALES_ADMIN, employees.manage_sales) gets the Add form and is named Sales Admin (2.2-R5)", async () => {
+    window.location.hash = "";
+    const request = vi.fn(async () => ({ items: [], page: 0, size: 100, total: 0 })) as never;
+    const salesAdmin: Me = { ...admin, roles: ["SALES_ADMIN"], employee: { ...admin.employee!, jobRole: "SALES_ADMIN" },
+      permissions: ["employees.read", "employees.manage_sales", "leads.report"], modules: ["employees", "memberships"] };
+    render(<Dashboard loadMe={() => Promise.resolve(salesAdmin)} onSignOut={() => {}} request={request} />);
+    expect(await screen.findByRole("form", { name: "Add employee" })).toBeTruthy();
+    expect(screen.getByText(/Sales Admin/)).toBeTruthy();
+    expect(screen.queryByLabelText("Job role")).toBeNull();   // no roles.assign
   });
 
   it("Sales Performance follows the leads.report permission, not the ADMIN role name (D-420)", async () => {

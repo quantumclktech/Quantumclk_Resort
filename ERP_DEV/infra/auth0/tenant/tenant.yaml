@@ -36,6 +36,8 @@ resourceServers:
         description: See employees
       - value: employees.manage
         description: Create, edit, deactivate employees
+      - value: employees.manage_sales
+        description: Create, edit, deactivate Sales Executives only (SALES_ADMIN; 2.2-R5, D-433)
       - value: roles.assign
         description: Change an employee's job role
       - value: guests.provision
@@ -169,6 +171,20 @@ clients:
     jwt_configuration:
       alg: RS256
       lifetime_in_seconds: 36000
+  # Daily drift check in GitHub Actions (2.2-R5 slice 5, D-435): reads the tenant, can't change it, can't read app
+  # secrets (no read:client_keys). Its id and secret are the repo secrets AUTH0_DRIFT_CLIENT_ID / AUTH0_DRIFT_CLIENT_SECRET;
+  # the deploy app's credentials never go to GitHub. Enabled for no sign-in connection.
+  - name: drift-check
+    app_type: non_interactive
+    description: Golden Hills read-only Auth0 drift check (GitHub Actions)
+    token_endpoint_auth_method: client_secret_post
+    grant_types:
+      - client_credentials
+    is_first_party: true
+    oidc_conformant: true
+    jwt_configuration:
+      alg: RS256
+      lifetime_in_seconds: 3600
 
 clientGrants:
   # Candidate minimum for access-service; proven by the 2.0-I4 spike (an "insufficient scope" error names anything missing).
@@ -203,6 +219,16 @@ clientGrants:
     scope:
       - read:users
       - update:users
+  # Only what `npm run drift -- --read-only-client` exports (run.mjs AUTH0_INCLUDED_ONLY): apps, connections, roles,
+  # APIs, actions. Every scope is read:, and read:client_keys is deliberately missing (test/drift-client.test.mjs).
+  - client_id: drift-check
+    audience: https://##AUTH0_DOMAIN##/api/v2/
+    scope:
+      - read:clients
+      - read:connections
+      - read:roles
+      - read:resource_servers
+      - read:actions
 
 # ERP job roles (2.0 §4): the same codes and permission bundles as the former Keycloak gh-staff realm. 2.2 RBAC adds roles here.
 # MANAGER may not manage employees (D-113). Users get roles through access-service (Management API, 2.0-I4).
@@ -262,6 +288,42 @@ roles:
       - permission_name: memberships.read_own
         resource_server_identifier: erp-api
       - permission_name: memberships.register
+        resource_server_identifier: erp-api
+      - permission_name: memberships.verify
+        resource_server_identifier: erp-api
+  - name: SALES_ADMIN
+    description: "Sales Admin (CR-001, D-221/D-431): Sales Performance, leads oversight, manages Sales Executives only"
+    permissions:
+      - permission_name: employees.manage_sales
+        resource_server_identifier: erp-api
+      - permission_name: employees.read
+        resource_server_identifier: erp-api
+      - permission_name: leads.assign
+        resource_server_identifier: erp-api
+      - permission_name: leads.read_assigned
+        resource_server_identifier: erp-api
+      - permission_name: leads.read_queue
+        resource_server_identifier: erp-api
+      - permission_name: leads.read_team
+        resource_server_identifier: erp-api
+      - permission_name: leads.reassign
+        resource_server_identifier: erp-api
+      - permission_name: leads.report
+        resource_server_identifier: erp-api
+      - permission_name: memberships.read_all
+        resource_server_identifier: erp-api
+      - permission_name: memberships.read_own
+        resource_server_identifier: erp-api
+      - permission_name: memberships.register
+        resource_server_identifier: erp-api
+      - permission_name: memberships.report
+        resource_server_identifier: erp-api
+      - permission_name: memberships.verify
+        resource_server_identifier: erp-api
+  - name: MEMBERSHIP
+    description: "Membership desk (SOW §22, D-432): membership records and payment verification"
+    permissions:
+      - permission_name: memberships.read_all
         resource_server_identifier: erp-api
       - permission_name: memberships.verify
         resource_server_identifier: erp-api

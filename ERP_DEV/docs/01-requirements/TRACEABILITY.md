@@ -51,7 +51,7 @@ Design and test columns get filled in as increments are built. "TBD" means not b
 | REQ-RBAC-002 | SOW §22 Super Admin; SRS §11.1 (delete only Owner/MD) | ADR-007 §3, §4 rule 4: ADMIN | exists; delete-only-ADMIN tests TBD (2.2-R8) |
 | REQ-RBAC-003 | SOW §22 Resort Manager; SRS §2, §5.1, §6 | ADR-007 §3, §6: MANAGER approvals | TBD (per module, 2.2-R8) |
 | REQ-RBAC-004 | SOW §22 Reception; SRS §5.1, §6 | ADR-007: RECEPTION | TBD (2.1-A5) |
-| REQ-RBAC-005 | SOW §22 Membership | ADR-007: MEMBERSHIP | TBD (2.2-R5) |
+| REQ-RBAC-005 | SOW §22 Membership | ADR-007: MEMBERSHIP; 2.2-R5 D-432: Auth0 role with `memberships.read_all`, `memberships.verify`; access_db V9; mover rule MEMBERSHIP → {MEMBERSHIP} | ✅ 2.2-R5: infra/auth0 `roles.test.mjs`, `staff-login.test.mjs`; access `MeModulesTest`, `SalesAdminTest`, `V9MigrationTest`; web `Employees.test.tsx` (role picker); live check by Ashish passed 2026-12-22 |
 | REQ-RBAC-006 | SOW §22 Accounts; SRS §6 | ADR-007: ACCOUNTS | TBD (2.5-B2) |
 | REQ-RBAC-007 | SOW §22 Housekeeping; SRS §11.1 | ADR-007: HOUSEKEEPING_SUPERVISOR | TBD (2.3-M5) |
 | REQ-RBAC-008 | SOW §22 Spa/Facilities | ADR-007: SPA_FACILITIES | TBD (2.8-O8) |
@@ -59,4 +59,4 @@ Design and test columns get filled in as increments are built. "TBD" means not b
 | REQ-RBAC-010 | CR-002 (pending, Q-050); SRS §2 | ADR-007: RESERVATIONS_MANAGER | TBD (2.1-A3) |
 | REQ-RBAC-011 | CR-002 (pending, Q-050); SRS §11.1 | ADR-007: HOUSEKEEPER | TBD (2.3-M5) |
 | REQ-RBAC-012 | CR-002 (pending, Q-050); SOW §18 | ADR-007: MAINTENANCE | TBD (2.8-O2) |
-| REQ-RBAC-013 | CR-001 note (pending, Q-027); D-221 | ADR-007: SALES_ADMIN; its permissions `leads.report`, `memberships.report` exist since 2.2-R2 (ADMIN for now, D-420) | Sales Performance on permissions ✅ (2.2-R2, live check by Ashish 2026-12-15); role TBD (2.2-R5) |
+| REQ-RBAC-013 | CR-001 note (pending, Q-027); D-221 | ADR-007: SALES_ADMIN; its permissions `leads.report`, `memberships.report` exist since 2.2-R2 (ADMIN for now, D-420) | Sales Performance on permissions ✅ (2.2-R2, live check by Ashish 2026-12-15); role ✅ 2.2-R5 (D-431, D-433): `employees.manage_sales` limited to Sales Executives (access `SalesAdminTest`, generated `PermissionRulesTest` with `hasAnyAuthority`, web `Employees.test.tsx`); instant permission changes D-434 (access `PermChangeMarkerTest`, gateway `StaffBlocklistFilterTest`/`StaffBlocklistTest`); live check by Ashish passed 2026-12-22 |

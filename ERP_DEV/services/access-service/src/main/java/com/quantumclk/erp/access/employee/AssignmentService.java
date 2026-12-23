@@ -5,6 +5,7 @@ import com.quantumclk.erp.access.assignment.DepartmentRepository;
 import com.quantumclk.erp.access.assignment.PropertyRepository;
 import com.quantumclk.erp.access.employee.AuditLog.Actor;
 import com.quantumclk.erp.access.identity.IdentityAdmin;
+import com.quantumclk.erp.access.identity.PermissionChanges;
 import com.quantumclk.erp.access.web.ApiException;
 import com.quantumclk.erp.access.web.FieldErrorsException;
 import com.quantumclk.erp.security.Scope;
@@ -58,11 +59,13 @@ public class AssignmentService {
      */
     static final Map<String, Set<JobRole>> ROLES_FOR_PRIMARY = Map.of(
             "ADMIN", Set.of(JobRole.ADMIN, JobRole.MANAGER),
-            "SALES", Set.of(JobRole.SALES_EXECUTIVE));
+            "SALES", Set.of(JobRole.SALES_EXECUTIVE, JobRole.SALES_ADMIN),   // SALES_ADMIN and MEMBERSHIP: 2.2-R5, D-433
+            "MEMBERSHIP", Set.of(JobRole.MEMBERSHIP));
 
     /** Primary department when none is given (the V8 backfill rule, plan §9 point 1). */
     static final Map<JobRole, String> DEFAULT_PRIMARY = Map.of(
-            JobRole.ADMIN, "ADMIN", JobRole.MANAGER, "ADMIN", JobRole.SALES_EXECUTIVE, "SALES");
+            JobRole.ADMIN, "ADMIN", JobRole.MANAGER, "ADMIN", JobRole.SALES_EXECUTIVE, "SALES",
+            JobRole.SALES_ADMIN, "SALES", JobRole.MEMBERSHIP, "MEMBERSHIP");
 
     private static final List<String> JOB_ROLES = java.util.Arrays.stream(JobRole.values()).map(Enum::name).toList();
 
@@ -70,13 +73,15 @@ public class AssignmentService {
     private final DepartmentRepository departments;
     private final PropertyRepository properties;
     private final IdentityAdmin identity;
+    private final PermissionChanges permChanges;
     private final AuditLog audit;
     private final TransactionTemplate tx;
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate named;
 
     AssignmentService(EmployeeRepository employees, DepartmentRepository departments, PropertyRepository properties,
-                      IdentityAdmin identity, AuditLog audit, TransactionTemplate tx, JdbcTemplate jdbc) {
+                      IdentityAdmin identity, PermissionChanges permChanges, AuditLog audit, TransactionTemplate tx, JdbcTemplate jdbc) {
+        this.permChanges = permChanges;
         this.employees = employees;
         this.departments = departments;
         this.properties = properties;
@@ -188,7 +193,7 @@ public class AssignmentService {
     /**
      * Mover rule (D-226, D-425): replaces the employee's departments. A new primary department must allow the job role;
      * if it does not, the request carries the new role and the old one is removed in Auth0 (never kept alongside).
-     * Role changes follow the role endpoint's rules: roles.assign, Sales Executive only (D-138), never the last or your
+     * Role changes follow the role endpoint's rules: roles.assign, a role in JobRole.GIVEN_FROM_ERP (D-433), never the last or your
      * own ADMIN role. Every change pushes the scope, ends the employee's sessions and is audited.
      */
     public EmployeeView change(UUID id, ChangeCommand c, Actor actor, boolean mayAssignRoles, String callerProperty) {
@@ -223,8 +228,7 @@ public class AssignmentService {
             boolean roleChanges = next != current;
             if (roleChanges) {
                 if (!mayAssignRoles) throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "You do not have permission to do this.");
-                if (next != JobRole.SALES_EXECUTIVE)
-                    throw new ApiException(HttpStatus.FORBIDDEN, "ROLE_NOT_ALLOWED", "Employees can only be given the Sales Executive role.");
+                if (!JobRole.GIVEN_FROM_ERP.contains(next)) throw roleNotAllowed();
                 if (current == JobRole.ADMIN) {
                     if (e.getId().equals(actor.id())) throw conflict("You can't remove your own administrator role.");
                     Integer others = jdbc.queryForObject("SELECT count(*) FROM employee WHERE job_role = 'ADMIN' AND status <> 'DISABLED' AND id <> ?",
@@ -241,6 +245,7 @@ public class AssignmentService {
                 identity.setScope(sub, after.property(), after.departments());
                 identity.logout(sub);   // the old scope must not live on in a refresh token (plan §3.2 step 3)
             });
+            if (sub != null) permChanges.mark(sub);   // nor in the last access token (2.2-R5 §3.4, D-434)
             Instant now = Instant.now();
             jdbc.update("DELETE FROM employee_assignment WHERE employee_id = ?", id);
             write(id, deps, actor, now);
@@ -313,10 +318,31 @@ public class AssignmentService {
         return m;
     }
 
+    /** 403 for ADMIN or MANAGER: the ERP gives only JobRole.GIVEN_FROM_ERP (D-433). */
+    public static ApiException roleNotAllowed() {
+        return new ApiException(HttpStatus.FORBIDDEN, "ROLE_NOT_ALLOWED",
+                "Employees can only be given the Sales Executive, Sales Admin or Membership role.");
+    }
+
+    /**
+     * The role endpoint changes the role only inside the employee's main department (mover rule, D-425): a role that
+     * needs another main department goes through a department change, which carries it.
+     */
+    public void requireRoleFitsMainDepartment(UUID id, JobRole role) {
+        EmployeeScope scope = scopeOf(id);
+        if (scope.departments().isEmpty()) return;   // not assigned yet (rollout): nothing to keep consistent
+        String main = scope.departments().getFirst();
+        if (!ROLES_FOR_PRIMARY.getOrDefault(main, Set.of()).contains(role))
+            throw new ApiException(HttpStatus.CONFLICT, "ROLE_NOT_ALLOWED_IN_DEPARTMENT",
+                    "A " + label(role) + " can't have " + main + " as main department; change the departments instead.");
+    }
+
     static String label(JobRole r) {
         return switch (r) {
             case ADMIN -> "Administrator";
             case MANAGER -> "Manager";
+            case SALES_ADMIN -> "Sales Admin";
+            case MEMBERSHIP -> "Membership";
             case SALES_EXECUTIVE -> "Sales Executive";
         };
     }

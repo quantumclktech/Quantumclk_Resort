@@ -16,7 +16,8 @@ import java.util.Map;
 public class InviteMailer {
 
     /** Display names for the email; job role codes stay in the data. */
-    static final Map<String, String> ROLE_NAMES = Map.of("ADMIN", "Administrator", "MANAGER", "Manager", "SALES_EXECUTIVE", "Sales Executive");
+    static final Map<String, String> ROLE_NAMES = Map.of("ADMIN", "Administrator", "MANAGER", "Manager", "SALES_ADMIN", "Sales Admin",
+            "MEMBERSHIP", "Membership", "SALES_EXECUTIVE", "Sales Executive");
 
     private final JavaMailSender mail;
     private final String from;

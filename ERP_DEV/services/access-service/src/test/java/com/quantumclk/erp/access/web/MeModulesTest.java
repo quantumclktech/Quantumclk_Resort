@@ -37,6 +37,22 @@ class MeModulesTest {
         assertThat(MeController.modules(List.of("SALES_EXECUTIVE"), SALES_EXECUTIVE)).containsExactly("memberships");
     }
 
+    /** 2.2-R5 bundles (D-431, D-432). */
+    static final List<String> SALES_ADMIN = List.of("employees.manage_sales", "employees.read", "leads.assign", "leads.read_assigned",
+            "leads.read_queue", "leads.read_team", "leads.reassign", "leads.report", "memberships.read_all", "memberships.read_own",
+            "memberships.register", "memberships.report", "memberships.verify");
+    static final List<String> MEMBERSHIP = List.of("memberships.read_all", "memberships.verify");
+
+    @Test
+    void salesAdminGetsEmployeesWithSalesPerformanceAndMemberships() {   // 2.2-R5 plan §3.1
+        assertThat(MeController.modules(List.of("SALES_ADMIN"), SALES_ADMIN)).containsExactly("employees", "memberships");
+    }
+
+    @Test
+    void membershipDeskGetsMembershipsOnly() {
+        assertThat(MeController.modules(List.of("MEMBERSHIP"), MEMBERSHIP)).containsExactly("memberships");
+    }
+
     @Test
     void theRoleNameNoLongerChangesTheMenu() {
         assertThat(MeController.modules(List.of("ADMIN"), MANAGER)).isEqualTo(MeController.modules(List.of("MANAGER"), MANAGER));

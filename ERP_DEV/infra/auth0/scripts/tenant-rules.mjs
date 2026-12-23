@@ -65,7 +65,12 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  * Differences between what tenant.yaml says and what the live tenant (a Deploy CLI export) has, for the settings
  * that matter for security and sign-in. `wantedDir` / `liveDir` are the folders the action code paths are relative to.
  */
-export function drift(wanted, live, wantedDir, liveDir) {
+/**
+ * Differences between tenant.yaml and a live export. skipConnectionOptions: the read-only drift-check app can't see
+ * connection options (that needs read:connections_options, which also reveals connection secrets; D-438), so
+ * brute-force protection and sign-up-off are left to the deploy app's drift on the laptop.
+ */
+export function drift(wanted, live, wantedDir, liveDir, { skipConnectionOptions = false } = {}) {
   const out = [];
   const byName = (list) => new Map((list ?? []).map((x) => [x.name, x]));
 
@@ -91,6 +96,7 @@ export function drift(wanted, live, wantedDir, liveDir) {
       if (!same(sorted(w.enabled_clients), sorted(l.enabled_clients))) {
         out.push(`connection ${w.name}.enabled_clients: file [${sorted(w.enabled_clients)}], tenant [${sorted(l.enabled_clients)}]`);
       }
+      if (skipConnectionOptions) continue;
       for (const f of ["brute_force_protection", "disable_signup"]) {
         if (w.options?.[f] !== undefined && w.options[f] !== l.options?.[f]) out.push(`connection ${w.name}.${f}: file ${w.options[f]}, tenant ${l.options?.[f]}`);
       }

@@ -23,9 +23,26 @@ test("every role permission is declared on erp-api", () => {
   }
 });
 
-test("Sales Performance permissions belong to ADMIN only until SALES_ADMIN exists (D-420)", () => {
-  assert.deepEqual(holders("leads.report"), ["ADMIN"]);
-  assert.deepEqual(holders("memberships.report"), ["ADMIN"]);
+test("Sales Performance permissions belong to ADMIN and SALES_ADMIN only (D-420, D-431)", () => {
+  assert.deepEqual(holders("leads.report"), ["ADMIN", "SALES_ADMIN"]);
+  assert.deepEqual(holders("memberships.report"), ["ADMIN", "SALES_ADMIN"]);
+});
+
+test("SALES_ADMIN = ADMIN's sales set without audit, employee/role management; plus manage_sales (2.2-R5, D-431)", () => {
+  assert.deepEqual([...roles.SALES_ADMIN].sort(), ["employees.manage_sales", "employees.read", "leads.assign",
+    "leads.read_assigned", "leads.read_queue", "leads.read_team", "leads.reassign", "leads.report",
+    "memberships.read_all", "memberships.read_own", "memberships.register", "memberships.report", "memberships.verify"]);
+  const adminOnly = roles.ADMIN.filter((p) => !roles.SALES_ADMIN.includes(p)).sort();
+  assert.deepEqual(adminOnly, ["audit.read", "employees.manage", "roles.assign"]);
+});
+
+test("MEMBERSHIP holds only membership read-all and verify (2.2-R5, D-432)", () => {
+  assert.deepEqual([...roles.MEMBERSHIP].sort(), ["memberships.read_all", "memberships.verify"]);
+});
+
+test("employees.manage_sales belongs to SALES_ADMIN only; audit, employee and role management stay ADMIN-only (D-431, D-433)", () => {
+  assert.deepEqual(holders("employees.manage_sales"), ["SALES_ADMIN"]);
+  for (const p of ["audit.read", "employees.manage", "roles.assign"]) assert.deepEqual(holders(p), ["ADMIN"], p);
 });
 
 test("no role's permission list is over 4 KB, so its access token stays under the 6 KB budget (ADR-007 §7)", () => {

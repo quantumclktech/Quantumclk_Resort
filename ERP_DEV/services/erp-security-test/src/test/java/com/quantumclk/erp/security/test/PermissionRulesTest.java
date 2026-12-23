@@ -92,11 +92,26 @@ class PermissionRulesTest {
     }
 
     @Test
+    void anyOfTwoPermissionsGetsOneDeniedAndOneAllowedTestPerPermission() {   // 2.2-R5: employees.manage or manage_sales
+        try (var ctx = new AnnotationConfigApplicationContext(MethodSecurityOn.class, AnyOf.class)) {
+            Map<String, DynamicTest> tests = PermissionRules.generatedChecks(ctx, CATALOG).collect(Collectors.toMap(DynamicTest::getDisplayName, Function.identity()));
+            assertThat(tests.keySet()).containsExactlyInAnyOrder("AnyOf.either refuses a caller without x.read or x.write",
+                    "AnyOf.either lets a caller with only x.read past the check", "AnyOf.either lets a caller with only x.write past the check");
+            tests.values().forEach(t -> assertThatCode(() -> t.getExecutable().execute()).as(t.getDisplayName()).doesNotThrowAnyException());
+        }
+        try (var ctx = new AnnotationConfigApplicationContext(AnyOf.class)) {   // method security off: the denied test fails
+            DynamicTest denied = PermissionRules.generatedChecks(ctx, CATALOG)
+                    .filter(t -> t.getDisplayName().startsWith("AnyOf.either refuses")).findFirst().orElseThrow();
+            assertThatThrownBy(() -> denied.getExecutable().execute()).hasMessageContaining("was not refused");
+        }
+    }
+
+    @Test
     void anUnsupportedExpressionIsReportedNotSkipped() {
         try (var ctx = new AnnotationConfigApplicationContext(MethodSecurityOn.class, Combined.class)) {
             List<DynamicTest> tests = PermissionRules.generatedChecks(ctx, CATALOG).toList();
             assertThat(tests).hasSize(1);
-            assertThatThrownBy(() -> tests.getFirst().getExecutable().execute()).hasMessageContaining("is not hasAuthority('PERM_x')");
+            assertThatThrownBy(() -> tests.getFirst().getExecutable().execute()).hasMessageContaining("is not hasAuthority('PERM_x') or hasAnyAuthority('PERM_x', …)");
         }
     }
 
@@ -132,6 +147,11 @@ class PermissionRulesTest {
     @RestController
     static class UsesReserved {
         @GetMapping("/r") @PreAuthorize("hasAuthority('PERM_y.wait')") public String read() { return "ok"; }
+    }
+
+    @RestController
+    static class AnyOf {
+        @PostMapping("/a") @PreAuthorize("hasAnyAuthority('PERM_x.read', 'PERM_x.write')") public String either() { return "ok"; }
     }
 
     @RestController

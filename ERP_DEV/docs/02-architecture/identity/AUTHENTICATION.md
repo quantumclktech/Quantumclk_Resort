@@ -23,7 +23,7 @@ How employees get an account, sign in, and lose access again. **Staff only**: me
 |---|---|
 | **Auth0** (connection `staff-db`, app `erp-web`) | Sign-in pages (Universal Login, Golden Hills look, Identifier First D-390), password policy (12+ characters), authenticator-app OTP and recovery code, brute-force lockout, access and refresh tokens, sessions, blocked flag. The **post-login Action `staff-login`** refuses non-staff and disabled accounts, adds the roles and the OTP time to the token, and asks for the OTP per role |
 | **access-service** | Employee profiles; Management API calls (create user, role, setup link, block/unblock, end sessions, remove the authenticator, rename); invite email; status sync; `/api/v1/me`; the step-up check; the gateway blocklist entry on deactivate; audit |
-| **api-gateway** | Single entry point. Checks the token (signature, issuer, expiry, `aud=erp-api`, `azp` = staff app) before routing; refuses blocklisted employees at once; rate limits; correlation ids. No admin credentials |
+| **api-gateway** | Single entry point. Checks the token (signature, issuer, expiry, `aud=erp-api`, `azp` = staff app) before routing; refuses blocklisted employees, and tokens older than a permission change, at once; rate limits; correlation ids. No admin credentials |
 | **Other services** (lead, guest, …) | Check the token again themselves (defence in depth), then the permission, the record scope and the state transition; write audit entries |
 | **web** (React, `@auth0/auth0-spa-js`) | Sign-in page whose cards start the Auth0 sign-in. Tokens and the rotating refresh token are kept **in memory only**. On `STEP_UP_REQUIRED` it signs in again with the OTP. Menus follow `/me` (cosmetic) |
 
@@ -34,24 +34,29 @@ Job roles are **Auth0 roles**, defined in `infra/auth0/tenant/tenant.yaml`. Perm
 |---|---|
 | `ADMIN` | "Super Admin" (Owner/MD): employees, roles, audit log |
 | `MANAGER` | "Resort Manager (GM)" plus the Blueprint's Sales Supervisor permissions |
+| `SALES_ADMIN` | Sales Admin (D-221, D-431): Sales Performance, leads oversight, membership verification as fallback, manages Sales Executives only; CR-001 |
+| `MEMBERSHIP` | SOW §22 Membership (D-432): membership records and payment verification |
 | `SALES_EXECUTIVE` | Blueprint §10, not in SOW §22 ([CR-001](../../01-requirements/CHANGE_REQUESTS.md)) |
 
-| Permission | ADMIN | MANAGER | SALES_EXECUTIVE |
-|---|:-:|:-:|:-:|
-| `employees.read` | ✓ | ✓ | |
-| `employees.manage` (create, edit, activate, deactivate, resend invite, Reset OTP) | ✓ | | |
-| `roles.assign` | ✓ | | |
-| `audit.read` | ✓ | | |
-| `leads.read_queue`, `leads.read_assigned` | ✓ | ✓ | ✓ |
-| `leads.read_team`, `leads.assign`, `leads.reassign` | ✓ | ✓ | |
-| `leads.claim` | | ✓ | ✓ |
-| `memberships.register`, `memberships.read_own` | ✓ | ✓ | ✓ |
-| `memberships.read_all`, `memberships.verify` (never one's own registration, D-118) | ✓ | ✓ | |
-| `leads.report`, `memberships.report` (Sales Performance: leads and memberships per executive, D-137/D-140; SALES_ADMIN from 2.2-R5, D-420) | ✓ | | |
+| Permission | ADMIN | MANAGER | SALES_ADMIN | MEMBERSHIP | SALES_EXECUTIVE |
+|---|:-:|:-:|:-:|:-:|:-:|
+| `employees.read` | ✓ | ✓ | ✓ |  | |
+| `employees.manage` (create, edit, activate, deactivate, resend invite, Reset OTP) | ✓ | |  |  | |
+| `employees.manage_sales` (the same actions, **Sales Executives only**; 2.2-R5, D-433) | | | ✓ | | |
+| `roles.assign` | ✓ | |  |  | |
+| `audit.read` | ✓ | |  |  | |
+| `leads.read_queue`, `leads.read_assigned` | ✓ | ✓ | ✓ |  | ✓ |
+| `leads.read_team`, `leads.assign`, `leads.reassign` | ✓ | ✓ | ✓ |  | |
+| `leads.claim` | | ✓ |  |  | ✓ |
+| `memberships.register`, `memberships.read_own` | ✓ | ✓ | ✓ |  | ✓ |
+| `memberships.read_all`, `memberships.verify` (never one's own registration, D-118) | ✓ | ✓ | ✓ | ✓ | |
+| `leads.report`, `memberships.report` (Sales Performance: leads and memberships per executive, D-137/D-140; SALES_ADMIN from 2.2-R5, D-420) | ✓ | | ✓ |  | |
+
+SALES_ADMIN and MEMBERSHIP exist in Auth0 from 2.2-R5 slice 1; the ERP can give them from slice 2 (an ADMIN with `roles.assign`, D-433). Both may skip the OTP on a known device for 7 days, like MANAGER and SALES_EXECUTIVE (D-435); only ADMIN passes it at every sign-in.
 
 `guests.provision` on `erp-api` is held only by the **access-service machine app**, for its calls to guest-service.
 
-In the ERP, an Admin can create **Sales Executives only**, and can change a role only to Sales Executive (D-138). The first Admin comes from the bootstrap (§4 step 6).
+In the ERP (2.2-R5, D-433), an Admin (`employees.manage` + `roles.assign`) can create and give **Sales Executive, Sales Admin and Membership**; a role change stays inside the main department (D-425), otherwise departments and role change together. A Sales Admin (`employees.manage_sales`) creates and manages **Sales Executives only** (403 "You can manage Sales Executives only.") and changes no roles or departments. ADMIN and MANAGER are never given from the ERP until R6 (D-222); the first Admin comes from the bootstrap (§4 step 6).
 
 **Every endpoint declares its check** (2.2-R2, D-421): `@PreAuthorize("hasAuthority('PERM_x')")`, or `@PreAuthorize("isAuthenticated()")` for a caller's own data, or `@PublicEndpoint(reason = …)`. The `EndpointRulesTest` in each service fails the build otherwise, and also on any role-name check. Public endpoints today: `POST /api/v1/portal/inquiries` only (anonymous website inquiries; gateway rate limit, honeypot, 24 h duplicate check). Own-data endpoints: `GET /api/v1/me`, `GET /api/v1/portal/membership/me`, `GET /api/v1/portal/me`, `GET /api/v1/portal/inquiries/me`.
 
@@ -76,6 +81,7 @@ Build checks: each service's `PermissionRulesTest` (its `PERM_` codes match the 
 
 **Scope (2.2-R3, D-422…D-425).** Where an employee works lives in access_db (`property`, `department`, `employee_assignment`, §9). access-service copies it to Auth0 `app_metadata.erp_scope = { "property": "GHR", "departments": ["SALES", …] }` (primary first) on create, on every department change, and from the sync job (every 5 min and ~1 min after start) for any employee whose `scope_changed_at` is newer than `scope_synced_at`. The staff-login Action puts it in the access and ID tokens as `https://goldenhills/property_id` (code) and `https://goldenhills/departments` (codes), also on refresh (2.2-R3 slice 4; tests in infra/auth0 `staff-login.test.mjs`). A changed scope reaches the token at the next sign-in or refresh; a department change also ends the sessions. Services read scope **only from the token**, through `Scope` in `erp-security`; a record outside it throws `OutOfScopeException`, which every service answers exactly like "not found" (404). A token without scope claims (rollout, D-424) has an empty scope: it matches nothing.
 
+**Permission changes take effect at the next call (2.2-R5, D-434; replaces the D-223 `perm_version` claim).** A role change, a department change or a Reset OTP ends the person's sessions in Auth0 (as before) and, after that, access-service writes `erp:permchanged:<auth0 user id>` = the change time in epoch seconds to Redis, with a 6-minute TTL (access token 5 min + skew). The gateway's `StaffBlocklistFilter` reads it together with the blocklist in one Redis call: a token issued **before** that second gets 401 `PERMISSIONS_CHANGED`; the web app refreshes once and otherwise signs in again, and the new token carries the new roles, permissions and scope. A token from the same second passes (under a second, accepted). The blocklist wins over the marker; a marker that can't be read refuses the token; Redis down → 503 (fail closed, D-370). The marker write is best effort: if Redis fails, the change stands and the old token works until it expires (≤ 5 min), as before R5. Deactivation keeps its own blocklist key.
 **Role previews are not roles (2.2-P1, D-437).** The staff web has a "Role previews" page (`#previews`, `web/src/dashboards/`) showing what the eight planned roles' home screens will look like: Reception, Reservations Manager, Housekeeping Supervisor, Housekeeper, Accounts, Maintenance, Spa / Facilities and Owner. They show made-up sample data under a banner, and no button does anything. A preview creates no Auth0 role, no permission, no catalogue module and no `/me` change. The page is shown only to holders of `roles.assign` (today ADMIN), and only when `VITE_ROLE_PREVIEWS=true` (on by default in `npm run dev`, off in a build unless set). Each real role is still created with its first module (ADR-007 §4 rule 7, D-417); that unit then replaces the preview's sample source with an API source of the same shape, and removes the preview from the list.
 
 Authorization order in every service (Blueprint §11):
@@ -239,10 +245,12 @@ The status sync job (every 5 minutes, `ACCOUNT_SYNC_INTERVAL`) reads Auth0 and a
 - employees are never deleted, only deactivated (an Auth0 delete permission isn't even granted).
 
 ## 8. Admin view of employees
-The Employees page (Admin; Manager read-only) shows each employee's name, username, email, masked PAN, mobile, role and **account status** (§7, with the reason).
+The Employees page (Admin; Sales Admin for Sales Executives; Manager read-only) shows each employee's name, username, email, masked PAN, mobile, role and **account status** (§7, with the reason).
 - Under the role, each row shows the employee's **departments**, main one first (2.2-R3).
 - Buttons appear only where they can work: **Edit**, **Departments** (not on disabled rows: main department, extra departments, reason; says when the move changes the role and refuses moves the ERP can't make, D-425), **Resend invite** (invite states), **Retry**, **Reset OTP** (linked and ACTIVE, never on your own row), **Deactivate** / **Activate**.
-- **Add employee**: main department fixed to Sales (Sales Executives only, D-138), optional extra departments.
+- **Add employee**: without `roles.assign`, Sales Executives only with Sales as main department (D-138); with `roles.assign` (Administrator) a **Job role** picker offers Sales Executive, Sales Admin and Membership, and the main department follows the role (Sales, or Membership for the Membership role; D-433). Optional extra departments.
+- **Role** (`roles.assign`, 2.2-R5): opens *Change role* for a Sales Executive, Sales Admin or Membership employee (never an Administrator or Manager, never your own row). It offers the roles the main department allows (mover rule D-425; Sales → Sales Executive or Sales Admin); to change department and role together, use **Departments**. Reason and step-up OTP; the person's next click is refused until they sign in again (D-434).
+- **Sales Admin** (`employees.manage_sales`, no `employees.manage`): sees Add employee (Sales Executives only) and the row buttons only on Sales Executive rows; no Departments and no Role. The server applies the same rule; any other target answers 403 "You can manage Sales Executives only.", shown as the server says it (a 403 with code `FORBIDDEN` shows the web's own "You don't have permission to do this.").
 - **Sales Performance** is the second tab (D-137).
 - **Audit log** (`audit.read`) lists who did what, when and why.
 
