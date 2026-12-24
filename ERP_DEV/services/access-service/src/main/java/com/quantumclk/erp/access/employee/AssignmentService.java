@@ -78,9 +78,12 @@ public class AssignmentService {
     private final TransactionTemplate tx;
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate named;
+    private final RoleAssignmentPolicy policy;
 
     AssignmentService(EmployeeRepository employees, DepartmentRepository departments, PropertyRepository properties,
-                      IdentityAdmin identity, PermissionChanges permChanges, AuditLog audit, TransactionTemplate tx, JdbcTemplate jdbc) {
+                      IdentityAdmin identity, PermissionChanges permChanges, AuditLog audit, TransactionTemplate tx, JdbcTemplate jdbc,
+                      RoleAssignmentPolicy policy) {
+        this.policy = policy;
         this.permChanges = permChanges;
         this.employees = employees;
         this.departments = departments;
@@ -193,10 +196,10 @@ public class AssignmentService {
     /**
      * Mover rule (D-226, D-425): replaces the employee's departments. A new primary department must allow the job role;
      * if it does not, the request carries the new role and the old one is removed in Auth0 (never kept alongside).
-     * Role changes follow the role endpoint's rules: roles.assign, a role in JobRole.GIVEN_FROM_ERP (D-433), never the last or your
+     * Role changes follow the role endpoint's rules: the assignable-roles table (D-442, RoleAssignmentPolicy), never the last or your
      * own ADMIN role. Every change pushes the scope, ends the employee's sessions and is audited.
      */
-    public EmployeeView change(UUID id, ChangeCommand c, Actor actor, boolean mayAssignRoles, String callerProperty) {
+    public EmployeeView change(UUID id, ChangeCommand c, Actor actor, java.util.Collection<String> permissions, String callerProperty) {
         if (c.reason() == null || c.reason().isBlank())
             throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "A reason is required.");
         if (c.primaryDepartment() == null || c.primaryDepartment().isBlank())
@@ -227,8 +230,16 @@ public class AssignmentService {
             }
             boolean roleChanges = next != current;
             if (roleChanges) {
-                if (!mayAssignRoles) throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "You do not have permission to do this.");
-                if (!JobRole.GIVEN_FROM_ERP.contains(next)) throw roleNotAllowed();
+                // Changing a role needs roles.assign, as before R6; the assignable-roles table then says which roles
+                // (2.2-R6a, D-442, D-447; its employees.manage row covers create only), and a sensitive role needs
+                // four-eyes (D-440).
+                if (!permissions.contains("roles.assign"))
+                    throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "You do not have permission to do this.");
+                switch (policy.decide(permissions, next)) {
+                    case GIVE -> { }
+                    case FOUR_EYES -> throw RoleAssignmentPolicy.approvalRequired(next);
+                    default -> throw roleNotAllowed(next);
+                }
                 if (current == JobRole.ADMIN) {
                     if (e.getId().equals(actor.id())) throw conflict("You can't remove your own administrator role.");
                     Integer others = jdbc.queryForObject("SELECT count(*) FROM employee WHERE job_role = 'ADMIN' AND status <> 'DISABLED' AND id <> ?",
@@ -318,10 +329,9 @@ public class AssignmentService {
         return m;
     }
 
-    /** 403 for ADMIN or MANAGER: the ERP gives only JobRole.GIVEN_FROM_ERP (D-433). */
-    public static ApiException roleNotAllowed() {
-        return new ApiException(HttpStatus.FORBIDDEN, "ROLE_NOT_ALLOWED",
-                "Employees can only be given the Sales Executive, Sales Admin or Membership role.");
+    /** 403: the assignable-roles table gives the caller no way to give this role (D-442). */
+    public static ApiException roleNotAllowed(JobRole role) {
+        return new ApiException(HttpStatus.FORBIDDEN, "ROLE_NOT_ALLOWED", "You can't give the " + label(role) + " role.");
     }
 
     /**

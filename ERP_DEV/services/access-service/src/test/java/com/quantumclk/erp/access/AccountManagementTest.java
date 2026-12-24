@@ -74,17 +74,19 @@ class AccountManagementTest extends IdentityStack {
     }
 
     @Test
-    void roleChangeNeedsRolesAssignAndOnlyAllowsSalesExecutive() throws Exception {   // D-138
+    void roleChangeNeedsRolesAssignAndFollowsTheTable() throws Exception {   // D-138, R6a D-442
         String id = createSales("role.user");
         String manager = token(List.of("MANAGER"), List.of("employees.read"));
         mvc.perform(put("/api/v1/admin/employees/" + id + "/role").header("Authorization", manager)
                 .contentType("application/json").content("{\"role\":\"SALES_EXECUTIVE\",\"reason\":\"x\"}")).andExpect(status().isForbidden());
 
-        for (String role : List.of("MANAGER", "ADMIN")) {
-            mvc.perform(put("/api/v1/admin/employees/" + id + "/role").header("Authorization", ADMIN_TOKEN)
-                    .contentType("application/json").content("{\"role\":\"" + role + "\",\"reason\":\"Promotion\"}"))
-                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ROLE_NOT_ALLOWED"));
-        }
+        // ADMIN is sensitive: four-eyes only (D-440); MANAGER may be given but not with Sales as main department (D-425).
+        mvc.perform(put("/api/v1/admin/employees/" + id + "/role").header("Authorization", ADMIN_TOKEN)
+                .contentType("application/json").content("{\"role\":\"ADMIN\",\"reason\":\"Promotion\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("APPROVAL_REQUIRED"));
+        mvc.perform(put("/api/v1/admin/employees/" + id + "/role").header("Authorization", ADMIN_TOKEN)
+                .contentType("application/json").content("{\"role\":\"MANAGER\",\"reason\":\"Promotion\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ROLE_NOT_ALLOWED_IN_DEPARTMENT"));
         mvc.perform(put("/api/v1/admin/employees/" + id + "/role").header("Authorization", ADMIN_TOKEN)
                 .contentType("application/json").content("{\"role\":\"SALES_EXECUTIVE\",\"reason\":\"No change\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.jobRole").value("SALES_EXECUTIVE"));
@@ -92,15 +94,16 @@ class AccountManagementTest extends IdentityStack {
     }
 
     @Test
-    void onlySalesExecutivesCanBeCreated() throws Exception {   // D-138
-        for (String role : List.of("MANAGER", "ADMIN")) {
-            String body = """
-                    {"firstName":"Max","lastName":"Roy","email":"max.%s@example.test","username":"max.%s","mobile":"+919811111111","jobRole":"%s","pan":"ABCPM1111M"}"""
-                    .formatted(role.toLowerCase(), role.toLowerCase(), role);
-            mvc.perform(post("/api/v1/admin/employees").header("Authorization", ADMIN_TOKEN)
-                            .header("Idempotency-Key", UUID.randomUUID().toString()).contentType("application/json").content(body))
-                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.jobRole").exists());
-        }
+    void createFollowsTheAssignableRolesTable() throws Exception {   // D-138, R6a D-442: MANAGER given directly, ADMIN only by four-eyes
+        String admin = """
+                {"firstName":"Max","lastName":"Roy","email":"max.admin@example.test","username":"max.admin","mobile":"+919811111111","jobRole":"ADMIN","pan":"ABCPM1111M"}""";
+        mvc.perform(post("/api/v1/admin/employees").header("Authorization", ADMIN_TOKEN)
+                        .header("Idempotency-Key", UUID.randomUUID().toString()).contentType("application/json").content(admin))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("APPROVAL_REQUIRED"));
+        String manager = admin.replace("max.admin", "max.manager").replace("\"ADMIN\"", "\"MANAGER\"");
+        mvc.perform(post("/api/v1/admin/employees").header("Authorization", ADMIN_TOKEN)
+                        .header("Idempotency-Key", UUID.randomUUID().toString()).contentType("application/json").content(manager))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.jobRole").value("MANAGER"));
         String noRole = """
                 {"firstName":"Nia","lastName":"Das","email":"nia.das@example.test","username":"nia.das","mobile":"+919822222222","pan":"abcpn 2222 n"}""";
         mvc.perform(post("/api/v1/admin/employees").header("Authorization", ADMIN_TOKEN)

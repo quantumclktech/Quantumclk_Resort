@@ -67,7 +67,7 @@ Once (and again after pulling changes to `ERP_DEV/services/erp-security*`), inst
 ```bash
 (cd ERP_DEV/services && ./mvnw -q -pl erp-security,erp-security-test install -DskipTests)
 ```
-Build and test one service together with the library: `(cd ERP_DEV/services && ./mvnw -pl access-service -am verify)`; all of them: `(cd ERP_DEV/services && ./mvnw verify)`. Expected on 2026-12-24 (erp-security, erp-security-test, access-service; the others counted 2026-12-21/22): erp-security 23, erp-security-test 15, access-service 209, lead-service 41, guest-service 36, api-gateway 36 tests, `BUILD SUCCESS`. Stop running services by port first (L-9).
+Build and test one service together with the library: `(cd ERP_DEV/services && ./mvnw -pl access-service -am verify)`; all of them: `(cd ERP_DEV/services && ./mvnw verify)`. Expected on 2026-12-24 (erp-security, erp-security-test, access-service; the others counted 2026-12-21/22): erp-security 28, erp-security-test 15, access-service 230, lead-service 41, guest-service 36, api-gateway 36 tests, `BUILD SUCCESS`. Stop running services by port first (L-9).
 
 In four terminals, with `set -a; . ERP_DEV/.env; set +a` first in each backend terminal:
 ```bash

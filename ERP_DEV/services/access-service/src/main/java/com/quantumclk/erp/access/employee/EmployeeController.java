@@ -76,10 +76,12 @@ public class EmployeeController {
     private final EmployeeRepository employees;
     private final StepUp stepUp;
     private final AssignmentService assignments;
+    private final RoleAssignmentPolicy policy;
 
     EmployeeController(EmployeeService service, AccountService accounts, EmployeeRepository employees, StepUp stepUp,
-                       AssignmentService assignments) {
+                       AssignmentService assignments, RoleAssignmentPolicy policy) {
         this.assignments = assignments;
+        this.policy = policy;
         this.service = service;
         this.accounts = accounts;
         this.employees = employees;
@@ -90,15 +92,14 @@ public class EmployeeController {
     @PreAuthorize("hasAnyAuthority('PERM_employees.manage', 'PERM_employees.manage_sales')")
     ResponseEntity<EmployeeView> create(@Valid @RequestBody CreateRequest r, @RequestHeader("Idempotency-Key") UUID key,
                                         JwtAuthenticationToken auth, HttpServletRequest http) {
-        // D-433: the ERP creates Sales Executives, Sales Admins and Membership staff only; ADMIN and MANAGER come from the
-        // bootstrap (AccountJobs) or Auth0. A Sales Admin (manage_sales) creates Sales Executives only; the other two
-        // roles need roles.assign.
+        // The assignable-roles table decides (2.2-R6a, D-442, D-447). A sensitive role (ADMIN) is never created directly:
+        // create the person in another role, then ask a second Admin (four-eyes, D-224, plan §9 point 3).
         JobRole role = r.jobRole() == null ? JobRole.SALES_EXECUTIVE : r.jobRole();
-        if (role != JobRole.SALES_EXECUTIVE && !holds(auth, "employees.manage")) throw salesExecutivesOnly();
-        if (!JobRole.GIVEN_FROM_ERP.contains(role))
-            throw new FieldErrorsException(Map.of("jobRole", "Only Sales Executive, Sales Admin or Membership accounts can be created."));
-        if (role != JobRole.SALES_EXECUTIVE && !holds(auth, "roles.assign"))
-            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "You do not have permission to do this.");
+        switch (policy.decide(permissions(auth), role)) {
+            case GIVE -> { }
+            case FOUR_EYES -> throw RoleAssignmentPolicy.approvalRequired(role);
+            default -> throw holds(auth, "employees.manage") ? forbidden() : salesExecutivesOnly();
+        }
         String pan = IdentityNumbers.normalise(IdentityNumbers.PAN, r.pan());
         String panProblem = IdentityNumbers.problem(IdentityNumbers.PAN, pan);
         if (panProblem != null) throw new FieldErrorsException(Map.of("pan", panProblem));
@@ -173,8 +174,13 @@ public class EmployeeController {
     @org.springframework.web.bind.annotation.PutMapping("/{id}/role")
     @PreAuthorize("hasAuthority('PERM_roles.assign')")
     EmployeeView role(@PathVariable UUID id, @Valid @RequestBody RoleRequest r, JwtAuthenticationToken auth, HttpServletRequest http) {
-        // D-433: no promotions to Manager or Administrator from the ERP; the role must fit the main department (D-425).
-        if (!JobRole.GIVEN_FROM_ERP.contains(r.role())) throw AssignmentService.roleNotAllowed();
+        // The assignable-roles table decides (D-442); a sensitive role needs four-eyes (D-440); the role must fit the main
+        // department (D-425).
+        switch (policy.decide(permissions(auth), r.role())) {
+            case GIVE -> { }
+            case FOUR_EYES -> throw RoleAssignmentPolicy.approvalRequired(r.role());
+            default -> throw AssignmentService.roleNotAllowed(r.role());
+        }
         service.get(id);   // 404 if unknown
         assignments.requireRoleFitsMainDepartment(id, r.role());
         stepUp.require(auth.getToken());   // risky: needs an OTP from the last 5 minutes (D-191)
@@ -189,9 +195,18 @@ public class EmployeeController {
     @PreAuthorize("hasAuthority('PERM_employees.manage')")
     EmployeeView assignment(@PathVariable UUID id, @Valid @RequestBody AssignmentRequest r, JwtAuthenticationToken auth, HttpServletRequest http) {
         stepUp.require(auth.getToken());
-        boolean mayAssignRoles = auth.getAuthorities().stream().anyMatch(a -> "PERM_roles.assign".equals(a.getAuthority()));
         return assignments.change(id, new AssignmentService.ChangeCommand(r.primaryDepartment(), r.departments(), r.role(), r.reason()),
-                actor(auth, http), mayAssignRoles, assignments.callerProperty(auth.getToken()));
+                actor(auth, http), permissions(auth), assignments.callerProperty(auth.getToken()));
+    }
+
+    /** The caller's catalogue permissions (PERM_x authorities without the prefix). */
+    private static java.util.Set<String> permissions(JwtAuthenticationToken auth) {
+        return auth.getAuthorities().stream().map(a -> a.getAuthority())
+                .filter(a -> a.startsWith("PERM_")).map(a -> a.substring(5)).collect(java.util.stream.Collectors.toSet());
+    }
+
+    private static ApiException forbidden() {
+        return new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "You do not have permission to do this.");
     }
 
     private static boolean holds(JwtAuthenticationToken auth, String permission) {

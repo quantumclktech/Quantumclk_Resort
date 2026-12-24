@@ -16,7 +16,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * 2.2-R5 (plan §3.2, D-431…D-433): a Sales Admin (employees.manage_sales) manages Sales Executives only; an ADMIN with
- * roles.assign may give SALES_EXECUTIVE, SALES_ADMIN and MEMBERSHIP; ADMIN and MANAGER are still not given from the ERP.
+ * roles.assign may give SALES_EXECUTIVE, SALES_ADMIN and MEMBERSHIP. Since R6a the assignable-roles table also lets it give
+ * MANAGER, and ADMIN only through four-eyes (D-442).
  */
 class SalesAdminTest extends IdentityStack {
 
@@ -147,10 +148,12 @@ class SalesAdminTest extends IdentityStack {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.jobRole").value("MEMBERSHIP"))
                 .andExpect(jsonPath("$.departments[0]").value("MEMBERSHIP"));
         assertThat(IDP.roles.get(idpSubject(id))).containsExactly("MEMBERSHIP");
-        for (String role : List.of("ADMIN", "MANAGER")) {
-            mvc.perform(put("/api/v1/admin/employees/" + id + "/role").header("Authorization", ADMIN_TOKEN)
-                    .contentType("application/json").content("{\"role\":\"" + role + "\",\"reason\":\"x\"}"))
-                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ROLE_NOT_ALLOWED"));
-        }
+        // R6a (D-442): ADMIN only through four-eyes; MANAGER doesn't fit the main department MEMBERSHIP.
+        mvc.perform(put("/api/v1/admin/employees/" + id + "/role").header("Authorization", ADMIN_TOKEN)
+                .contentType("application/json").content("{\"role\":\"ADMIN\",\"reason\":\"x\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("APPROVAL_REQUIRED"));
+        mvc.perform(put("/api/v1/admin/employees/" + id + "/role").header("Authorization", ADMIN_TOKEN)
+                .contentType("application/json").content("{\"role\":\"MANAGER\",\"reason\":\"x\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ROLE_NOT_ALLOWED_IN_DEPARTMENT"));
     }
 }
