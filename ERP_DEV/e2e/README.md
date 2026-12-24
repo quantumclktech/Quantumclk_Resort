@@ -10,6 +10,14 @@ A real browser (your installed Google Chrome) clicks through staff sign-in again
 5. The Admin presses **Deactivate**. The person's still-open browser gets 401 on its next API call, and a fresh sign-in is refused.
 6. Clean-up: every other `E2E Exec` left from earlier runs is deactivated. Accounts are not deleted, because the audit is append-only (D-403).
 
+## Four-eyes (`tests/four-eyes.spec.ts`, 2.2-R6a, D-445)
+1. The E2E Admin adds a **Manager** `E2E Mgr …`, who sets a password from the invite, enrols an authenticator and signs in; there is no Audit log in their menu.
+2. The E2E Admin asks for that Manager to become **Administrator**. This is a four-eyes request (D-224), and the E2E Admin is offered no Approve button on it (requester ≠ approver, D-444).
+3. The **second E2E Admin** signs in and approves it. The Manager's next click asks them to sign in again, and they come back with the Administrator menu (Audit log, Permissions tab).
+4. Clean-up: the test Managers of this and earlier runs are deactivated.
+
+These tests are skipped when `E2E_ADMIN2_PASSWORD` / `E2E_ADMIN2_TOTP_SECRET` are not set.
+
 ## One-time setup
 1. Run the dev stack as in [DAY-ONE](../docs/00-onboarding/DAY-ONE.md): compose stack (with Mailpit), the 4 services, and the ERP on http://localhost:5173.
 2. Install the package: `cd ERP_DEV/e2e; npm ci`. No browser download is needed, because it uses the installed Google Chrome.
@@ -23,6 +31,12 @@ A real browser (your installed Google Chrome) clicks through staff sign-in again
    E2E_ADMIN_TOTP_SECRET=<the setup key>
    ```
    Optional: `E2E_ADMIN_EMAIL` (default `e2e.admin@goldenhills.local`) and `E2E_ADMIN_MOBILE` (default `+919000000001`).
+5. For the four-eyes test, create the **second E2E Admin** the same way: run `npm run create-admin2` (`e2e.admin2@goldenhills.local`, main department ADMIN), follow its email in Mailpit, and add to `ERP_DEV/.env`:
+   ```
+   E2E_ADMIN2_PASSWORD=<the password>
+   E2E_ADMIN2_TOTP_SECRET=<the setup key>
+   ```
+   Optional: `E2E_ADMIN2_EMAIL`, `E2E_ADMIN2_MOBILE` (default `+919000000002`). The script also gives a new E2E Admin its main department ADMIN (2.2-R3); the account sync copies it to Auth0.
 
 ## Each run
 1. Stop the normal access-service (port 8091). Start it in E2E mode, which sends invite emails to Mailpit and syncs statuses every 15 s; `.env` is not changed (D-408):
@@ -31,7 +45,7 @@ A real browser (your installed Google Chrome) clicks through staff sign-in again
    powershell -ExecutionPolicy Bypass -File ERP_DEV\e2e\run-access-service-e2e.ps1
    ```
    Linux/macOS: stop the process listening on 8091 (`ss -ltnp 'sport = :8091'` shows its pid), then `ERP_DEV/e2e/run-access-service-e2e.sh`.
-2. In another terminal: `cd ERP_DEV/e2e; npm run e2e`. Expected: `6 passed`. To watch it, set `$env:E2E_HEADED="1"` first.
+2. In another terminal: `cd ERP_DEV/e2e; npm run e2e`. Expected: `10 passed` (`6 passed`, `4 skipped` without the second E2E Admin). To watch it, set `$env:E2E_HEADED="1"` first.
 3. Afterwards, restart access-service normally (`ERP_DEV\run-access-service.ps1`, Linux/macOS `ERP_DEV/run-access-service.sh`) if you want real invite emails again.
 
 `npm test` runs the unit tests for the code helper (`lib/totp.mjs`, RFC 6238 vectors).
@@ -43,3 +57,4 @@ A real browser (your installed Google Chrome) clicks through staff sign-in again
   - `.auth/used-slots.json` (git-ignored) records which 30-second code slots were used, so a quick second run waits for a fresh code; Auth0 refuses a code used twice. It holds a hash of the key and a number, never a code.
 - **Rate limit:** the dev tenant's Management API allows only a few calls a second. A refused call shows "The identity system is unavailable; nothing was changed. Try again." (502), and access-service logs the reason (`Identity system call failed …`). The clean-up step retries for that reason.
 - **Known:** Reset OTP (step 4) failed in 2 of 18 full runs on 2026-12-11, cause not found (the second time, the log showed no refused Auth0 call). The last 9 runs all passed. If it fails again, keep `test-results/` and log it in the DEVLOG.
+- **Known (2026-12-24, Q-217, Q-218):** the dev tenant's Management API now answers 403 `feature_not_enabled` ("Subscription missing entitlement") when deleting authentication methods (Reset OTP) and when revoking sessions or refresh tokens (Deactivate, role change, approving a role request). Until the Auth0 plan is settled, Reset OTP, Deactivate and the four-eyes approval fail at that call.

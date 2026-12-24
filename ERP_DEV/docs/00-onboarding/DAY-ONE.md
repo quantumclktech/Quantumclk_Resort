@@ -86,7 +86,7 @@ Or with the runner scripts, one terminal each (they load `ERP_DEV/.env`): Linux/
 You're the ADMIN. Under **Employees** you can add Sales Executives; each one gets the same kind of email ([AUTHENTICATION §4](../02-architecture/identity/AUTHENTICATION.md)).
 
 ## 5c. Browser tests of sign-in (optional, needs the dev tenant)
-`ERP_DEV/e2e` clicks through the whole staff story in Chrome: Admin sign-in, invite → password → authenticator, Reset OTP, deactivate. It runs on your machine only. Setup and the run steps, including starting access-service in its Mailpit test mode, are in [e2e/README.md](../../e2e/README.md). Expected: `6 passed`. Restart access-service normally afterwards.
+`ERP_DEV/e2e` clicks through the whole staff story in Chrome: Admin sign-in, invite → password → authenticator, Reset OTP, deactivate, and the four-eyes role approval (needs a second E2E Admin). It runs on your machine only. Setup and the run steps, including starting access-service in its Mailpit test mode, are in [e2e/README.md](../../e2e/README.md). Expected: `10 passed` (`4 skipped` without the second E2E Admin). Restart access-service normally afterwards.
 
 ## 6. Your first change
 1. Create a branch: `git switch -c docs/<short-slug>`.

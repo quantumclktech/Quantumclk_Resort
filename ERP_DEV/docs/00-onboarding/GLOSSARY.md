@@ -20,6 +20,11 @@
 | **Lead** | A sales opportunity created from an inquiry; it is not a booking |
 | **Outbox** | Table where an event is saved in the same DB transaction as the business change, then published to Kafka |
 | **Permission catalogue** | The one list of staff permissions (`erp-security` `erp/permission-catalog.json`, 2.2-R4). Each permission has its module, SOW §22 control and a status: ENFORCED (an endpoint checks it), MENU (only opens a menu entry), RESERVED (granted, feature not built yet). The same file holds the menu rules behind `/me` `modules`. The build checks it against the code and `tenant.yaml` |
+| **Assignable-roles table** | access_db `role_assignment_rule` (2.2-R6a, D-222, D-447): for each permission, which roles its holder may GIVE directly or only REQUEST. Create employee, Change role and department moves all read it; `GET /api/v1/admin/role-rules` shows it |
+| **Four-eyes approval** | A sensitive role (today ADMIN) is given only when a second Administrator approves the first one's request, both with a fresh OTP; refused while only one usable Administrator exists (2.2-R6a, D-224, D-443) |
+| **Role bundles** | `erp-security` `erp/role-bundles.json`: which permissions each Auth0 role holds, generated from and checked against `tenant.yaml` (2.2-R6a, D-446) |
+| **Role request** | A request to change an employee's role (access_db `role_request`): kind REQUEST (a Manager asks, an Administrator decides) or FOUR_EYES; the requester never decides it; expires after 7 days (2.2-R6a, D-444) |
+| **Sensitive permission** | A permission marked `"sensitive": true` in the permission catalogue (`roles.assign`, `employees.manage`, D-440); a role holding one is a sensitive role and needs four-eyes to be given |
 | **PKCE** | Proof Key for Code Exchange; protects the browser login code flow |
 | **Realm** | (Keycloak era, removed in 2.0-I8a) an isolated user space. On Auth0: separate connections and APIs for staff and guests |
 | **Refresh token** | Longer-lived token used to get new access tokens; rotated on every use |

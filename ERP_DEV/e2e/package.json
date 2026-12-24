@@ -6,6 +6,7 @@
   "scripts": {
     "e2e": "playwright test",
     "create-admin": "node scripts/create-e2e-admin.mjs",
+    "create-admin2": "node scripts/create-e2e-admin.mjs --second",
     "test": "node --test lib/*.test.mjs"
   },
   "devDependencies": {
