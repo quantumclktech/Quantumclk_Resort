@@ -41,9 +41,10 @@ Job roles are **Auth0 roles**, defined in `infra/auth0/tenant/tenant.yaml`. Perm
 | Permission | ADMIN | MANAGER | SALES_ADMIN | MEMBERSHIP | SALES_EXECUTIVE |
 |---|:-:|:-:|:-:|:-:|:-:|
 | `employees.read` | ✓ | ✓ | ✓ |  | |
-| `employees.manage` (create, edit, activate, deactivate, resend invite, Reset OTP) | ✓ | |  |  | |
+| `employees.manage` (create, edit, activate, deactivate, resend invite, Reset OTP) — **sensitive** (D-440) | ✓ | |  |  | |
 | `employees.manage_sales` (the same actions, **Sales Executives only**; 2.2-R5, D-433) | | | ✓ | | |
-| `roles.assign` | ✓ | |  |  | |
+| `roles.assign` — **sensitive** (D-440) | ✓ | |  |  | |
+| `roles.request` (ask for a job role; an Admin decides; endpoint from 2.2-R6a slice 3, D-441) | | ✓ |  |  | |
 | `audit.read` | ✓ | |  |  | |
 | `leads.read_queue`, `leads.read_assigned` | ✓ | ✓ | ✓ |  | ✓ |
 | `leads.read_team`, `leads.assign`, `leads.reassign` | ✓ | ✓ | ✓ |  | |
@@ -51,6 +52,8 @@ Job roles are **Auth0 roles**, defined in `infra/auth0/tenant/tenant.yaml`. Perm
 | `memberships.register`, `memberships.read_own` | ✓ | ✓ | ✓ |  | ✓ |
 | `memberships.read_all`, `memberships.verify` (never one's own registration, D-118) | ✓ | ✓ | ✓ | ✓ | |
 | `leads.report`, `memberships.report` (Sales Performance: leads and memberships per executive, D-137/D-140; SALES_ADMIN from 2.2-R5, D-420) | ✓ | | ✓ |  | |
+
+**Sensitive permissions (2.2-R6a, D-440):** `employees.manage` and `roles.assign`. A role holding one of them (today only ADMIN) is a *sensitive role*: from R6a slice 3, giving it needs a second Admin's approval with step-up OTP (four-eyes, D-224, D-443). The flag lives in the permission catalogue; `infra/auth0/test/catalogue.test.mjs` checks that ADMIN is the only sensitive role.
 
 SALES_ADMIN and MEMBERSHIP exist in Auth0 from 2.2-R5 slice 1; the ERP can give them from slice 2 (an ADMIN with `roles.assign`, D-433). Both may skip the OTP on a known device for 7 days, like MANAGER and SALES_EXECUTIVE (D-435); only ADMIN passes it at every sign-in.
 

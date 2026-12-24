@@ -387,3 +387,4 @@ Earlier questions: `archive/hotel-draft:ERP_DEV/docs/logs/OPEN_QUESTIONS.md`.
 | Q-216 | SRS §11.1 gives Reception "Approve: Yes" and "Edit: No", while SRS §5.1 lets the Receptionist create, edit and cancel reservations. What may Reception approve, and may it edit reservations? | 2.1-A5 | Reception edits and cancels reservations (§5.1) and approves nothing that involves money |
 
 **Note 2026-12-15 (Ashish, D-415):** Q-050 — Ashish approved the nine roles internally for the target design (ADR-007). The client still has to confirm the role list and the matrix (now ADR-007 §5); Q-050 stays open.
+| Q-217 | 2026-12-24: the dev tenant goldenhills-dev refuses breached password detection ("Please upgrade your subscription"), deployed fine on 2026-12-22. Has the Auth0 trial ended (R-033), and which plan is the tenant on now? Does staff sign-in (email OTP, per-role MFA, remember device) still work? | 2.2-R6a slice 1 deploy | Wait for Ashish; no workaround in tenant.yaml |
