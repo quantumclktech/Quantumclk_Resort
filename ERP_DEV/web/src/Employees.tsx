@@ -4,8 +4,9 @@ import { ApiError } from "./api";
 import { navigate, useRoute } from "./route";
 import { SalesPerformance } from "./SalesPerformance";
 import { maskPan, panNormalised, panProblem } from "./smartFields";
-import { GIVEN_FROM_ERP, MAIN_FOR_ROLE, ROLES_FOR_MAIN } from "./roles";
-import { BarChart3, BadgeCheck, Pencil, RefreshCw, Search, Shield, UserPlus, Users, X } from "lucide-react";
+import { DEFAULT_RULES, GIVABLE_BY_ADMIN, MAIN_FOR_ROLE, offer, ROLE_ORDER, ROLES_FOR_MAIN, type Offer, type RoleRule } from "./roles";
+import { PermissionsTable, RoleRequests, StaffDetail } from "./Access";
+import { BarChart3, BadgeCheck, Inbox, KeyRound, Pencil, RefreshCw, Search, Shield, UserPlus, Users, X } from "lucide-react";
 
 export interface Employee {
   id: string; firstName: string; lastName: string; email: string; username: string; mobile: string;
@@ -24,13 +25,15 @@ export interface Department { code: string; name: string }
 /**
  * What moving an employee with {@code role} to main department {@code main} needs: nothing, a new role, or it's not
  * possible. Mover rule (D-425) from roles.ts, the same table as the server's AssignmentService; departments without a job
- * role can only be extra departments. The new role is the first one the ERP can give (D-433). The server decides.
+ * role can only be extra departments. The new role is the first of {@code givable} that fits (default: what an
+ * Administrator gives directly, D-442). The server decides.
  */
-export function moveCheck(role: string, main: string, deptName: (c: string) => string): { newRole?: string; problem?: string } {
+export function moveCheck(role: string, main: string, deptName: (c: string) => string,
+                          givable: readonly string[] = GIVABLE_BY_ADMIN): { newRole?: string; problem?: string } {
   const allowed = ROLES_FOR_MAIN[main];
   if (!allowed) return { problem: `No job role exists yet for ${deptName(main)}; add it as an extra department instead.` };
   if (allowed.includes(role)) return {};
-  const given = GIVEN_FROM_ERP.find((r) => allowed.includes(r));
+  const given = givable.find((r) => allowed.includes(r));
   if (given) return { newRole: given };
   return { problem: `${deptName(main)} as main department needs the ${allowed.map((r) => ROLE_LABELS[r] ?? r).join(" or ")} role, which the ERP can't give.` };
 }
@@ -50,7 +53,7 @@ export const STATUS_LABELS: Record<string, string> = {
 const ROLE_LABELS: Record<string, string> = {
   SALES_EXECUTIVE: "Sales executive", SALES_ADMIN: "Sales Admin", MEMBERSHIP: "Membership", MANAGER: "Manager", ADMIN: "Administrator",
 };
-// Without roles.assign the ERP creates Sales Executives only (D-138); with it, the three roles of GIVEN_FROM_ERP (D-433).
+// Without roles.assign the ERP creates Sales Executives only (D-138); with it, the roles the assignable-roles table gives (D-442).
 const EMPTY = { firstName: "", lastName: "", email: "", username: "", mobile: "", pan: "", jobRole: "SALES_EXECUTIVE", whatsappOptIn: false };
 
 function getInitials(first: string, last: string) {
@@ -61,18 +64,37 @@ function getInitials(first: string, last: string) {
  * Employees page. With `showPerformance` (Sales Admin, D-137) it has two tabs: Team Roster and Sales Performance.
  * Routes: #employees, #employees/performance, #employees/performance/<username>.
  */
-export function Employees({ request, canManage, canManageSales = false, canAssignRoles = false, showPerformance = false, selfId }:
+export function Employees({ request, canManage, canManageSales = false, canAssignRoles = false, canRequestRoles = false, canReadAudit = false,
+                            showPerformance = false, selfId }:
   { request: Request;
     /** employees.manage: every action on every employee (Administrator). */
     canManage: boolean;
     /** employees.manage_sales: the same actions on Sales Executives only, no department moves (Sales Admin, D-433). */
     canManageSales?: boolean;
-    /** roles.assign: role picker on Add employee and Change role (D-433). */
+    /** roles.assign: role picker on Add employee and Change role (D-433), decides role requests, Permissions tab (2.2-R6a). */
     canAssignRoles?: boolean;
+    /** roles.request: asks for roles (a Manager, D-441); Role requests tab with their own requests. */
+    canRequestRoles?: boolean;
+    /** audit.read: access history on the staff page. */
+    canReadAudit?: boolean;
     showPerformance?: boolean;
     /** the signed-in employee: no Reset OTP or role change on yourself (D-392) */ selfId?: string }) {
   const route = useRoute();
-  const tab = showPerformance && route[0] === "employees" && route[1] === "performance" ? "performance" : "roster";
+  // Tabs (2.2-R6a): roster always; requests for whoever asks or decides; permissions for roles.assign; performance (D-137).
+  const tabs = [
+    { key: "roster", label: "Team Roster", Icon: Users, show: true },
+    { key: "requests", label: "Role requests", Icon: Inbox, show: canAssignRoles || canRequestRoles },
+    { key: "permissions", label: "Permissions", Icon: KeyRound, show: canAssignRoles },
+    { key: "performance", label: "Sales Performance", Icon: BarChart3, show: showPerformance },
+  ].filter((t) => t.show);
+  const sub = route[0] === "employees" ? route[1] : undefined;
+  const staffId = sub === "staff" ? route[2] : undefined;
+  const tab = tabs.some((t) => t.key === sub) ? sub! : "roster";
+  const [departments, setDepartments] = useState<Department[]>([]);
+  useEffect(() => {
+    if (!staffId) return;
+    request<Department[]>("/api/v1/admin/departments").then((d) => setDepartments(Array.isArray(d) ? d : []), () => setDepartments([]));
+  }, [request, staffId]);
 
   return (
     <section>
@@ -81,31 +103,38 @@ export function Employees({ request, canManage, canManageSales = false, canAssig
         <h1>Employees</h1>
       </header>
 
-      {showPerformance && (
+      {tabs.length > 1 && !staffId && (
         <div className="mem-tabs" role="tablist" aria-label="Employees">
-          <button type="button" role="tab" aria-selected={tab === "roster"} className={tab === "roster" ? "active" : ""}
-                  onClick={() => navigate("employees")}>
-            <Users size={15} aria-hidden="true" />
-            <span>Team Roster</span>
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "performance"} className={tab === "performance" ? "active" : ""}
-                  onClick={() => navigate("employees", "performance")}>
-            <BarChart3 size={15} aria-hidden="true" />
-            <span>Sales Performance</span>
-          </button>
+          {tabs.map(({ key, label, Icon }) => (
+            <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "active" : ""}
+                    onClick={() => (key === "roster" ? navigate("employees") : navigate("employees", key))}>
+              <Icon size={15} aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
       )}
 
-      {tab === "performance"
-        ? <SalesPerformance request={request} selected={route[2]} />
-        : <Roster request={request} canManage={canManage} canManageSales={canManageSales} canAssignRoles={canAssignRoles}
-                  showPerformance={showPerformance} selfId={selfId} />}
+      {staffId ? (
+        <StaffDetail request={request} id={staffId} canAssignRoles={canAssignRoles} canRequestRoles={canRequestRoles}
+                     canReadAudit={canReadAudit} deptName={(c) => departments.find((d) => d.code === c)?.name ?? c} />
+      ) : tab === "performance" ? (
+        <SalesPerformance request={request} selected={route[2]} />
+      ) : tab === "requests" ? (
+        <RoleRequests request={request} canDecide={canAssignRoles} selfId={selfId} />
+      ) : tab === "permissions" ? (
+        <PermissionsTable request={request} />
+      ) : (
+        <Roster request={request} canManage={canManage} canManageSales={canManageSales} canAssignRoles={canAssignRoles}
+                canRequestRoles={canRequestRoles} showPerformance={showPerformance} selfId={selfId} />
+      )}
     </section>
   );
 }
 
-function Roster({ request, canManage, canManageSales, canAssignRoles, showPerformance, selfId }:
-  { request: Request; canManage: boolean; canManageSales: boolean; canAssignRoles: boolean; showPerformance: boolean; selfId?: string }) {
+function Roster({ request, canManage, canManageSales, canAssignRoles, canRequestRoles, showPerformance, selfId }:
+  { request: Request; canManage: boolean; canManageSales: boolean; canAssignRoles: boolean; canRequestRoles: boolean; showPerformance: boolean;
+    selfId?: string }) {
   const [list, setList] = useState<Employee[] | null>(null);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [moving, setMoving] = useState<Employee | null>(null);
@@ -115,7 +144,24 @@ function Roster({ request, canManage, canManageSales, canAssignRoles, showPerfor
   const [changingRole, setChangingRole] = useState<Employee | null>(null);
   // Visibility only; the server applies the same target rule (403 "You can manage Sales Executives only.", D-433).
   const mayManage = (e: Employee) => canManage || (canManageSales && e.jobRole === "SALES_EXECUTIVE");
-  const mayChangeRole = (e: Employee) => canAssignRoles && e.id !== selfId && (GIVEN_FROM_ERP as readonly string[]).includes(e.jobRole);
+  // Assignable-roles table (2.2-R6a, D-442): from the server, the V10 defaults while it can't be read.
+  const [rules, setRules] = useState<RoleRule[]>(DEFAULT_RULES);
+  useEffect(() => {
+    request<RoleRule[]>("/api/v1/admin/role-rules").then((r) => setRules(Array.isArray(r) && r.length ? r : DEFAULT_RULES), () => setRules(DEFAULT_RULES));
+  }, [request]);
+  // A role change needs roles.assign (give) or roles.request (ask); the employees.manage* rows cover create only.
+  const changeHeld = new Set([...(canAssignRoles ? ["roles.assign"] : []), ...(canRequestRoles ? ["roles.request"] : [])]);
+  const createHeld = new Set([...(canManage ? ["employees.manage"] : []), ...(canManageSales ? ["employees.manage_sales"] : []),
+    ...(canAssignRoles ? ["roles.assign"] : [])]);
+  const givableOnCreate = ROLE_ORDER.filter((r) => offer(rules, createHeld, r) === "GIVE");
+  // Roles this caller can give or ask for this employee, inside what the main department allows (D-425).
+  const roleChoices = (e: Employee) => {
+    const main = e.departments?.[0];
+    return ROLE_ORDER.filter((r) => r !== e.jobRole && (!main || !ROLES_FOR_MAIN[main] || ROLES_FOR_MAIN[main].includes(r)))
+      .map((r) => ({ role: r as string, offer: offer(rules, changeHeld, r) }))
+      .filter((c): c is { role: string; offer: Exclude<Offer, null> } => c.offer !== null);
+  };
+  const mayChangeRole = (e: Employee) => (canAssignRoles || canRequestRoles) && e.id !== selfId && roleChoices(e).length > 0;
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -163,8 +209,9 @@ function Roster({ request, canManage, canManageSales, canAssignRoles, showPerfor
 
   return (
     <>
-      {(canManage || canManageSales) && <AddEmployee request={request} onCreated={load} departments={departments} canAssignRoles={canAssignRoles} />}
-      {changingRole && <ChangeRole request={request} employee={changingRole} onClose={() => setChangingRole(null)}
+      {(canManage || canManageSales) && <AddEmployee request={request} onCreated={load} departments={departments} canAssignRoles={canAssignRoles}
+                                                     givable={givableOnCreate} />}
+      {changingRole && <ChangeRole request={request} employee={changingRole} choices={roleChoices(changingRole)} onClose={() => setChangingRole(null)}
                                    onSaved={(msg) => { setChangingRole(null); setNotice(msg); load(); }} />}
       {moving && <ChangeDepartments request={request} employee={moving} departments={departments} deptName={deptName}
                                     onClose={() => setMoving(null)}
@@ -220,7 +267,10 @@ function Roster({ request, canManage, canManageSales, canAssignRoles, showPerfor
                         <div className="user-cell">
                           <div className="row-avatar">{getInitials(e.firstName, e.lastName)}</div>
                           <div className="row-user-info">
-                            <span className="row-name">{e.firstName} {e.lastName}</span>
+                            <a className="row-name" href={`#employees/staff/${e.id}`}
+                               onClick={(ev) => { ev.preventDefault(); navigate("employees", "staff", e.id); }}>
+                              {e.firstName} {e.lastName}
+                            </a>
                             <span className="row-sub">{e.mobile}{e.panMasked ? ` · PAN ${e.panMasked}` : ""}</span>
                           </div>
                         </div>
@@ -470,27 +520,37 @@ function ChangeDepartments({ request, employee: e, departments, deptName, onClos
 }
 
 /**
- * Change role (roles.assign, D-433): between the roles the ERP gives, inside what the main department allows (mover rule
- * D-425; to move department and role together, use Change departments). Reason and an OTP from the last 5 minutes, like
- * every risky action. The person is signed out and their next click is refused until they sign in again (D-434).
+ * Change role (2.2-R5 D-433, 2.2-R6a D-442): the roles the assignable-roles table lets this caller reach, inside what the
+ * main department allows (mover rule D-425; to move department and role together, use Change departments). A role the
+ * caller gives directly is saved at once (reason + OTP; the person is signed out, D-434). One that needs approval —
+ * a Manager's request (D-222) or the sensitive Administrator role (four-eyes, D-224) — is sent as a role request.
  */
-function ChangeRole({ request, employee: e, onClose, onSaved }:
-  { request: Request; employee: Employee; onClose: () => void; onSaved: (msg: string) => void }) {
+function ChangeRole({ request, employee: e, choices, onClose, onSaved }:
+  { request: Request; employee: Employee; choices: { role: string; offer: Exclude<Offer, null> }[]; onClose: () => void; onSaved: (msg: string) => void }) {
   const main = e.departments?.[0];
-  const allowed = GIVEN_FROM_ERP.filter((r) => !main || !ROLES_FOR_MAIN[main] || ROLES_FOR_MAIN[main].includes(r));
   const [role, setRole] = useState(e.jobRole);
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const name = `${e.firstName} ${e.lastName}`;
+  const chosen = choices.find((c) => c.role === role)?.offer;
+  const optionLabel = (c: { role: string; offer: Exclude<Offer, null> }) => (ROLE_LABELS[c.role] ?? c.role) + (
+    c.offer === "FOUR_EYES" ? " — needs a second Administrator" : c.offer === "REQUEST" ? " — needs approval" : "");
 
   async function save(ev: FormEvent) {
     ev.preventDefault();
-    if (role === e.jobRole || !reason.trim()) return;
+    if (!chosen || !reason.trim()) return;
     setBusy(true); setMessage(null);
     try {
-      await request<Employee>(`/api/v1/admin/employees/${e.id}/role`, { method: "PUT", body: JSON.stringify({ role, reason: reason.trim() }) });
-      onSaved(`${name} is now ${ROLE_LABELS[role]}. They have been signed out and get the new role at their next sign-in.`);
+      if (chosen === "GIVE") {
+        await request<Employee>(`/api/v1/admin/employees/${e.id}/role`, { method: "PUT", body: JSON.stringify({ role, reason: reason.trim() }) });
+        onSaved(`${name} is now ${ROLE_LABELS[role]}. They have been signed out and get the new role at their next sign-in.`);
+      } else {
+        await request(`/api/v1/admin/employees/${e.id}/role-requests`, { method: "POST", body: JSON.stringify({ toRole: role, reason: reason.trim() }) });
+        onSaved(chosen === "FOUR_EYES"
+          ? `Request sent. Another Administrator must approve it before ${name} becomes ${ROLE_LABELS[role]}.`
+          : `Request sent. An Administrator decides; ${name} keeps the current role until then.`);
+      }
     } catch (err) {
       setMessage((err as Error).message);
     } finally {
@@ -511,18 +571,27 @@ function ChangeRole({ request, employee: e, onClose, onSaved }:
         <form onSubmit={(ev) => void save(ev)} aria-label="Change role">
           <label>New role
             <select value={role} onChange={(ev) => setRole(ev.target.value)}>
-              {allowed.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+              <option value={e.jobRole}>{ROLE_LABELS[e.jobRole] ?? e.jobRole}</option>
+              {choices.map((c) => <option key={c.role} value={c.role}>{optionLabel(c)}</option>)}
             </select>
           </label>
           {main && ROLES_FOR_MAIN[main] && <small>Roles allowed for the main department; to move department too, use Departments.</small>}
+          {chosen === "FOUR_EYES" && (
+            <p className="smart-note" role="note">The {ROLE_LABELS[role]} role is sensitive: another Administrator must approve this request. You may be asked for your OTP.</p>
+          )}
+          {chosen === "REQUEST" && (
+            <p className="smart-note" role="note">This sends a request: an Administrator decides, and nothing changes until then.</p>
+          )}
           <label>Reason (kept in the audit log)
             <textarea required value={reason} onChange={(ev) => setReason(ev.target.value)} rows={2} />
           </label>
-          <small>They will be signed out at once; the new role applies at their next sign-in. You may be asked for your OTP.</small>
+          {chosen === "GIVE" && <small>They will be signed out at once; the new role applies at their next sign-in. You may be asked for your OTP.</small>}
           {message && <p role="alert">{message}</p>}
           <div className="mem-drawer-actions">
             <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
-            <button type="submit" disabled={busy || role === e.jobRole || !reason.trim()}>{busy ? "Saving…" : "Save role"}</button>
+            <button type="submit" disabled={busy || !chosen || !reason.trim()}>
+              {busy ? "Saving…" : chosen && chosen !== "GIVE" ? "Send for approval" : "Save role"}
+            </button>
           </div>
         </form>
       </aside>
@@ -530,8 +599,8 @@ function ChangeRole({ request, employee: e, onClose, onSaved }:
   );
 }
 
-function AddEmployee({ request, onCreated, departments, canAssignRoles }:
-  { request: Request; onCreated: () => void; departments: Department[]; canAssignRoles: boolean }) {
+function AddEmployee({ request, onCreated, departments, canAssignRoles, givable }:
+  { request: Request; onCreated: () => void; departments: Department[]; canAssignRoles: boolean; givable: string[] }) {
   const [form, setForm] = useState(EMPTY);
   // 2.2-R3: a Sales Executive's main department is Sales (D-425); extra departments are optional.
   const [extras, setExtras] = useState<string[]>([]);
@@ -633,7 +702,7 @@ function AddEmployee({ request, onCreated, departments, canAssignRoles }:
           <div className="form-row two-col">
             <label>Job role
               <select value={form.jobRole} onChange={(e) => set("jobRole")(e.target.value)}>
-                {GIVEN_FROM_ERP.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+                {givable.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
               </select>
               {fields.jobRole && <small role="alert">{fields.jobRole}</small>}
             </label>

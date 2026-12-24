@@ -120,6 +120,22 @@ describe("Dashboard", () => {
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Dashboard", "Employees", "Memberships"]);
   });
 
+  it("roles.request gives a Manager the Role requests tab; roles.assign adds Permissions (2.2-R6a)", async () => {
+    window.location.hash = "#employees";
+    const manager: Me = {
+      employee: { id: "3", firstName: "Mohan", lastName: "M", email: "m@example.test", username: "mohan", jobRole: "MANAGER", status: "ACTIVE" },
+      roles: ["MANAGER"], permissions: ["employees.read", "roles.request"], modules: ["dashboard", "employees"],
+    };
+    const request = vi.fn(async () => ({ items: [], page: 0, size: 100, total: 0 })) as never;
+    render(<Dashboard loadMe={() => Promise.resolve(manager)} onSignOut={() => {}} request={request} />);
+    expect((await screen.findAllByRole("tab")).map((t) => t.textContent)).toEqual(["Team Roster", "Role requests"]);
+    cleanup();
+    const assigner: Me = { ...admin, permissions: ["employees.read", "employees.manage", "roles.assign", "audit.read"] };
+    render(<Dashboard loadMe={() => Promise.resolve(assigner)} onSignOut={() => {}} request={request} />);
+    expect((await screen.findAllByRole("tab")).map((t) => t.textContent)).toEqual(["Team Roster", "Role requests", "Permissions"]);
+    window.location.hash = "";
+  });
+
   it("explains when the ERP record is missing", async () => {
     render(<Dashboard loadMe={() => Promise.resolve({ ...admin, employee: null })} onSignOut={() => {}} />);
     expect(await screen.findByRole("alert")).toBeTruthy();
