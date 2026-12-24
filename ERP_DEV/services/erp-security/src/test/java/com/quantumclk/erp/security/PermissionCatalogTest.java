@@ -61,10 +61,10 @@ class PermissionCatalogTest {
     }
 
     @Test
-    void roleRequestsAreReservedUntilTheirEndpointExists() {   // 2.2-R6a, D-441: endpoint in slice 3
+    void roleRequestsAreEnforcedByAccessService() {   // 2.2-R6a, D-441: endpoints from slice 3
         assertThat(catalog.find("roles.request")).get().satisfies(p -> {
-            assertThat(p.status()).isEqualTo(Status.RESERVED);
-            assertThat(p.plannedIn()).contains("2.2-R6a");
+            assertThat(p.status()).isEqualTo(Status.ENFORCED);
+            assertThat(p.services()).containsExactly("access-service");
             assertThat(p.module()).isEqualTo("roles");
             assertThat(p.sensitive()).isFalse();
         });

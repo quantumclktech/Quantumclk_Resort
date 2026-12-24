@@ -50,6 +50,12 @@ public class RoleAssignmentPolicy {
         return decide(rules(), sensitiveRoles, permissions, target);
     }
 
+    /** The caller's catalogue permissions (PERM_x authorities without the prefix). */
+    public static Set<String> permissions(org.springframework.security.core.Authentication auth) {
+        return auth.getAuthorities().stream().map(a -> a.getAuthority())
+                .filter(a -> a.startsWith("PERM_")).map(a -> a.substring(5)).collect(java.util.stream.Collectors.toSet());
+    }
+
     public boolean isSensitive(JobRole role) {
         return sensitiveRoles.contains(role.name());
     }

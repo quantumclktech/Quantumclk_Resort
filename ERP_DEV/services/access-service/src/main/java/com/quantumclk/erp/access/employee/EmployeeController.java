@@ -199,10 +199,8 @@ public class EmployeeController {
                 actor(auth, http), permissions(auth), assignments.callerProperty(auth.getToken()));
     }
 
-    /** The caller's catalogue permissions (PERM_x authorities without the prefix). */
     private static java.util.Set<String> permissions(JwtAuthenticationToken auth) {
-        return auth.getAuthorities().stream().map(a -> a.getAuthority())
-                .filter(a -> a.startsWith("PERM_")).map(a -> a.substring(5)).collect(java.util.stream.Collectors.toSet());
+        return RoleAssignmentPolicy.permissions(auth);
     }
 
     private static ApiException forbidden() {
