@@ -1224,3 +1224,32 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
   - Note: `npx tsc` in e2e by mistake fetched the unrelated npm package "tsc" into the npx cache. It was not added to the project and nothing ran; web's TypeScript was used instead.
   - Docs: CHANGELOG (R6a), GLOSSARY (5 terms), TRACEABILITY REQ-RBAC-015/016, SECURITY-TESTS browser row (⏳ written), ADR-007 §6 note (D-443), e2e README (four-eyes section, second-admin setup, Q-217/Q-218 note, expected 10 passed), DAY-ONE §5c.
   - The four-eyes E2E can't pass yet: approving calls logout(), which Auth0 refuses on the current plan (Q-218).
+- 2026-12-25T08:54:20+05:30: Ashish: "yes commit slice 5 and run create-admin2" → committed 0e6dafb (not pushed). Ran `npm run create-admin2`: Auth0 user created for e2e.admin2@goldenhills.local (staff-db, role ADMIN, erp_status INVITED); ERP row created (ADMIN, INVITED, main department ADMIN, scope_changed_at set; the sync job hasn't pushed erp_scope yet, which takes up to 5 min in normal mode); setup email "E2E Admin Two: set your password" is in Mailpit. Nothing secret was printed. Next: Ashish sets the password and authenticator and adds E2E_ADMIN2_PASSWORD / E2E_ADMIN2_TOTP_SECRET to ERP_DEV/.env.
+- 2026-12-25T12:59:13+05:30: Ashish added E2E_ADMIN2_PASSWORD / E2E_ADMIN2_TOTP_SECRET to ERP_DEV/.env; on the first two attempts the file on disk had no such lines (unsaved edit), and the third time it did, checked by name only. e2e.admin2 is ACTIVE. Switched access-service to E2E mode and ran the full suite: 5 passed, 2 failed, 3 did not run (1.9 min).
+  - Passed: staff.spec 1–3 (Admin sign-in, add Sales Executive, first sign-in), which shows the helper refactor works; four-eyes 1–2 (Admin adds Manager e2e.mgr.3615561, who signs in with no Audit log; the Admin's request for Administrator is FOUR_EYES with no Approve button for the requester; role_request row PENDING).
+  - Failed: staff.spec Reset OTP, the known Auth0 403 feature_not_enabled (Q-218, 1 hit in access-e2e-2.log).
+  - Failed: four-eyes 3, because e2e.admin2's sign-in showed Auth0 "Protect your account" (authenticator enrolment) instead of the code prompt. The account has a password but no authenticator enrolled, so the setup key in .env is from an unfinished enrolment (Auth0 makes a new key each time that page opens). This is a setup problem, not a product fault.
+  - Did not run: staff Deactivate and both clean-ups, so e2e.mgr.3615561 is still an active MANAGER with a PENDING four-eyes request (expires in 7 days; the next run's clean-up deactivates it, once Deactivate works).
+  - access-service is back in normal mode.
+- 2026-12-25T13:05:19+05:30: Ashish said the e2e.admin2 authenticator was enrolled (.env saved 12:55). E2E run 3 (access-service in E2E mode, then back to normal): 5 passed, 2 failed, 3 did not run (1.7 min). Same result as run 2:
+  - Reset OTP failed on the Auth0 403 (Q-218).
+  - four-eyes step 3 failed again on Auth0 "Protect your account" for e2e.admin2.
+  - Read-only Management API check (scratchpad script, nothing printed but statuses): GET /users/{id}/enrollments shows e2e.admin2 authenticator:pending, while e2e.admin has authenticator:confirmed. The enrolment was never completed (code not accepted, or the "Almost There!" recovery-code page not finished).
+  - Also seen: GET /users/{id}/authentication-methods answers 403 insufficient_scope for the access-service app, so that read isn't granted (only noted).
+  - Another leftover: a second e2e.mgr Manager with a PENDING four-eyes request.
+- 2026-12-25T13:34:35+05:30: Ashish: "yes, write and run the one-off script to complete e2e.admin2 enrolment … update E2E_ADMIN2_TOTP_SECRET … retain the recovery code … verify … rerun all 10 E2E tests … clean up the leftover test accounts when possible".
+  - Enrolment: one-off scratchpad script (not in the repo) signed in as e2e.admin2 in headless Chrome and completed "Protect your account" and "Almost There!".
+    - Recovery code saved to ~/.config/goldenhills-erp/e2e-admin2-recovery-code (dir 700, file 600).
+    - ERP_DEV/.env: only the E2E_ADMIN2_TOTP_SECRET line replaced, via a temp file and rename. The rest of the file is byte-identical (sha256 without that line unchanged, 87 lines, mode 777 kept). git status shows no .env.
+    - Auth0 GET /users/{id}/enrollments now shows authenticator:confirmed.
+    - Nothing secret was printed.
+  - E2E run 4 (access-service in E2E mode): 5 passed, 2 failed, 3 did not run (1.7 min).
+    - Passed: staff 1–3, four-eyes 1–2.
+    - Failed: Reset OTP, Auth0 403 (Q-218).
+    - Failed: four-eyes 3, but e2e.admin2 now signs in and clicks Approve. Approve answered 502 "The identity system is unavailable; nothing was changed." (Auth0 403 feature_not_enabled on logout, 2 hits in access-e2e-4.log). Request FAILED, ROLE_REQUEST_FAILED audited, employee still MANAGER in access_db.
+  - **Bug found (Q-219):** AccountService.changeRole calls identity.replaceJobRole and then identity.logout in one upstream() block. When logout fails, the database rolls back, but the Auth0 role change stays. Read-only check: e2e.mgr.5679761 holds Auth0 role ADMIN while access_db says MANAGER, and the UI said "nothing was changed". The person's next sign-in would carry ADMIN permissions. AssignmentService.change (replaceJobRole + setScope + logout) and AccountService.setActive (setEnabled + logout; seen 2026-12-24) have the same shape. It dates from R5/R3 and shows now because logout is refused. Not fixed: needs a plan change, so it goes to Ashish.
+  - Clean-up:
+    - e2e.admin cancelled its open requests through the ERP (one-off scratchpad script, audited ROLE_REQUEST_CANCELLED): e2e.mgr.3615561, e2e.mgr.3989476 (PENDING), and e2e.mgr.5679761 (FAILED, so "approve again" can't repeat the half-applied change).
+    - Deactivation isn't possible while Auth0 refuses logout (Q-218). Still active: e2e.exec.4288928, .3680874, .4045544, .5739482 (SALES_EXECUTIVE) and e2e.mgr.3615561, .3989476, .5679761 (MANAGER; .5679761 has Auth0 role ADMIN). Their passwords existed only inside the test runs.
+    - No direct Auth0 or DB edits made.
+  - access-service is back in normal mode.
