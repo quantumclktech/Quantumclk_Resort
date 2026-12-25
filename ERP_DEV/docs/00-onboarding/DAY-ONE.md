@@ -67,7 +67,7 @@ Once (and again after pulling changes to `ERP_DEV/services/erp-security*`), inst
 ```bash
 (cd ERP_DEV/services && ./mvnw -q -pl erp-security,erp-security-test install -DskipTests)
 ```
-Build and test one service together with the library: `(cd ERP_DEV/services && ./mvnw -pl access-service -am verify)`; all of them: `(cd ERP_DEV/services && ./mvnw verify)`. Expected on 2026-12-22 (access-service and api-gateway counted 2026-12-21): erp-security 21, erp-security-test 15, access-service 209, lead-service 41, guest-service 36, api-gateway 36 tests, `BUILD SUCCESS`. Stop running services by port first (L-9).
+Build and test one service together with the library: `(cd ERP_DEV/services && ./mvnw -pl access-service -am verify)`; all of them: `(cd ERP_DEV/services && ./mvnw verify)`. Expected on 2026-12-25 (access-service; erp-security and erp-security-test 2026-12-24; the others counted 2026-12-21/22): erp-security 28, erp-security-test 15, access-service 274, lead-service 41, guest-service 36, api-gateway 36 tests, `BUILD SUCCESS`. Stop running services by port first (L-9).
 
 In four terminals, with `set -a; . ERP_DEV/.env; set +a` first in each backend terminal:
 ```bash
@@ -86,7 +86,7 @@ Or with the runner scripts, one terminal each (they load `ERP_DEV/.env`): Linux/
 You're the ADMIN. Under **Employees** you can add Sales Executives; each one gets the same kind of email ([AUTHENTICATION §4](../02-architecture/identity/AUTHENTICATION.md)).
 
 ## 5c. Browser tests of sign-in (optional, needs the dev tenant)
-`ERP_DEV/e2e` clicks through the whole staff story in Chrome: Admin sign-in, invite → password → authenticator, Reset OTP, deactivate. It runs on your machine only. Setup and the run steps, including starting access-service in its Mailpit test mode, are in [e2e/README.md](../../e2e/README.md). Expected: `6 passed`. Restart access-service normally afterwards.
+`ERP_DEV/e2e` clicks through the whole staff story in Chrome: Admin sign-in, invite → password → authenticator, Reset OTP, deactivate, and the four-eyes role approval (needs a second E2E Admin). It runs on your machine only. Setup and the run steps, including starting access-service in its Mailpit test mode, are in [e2e/README.md](../../e2e/README.md). Expected: `10 passed` (`4 skipped` without the second E2E Admin). Restart access-service normally afterwards.
 
 ## 6. Your first change
 1. Create a branch: `git switch -c docs/<short-slug>`.

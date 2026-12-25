@@ -170,9 +170,9 @@ class AssignmentTest extends IdentityStack {
         String id = created("dept.mover", "");
         change(id, ADMIN_TOKEN, "{\"primaryDepartment\":\"ADMIN\",\"reason\":\"x\"}")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ROLE_REQUIRED"));
-        // The only role the ERP may give is Sales Executive (D-138), so a move into ADMIN is refused.
+        // Since R6a an Admin may give MANAGER (D-442), so a move into ADMIN that carries it goes through.
         change(id, ADMIN_TOKEN, "{\"primaryDepartment\":\"ADMIN\",\"role\":\"MANAGER\",\"reason\":\"x\"}")
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ROLE_NOT_ALLOWED"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.jobRole").value("MANAGER"));
         change(id, ADMIN_TOKEN, "{\"primaryDepartment\":\"SALES\",\"role\":\"MANAGER\",\"reason\":\"x\"}")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ROLE_NOT_ALLOWED_IN_DEPARTMENT"));
     }

@@ -25,6 +25,15 @@ All notable changes to the Golden Hills Resort ERP. Format: [Keep a Changelog](h
   - A Sales Admin creates and manages Sales Executives only (403 "You can manage Sales Executives only." otherwise); an Administrator gives Sales Executive, Sales Admin or Membership from the ERP (role picker on Add employee, new *Change role* drawer).
   - A role change, department change or Reset OTP takes effect at the person's next click: the gateway refuses older tokens with 401 `PERMISSIONS_CHANGED` (Redis marker).
   - Daily Auth0 drift check in GitHub Actions (`auth0-drift.yml`) with a read-only `drift-check` app; runs once the workflow is on `main`.
+- **Access governance** (2.2-R6a, D-439…D-447; D-222 assignable roles, D-224 four-eyes):
+  - Auth0: permission `roles.request` (MANAGER); `roles.assign` and `employees.manage` marked sensitive, so ADMIN is the only sensitive role. `erp-security` `erp/role-bundles.json` + `RoleBundles` (role → permissions, checked against `tenant.yaml`).
+  - access_db Flyway V10: `role_assignment_rule` (which permission may GIVE or REQUEST which role) and `role_request`. Create, role change and department change read the table; ADMIN is never given directly (409 `APPROVAL_REQUIRED`); MANAGER can now be given by an Administrator.
+  - Role requests: `POST /api/v1/admin/employees/{id}/role-requests`, `GET /api/v1/admin/role-requests`, approve (step-up OTP) / reject / cancel; the requester can't approve their own request; four-eyes for ADMIN, refused while only one usable Administrator exists (D-443); requests expire after 7 days. `GET /api/v1/admin/role-rules`, `GET /api/v1/admin/permissions`.
+  - Web: Employees tabs *Role requests* and *Permissions*, a staff page per employee (role, permissions, open request, access history), *Change role* options marked "needs approval" / "needs a second Administrator".
+  - Browser E2E `four-eyes.spec.ts` and a second E2E Admin (`npm run create-admin2`, D-445).
+
+### Fixed
+- **Half-applied Auth0 changes** (2.2-R6a-F1, Q-219, D-448…D-452): when Auth0 refused a later call (e.g. ending sessions), a role or department change rolled back in the ERP but stayed in Auth0, so a person could get a role the ERP didn't show. Now sessions end first, a later failure puts earlier changes back, and an `identity_repair` row (access_db Flyway V11) lets the sync job set Auth0's job role and scope back to access_db. Reset OTP ends sessions before removing the authenticator. Deactivate completes when only ending the sessions is refused, and the audit says so.
 
 ### Changed
 - Sales Performance, the membership summary, the `/me` menu and the web Sales Performance tab check permissions instead of the `ADMIN` role name (D-420). Same access and menus for ADMIN, MANAGER and SALES_EXECUTIVE.

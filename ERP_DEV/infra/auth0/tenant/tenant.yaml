@@ -40,6 +40,8 @@ resourceServers:
         description: Create, edit, deactivate Sales Executives only (SALES_ADMIN; 2.2-R5, D-433)
       - value: roles.assign
         description: Change an employee's job role
+      - value: roles.request
+        description: Ask for a job role for an employee; an Admin decides (MANAGER; 2.2-R6a, D-441)
       - value: guests.provision
         description: Create website accounts for members (service-to-service)
       - value: leads.read_queue
@@ -290,6 +292,8 @@ roles:
       - permission_name: memberships.register
         resource_server_identifier: erp-api
       - permission_name: memberships.verify
+        resource_server_identifier: erp-api
+      - permission_name: roles.request
         resource_server_identifier: erp-api
   - name: SALES_ADMIN
     description: "Sales Admin (CR-001, D-221/D-431): Sales Performance, leads oversight, manages Sales Executives only"

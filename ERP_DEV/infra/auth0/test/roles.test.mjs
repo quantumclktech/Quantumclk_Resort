@@ -45,6 +45,10 @@ test("employees.manage_sales belongs to SALES_ADMIN only; audit, employee and ro
   for (const p of ["audit.read", "employees.manage", "roles.assign"]) assert.deepEqual(holders(p), ["ADMIN"], p);
 });
 
+test("roles.request belongs to MANAGER only (2.2-R6a, D-441)", () => {
+  assert.deepEqual(holders("roles.request"), ["MANAGER"]);
+});
+
 test("no role's permission list is over 4 KB, so its access token stays under the 6 KB budget (ADR-007 §7)", () => {
   for (const [role, perms] of Object.entries(roles)) {
     const bytes = Buffer.byteLength(JSON.stringify(perms));

@@ -18,7 +18,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
-/** Background work: retry provisioning, sync activation status, clean idempotency keys, bootstrap the first ADMIN. */
+/** Background work: retry provisioning, sync activation status, push scopes, repair Auth0 (D-449), clean idempotency keys, bootstrap the first ADMIN. */
 @Component
 public class AccountJobs {
 
@@ -29,9 +29,11 @@ public class AccountJobs {
     private final JdbcTemplate jdbc;
     private final BootstrapAdmin bootstrap;
     private final AssignmentService assignments;
+    private final IdentityRepairs repairs;
 
     AccountJobs(EmployeeService service, EmployeeRepository employees, JdbcTemplate jdbc, BootstrapAdmin bootstrap,
-                AssignmentService assignments) {
+                AssignmentService assignments, IdentityRepairs repairs) {
+        this.repairs = repairs;
         this.assignments = assignments;
         this.service = service;
         this.employees = employees;
@@ -56,6 +58,10 @@ public class AccountJobs {
         // including those backfilled by V8. Also runs ~1 min after start, so it is the "one-off startup job" too.
         for (UUID id : employees.idsNeedingScopeSync(PageRequest.of(0, 50))) {
             run(() -> assignments.pushScope(id));
+        }
+        // Auth0 changes that couldn't be put back, or were cut off by a crash (2.2-R6a-F1, D-449): set Auth0 back to access_db.
+        for (UUID id : repairs.due(50)) {
+            run(() -> assignments.repairIdentity(id));
         }
         jdbc.update("DELETE FROM idempotency_key WHERE created_at < ?", Timestamp.from(Instant.now().minus(24, ChronoUnit.HOURS)));
     }

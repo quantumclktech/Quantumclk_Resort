@@ -5,6 +5,7 @@ import com.quantumclk.erp.access.assignment.DepartmentRepository;
 import com.quantumclk.erp.access.assignment.PropertyRepository;
 import com.quantumclk.erp.access.employee.AuditLog.Actor;
 import com.quantumclk.erp.access.identity.IdentityAdmin;
+import com.quantumclk.erp.access.identity.IdentitySteps;
 import com.quantumclk.erp.access.identity.PermissionChanges;
 import com.quantumclk.erp.access.web.ApiException;
 import com.quantumclk.erp.access.web.FieldErrorsException;
@@ -69,6 +70,7 @@ public class AssignmentService {
 
     private static final List<String> JOB_ROLES = java.util.Arrays.stream(JobRole.values()).map(Enum::name).toList();
 
+    private final IdentityRepairs repairs;
     private final EmployeeRepository employees;
     private final DepartmentRepository departments;
     private final PropertyRepository properties;
@@ -78,9 +80,13 @@ public class AssignmentService {
     private final TransactionTemplate tx;
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate named;
+    private final RoleAssignmentPolicy policy;
 
     AssignmentService(EmployeeRepository employees, DepartmentRepository departments, PropertyRepository properties,
-                      IdentityAdmin identity, PermissionChanges permChanges, AuditLog audit, TransactionTemplate tx, JdbcTemplate jdbc) {
+                      IdentityAdmin identity, PermissionChanges permChanges, AuditLog audit, TransactionTemplate tx, JdbcTemplate jdbc,
+                      RoleAssignmentPolicy policy, IdentityRepairs repairs) {
+        this.repairs = repairs;
+        this.policy = policy;
         this.permChanges = permChanges;
         this.employees = employees;
         this.departments = departments;
@@ -193,10 +199,10 @@ public class AssignmentService {
     /**
      * Mover rule (D-226, D-425): replaces the employee's departments. A new primary department must allow the job role;
      * if it does not, the request carries the new role and the old one is removed in Auth0 (never kept alongside).
-     * Role changes follow the role endpoint's rules: roles.assign, a role in JobRole.GIVEN_FROM_ERP (D-433), never the last or your
+     * Role changes follow the role endpoint's rules: the assignable-roles table (D-442, RoleAssignmentPolicy), never the last or your
      * own ADMIN role. Every change pushes the scope, ends the employee's sessions and is audited.
      */
-    public EmployeeView change(UUID id, ChangeCommand c, Actor actor, boolean mayAssignRoles, String callerProperty) {
+    public EmployeeView change(UUID id, ChangeCommand c, Actor actor, java.util.Collection<String> permissions, String callerProperty) {
         if (c.reason() == null || c.reason().isBlank())
             throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "A reason is required.");
         if (c.primaryDepartment() == null || c.primaryDepartment().isBlank())
@@ -227,8 +233,16 @@ public class AssignmentService {
             }
             boolean roleChanges = next != current;
             if (roleChanges) {
-                if (!mayAssignRoles) throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "You do not have permission to do this.");
-                if (!JobRole.GIVEN_FROM_ERP.contains(next)) throw roleNotAllowed();
+                // Changing a role needs roles.assign, as before R6; the assignable-roles table then says which roles
+                // (2.2-R6a, D-442, D-447; its employees.manage row covers create only), and a sensitive role needs
+                // four-eyes (D-440).
+                if (!permissions.contains("roles.assign"))
+                    throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "You do not have permission to do this.");
+                switch (policy.decide(permissions, next)) {
+                    case GIVE -> { }
+                    case FOUR_EYES -> throw RoleAssignmentPolicy.approvalRequired(next);
+                    default -> throw roleNotAllowed(next);
+                }
                 if (current == JobRole.ADMIN) {
                     if (e.getId().equals(actor.id())) throw conflict("You can't remove your own administrator role.");
                     Integer others = jdbc.queryForObject("SELECT count(*) FROM employee WHERE job_role = 'ADMIN' AND status <> 'DISABLED' AND id <> ?",
@@ -240,11 +254,16 @@ public class AssignmentService {
             if (after.equals(before) && !roleChanges) return EmployeeView.of(e).withScope(before);
 
             String sub = e.getIdpSubject();
-            if (sub != null) upstream(() -> {
-                if (roleChanges) identity.replaceJobRole(sub, next.name(), JOB_ROLES);
-                identity.setScope(sub, after.property(), after.departments());
-                identity.logout(sub);   // the old scope must not live on in a refresh token (plan §3.2 step 3)
-            });
+            // Sessions end first, so the old scope doesn't live on in a refresh token (plan §3.2 step 3) and a refused
+            // call changes nothing; then the role and the scope, each put back if a later call fails (D-448, D-449, Q-219).
+            if (sub != null) upstream(() -> repairs.around(id, "department change" + (roleChanges ? " with role " + next.name() : ""), s2 -> {
+                s2.call(() -> identity.logout(sub));
+                if (roleChanges) s2.change(() -> identity.replaceJobRole(sub, next.name(), JOB_ROLES),
+                        () -> identity.replaceJobRole(sub, current.name(), JOB_ROLES));
+                s2.change(() -> identity.setScope(sub, after.property(), after.departments()), () -> {
+                    if (before.property() != null) identity.setScope(sub, before.property(), before.departments());
+                });
+            }));
             if (sub != null) permChanges.mark(sub);   // nor in the last access token (2.2-R5 §3.4, D-434)
             Instant now = Instant.now();
             jdbc.update("DELETE FROM employee_assignment WHERE employee_id = ?", id);
@@ -286,6 +305,42 @@ public class AssignmentService {
         }
     }
 
+    /**
+     * Sets Auth0 back to access_db for an employee with an {@code identity_repair} row (2.2-R6a-F1 plan §3.3; D-449):
+     * the job role and the scope, never the blocked flag (Auth0 owns it, AUTHENTICATION §1). Then it ends the sessions
+     * if Auth0 allows it and writes the permission-change marker either way, so older tokens stop at the gateway
+     * (D-434). Skips an employee another action holds; a refused role or scope call keeps the row for the next run.
+     */
+    public void repairIdentity(UUID id) {
+        tx.executeWithoutResult(s -> {
+            if (!employees.existsById(id)) { repairs.delete(id); return; }   // nothing left to repair
+            employees.lockById(id).ifPresent(e -> {
+                String sub = e.getIdpSubject();
+                String reason = repairs.reason(id);
+                if (reason == null) return;                                // repaired by another instance meanwhile
+                if (sub == null) { repairs.delete(id); return; }           // no Auth0 account yet: nothing to set back
+                EmployeeScope scope = scopeOf(id);
+                identity.replaceJobRole(sub, e.getJobRole(), JOB_ROLES);
+                if (scope.property() != null) identity.setScope(sub, scope.property(), scope.departments());
+                boolean ended = true;
+                try {
+                    identity.logout(sub);
+                } catch (IdentityAdmin.Unavailable ex) {
+                    ended = false;
+                    log.warn("Identity repaired for employee {}, but the sessions were not ended: {}", id, ex.getMessage());
+                }
+                permChanges.mark(sub);
+                repairs.delete(id);
+                Map<String, Object> pushed = new LinkedHashMap<>();
+                pushed.put("jobRole", e.getJobRole());
+                pushed.put("property", scope.property());
+                pushed.put("departments", scope.departments());
+                pushed.put("sessionsEnded", ended);
+                audit.record(Actor.SYNC_JOB, "IDENTITY_REPAIRED", id, null, pushed, reason, true);
+            });
+        });
+    }
+
     // ---- helpers --------------------------------------------------------------------------------------------------
 
     private void write(UUID employeeId, List<Department> deps, Actor actor, Instant now) {
@@ -318,10 +373,9 @@ public class AssignmentService {
         return m;
     }
 
-    /** 403 for ADMIN or MANAGER: the ERP gives only JobRole.GIVEN_FROM_ERP (D-433). */
-    public static ApiException roleNotAllowed() {
-        return new ApiException(HttpStatus.FORBIDDEN, "ROLE_NOT_ALLOWED",
-                "Employees can only be given the Sales Executive, Sales Admin or Membership role.");
+    /** 403: the assignable-roles table gives the caller no way to give this role (D-442). */
+    public static ApiException roleNotAllowed(JobRole role) {
+        return new ApiException(HttpStatus.FORBIDDEN, "ROLE_NOT_ALLOWED", "You can't give the " + label(role) + " role.");
     }
 
     /**
@@ -357,6 +411,9 @@ public class AssignmentService {
         } catch (IdentityAdmin.Unavailable e) {
             log.warn("Identity system call failed for a department change: {} ({})", e.getMessage(),
                     e.getCause() == null ? "no cause" : e.getCause().getMessage());
+            if (e instanceof IdentitySteps.Failed f && !f.undone())
+                throw new ApiException(HttpStatus.BAD_GATEWAY, "UPSTREAM_FAILED", "The identity system is unavailable. Nothing was "
+                        + "changed in the ERP; the sign-in system is being set back automatically. Try again later.");
             throw new ApiException(HttpStatus.BAD_GATEWAY, "UPSTREAM_FAILED", "The identity system is unavailable; nothing was changed. Try again.");
         }
     }

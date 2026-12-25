@@ -13,11 +13,21 @@ public class FakeIdentity implements IdentityAdmin {
     /** app_metadata.erp_scope per user: property then department codes, as pushed (2.2-R3). */
     public final Map<String, List<String>> scopes = new ConcurrentHashMap<>();
     public final List<String> loggedOut = Collections.synchronizedList(new ArrayList<>());
-    /** Order of the reset/logout calls, e.g. "resetMfa:auth0|…", "logout:auth0|…". */
+    /**
+     * Order of the account calls, e.g. "replaceJobRole:auth0|…", "setEnabled:auth0|…", "setScope:auth0|…",
+     * "resetMfa:auth0|…", "logout:auth0|…". A refused call is not recorded.
+     */
     public final List<String> calls = Collections.synchronizedList(new ArrayList<>());
     public volatile boolean down;
+    /** Calls refused like a 403/429 from Auth0, by method name, e.g. "logout" (2.2-R6a-F1, Q-219). */
+    public final Set<String> failOn = ConcurrentHashMap.newKeySet();
+    /** The next replaceJobRole removes the old job roles, then fails before adding the new one (Auth0 makes two calls). Once only. */
+    public volatile boolean replaceStopsHalfway;
 
-    public void reset() { users.clear(); roles.clear(); names.clear(); scopes.clear(); loggedOut.clear(); calls.clear(); down = false; }
+    public void reset() {
+        users.clear(); roles.clear(); names.clear(); scopes.clear(); loggedOut.clear(); calls.clear();
+        down = false; failOn.clear(); replaceStopsHalfway = false;
+    }
 
     /** The employee signs in for the first time (Auth0 would count the login). */
     public void signIn(String id) {
@@ -32,6 +42,10 @@ public class FakeIdentity implements IdentityAdmin {
     }
 
     private void check() { if (down) throw new Unavailable("down", null); }
+    private void check(String call) {
+        check();
+        if (failOn.contains(call)) throw new Unavailable(call + " refused", null);
+    }
 
     @Override public String createUser(NewUser u) {
         check();
@@ -55,19 +69,26 @@ public class FakeIdentity implements IdentityAdmin {
         names.put(userId, firstName + " " + lastName);
     }
     @Override public void setEnabled(String userId, boolean enabled) {
-        check();
+        check("setEnabled");
         UserState u = users.get(userId);
         users.put(userId, new UserState(u.id(), u.email(), enabled, u.emailVerified(), u.loginsCount(), u.lastPasswordReset()));
+        calls.add("setEnabled:" + userId);
     }
     @Override public void setScope(String userId, String property, List<String> departments) {
-        check();
+        check("setScope");
         List<String> v = new ArrayList<>(); v.add(property); v.addAll(departments);
         scopes.put(userId, v); calls.add("setScope:" + userId);
     }
-    @Override public void logout(String userId) { check(); loggedOut.add(userId); calls.add("logout:" + userId); }
-    @Override public void resetMfa(String userId) { check(); calls.add("resetMfa:" + userId); }
+    @Override public void logout(String userId) { check("logout"); loggedOut.add(userId); calls.add("logout:" + userId); }
+    @Override public void resetMfa(String userId) { check("resetMfa"); calls.add("resetMfa:" + userId); }
     @Override public void replaceJobRole(String userId, String role, Collection<String> jobRoles) {
-        check();
+        check("replaceJobRole");
+        if (replaceStopsHalfway) {
+            replaceStopsHalfway = false;
+            roles.computeIfAbsent(userId, k -> new ArrayList<>()).removeIf(jobRoles::contains);
+            throw new Unavailable("replaceJobRole stopped after removing the old role", null);
+        }
         roles.put(userId, new ArrayList<>(List.of(role)));
+        calls.add("replaceJobRole:" + userId);
     }
 }

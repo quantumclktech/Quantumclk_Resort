@@ -41,9 +41,10 @@ Job roles are **Auth0 roles**, defined in `infra/auth0/tenant/tenant.yaml`. Perm
 | Permission | ADMIN | MANAGER | SALES_ADMIN | MEMBERSHIP | SALES_EXECUTIVE |
 |---|:-:|:-:|:-:|:-:|:-:|
 | `employees.read` | ✓ | ✓ | ✓ |  | |
-| `employees.manage` (create, edit, activate, deactivate, resend invite, Reset OTP) | ✓ | |  |  | |
+| `employees.manage` (create, edit, activate, deactivate, resend invite, Reset OTP) — **sensitive** (D-440) | ✓ | |  |  | |
 | `employees.manage_sales` (the same actions, **Sales Executives only**; 2.2-R5, D-433) | | | ✓ | | |
-| `roles.assign` | ✓ | |  |  | |
+| `roles.assign` — **sensitive** (D-440) | ✓ | |  |  | |
+| `roles.request` (ask for a job role; an Admin decides; endpoint from 2.2-R6a slice 3, D-441) | | ✓ |  |  | |
 | `audit.read` | ✓ | |  |  | |
 | `leads.read_queue`, `leads.read_assigned` | ✓ | ✓ | ✓ |  | ✓ |
 | `leads.read_team`, `leads.assign`, `leads.reassign` | ✓ | ✓ | ✓ |  | |
@@ -52,9 +53,15 @@ Job roles are **Auth0 roles**, defined in `infra/auth0/tenant/tenant.yaml`. Perm
 | `memberships.read_all`, `memberships.verify` (never one's own registration, D-118) | ✓ | ✓ | ✓ | ✓ | |
 | `leads.report`, `memberships.report` (Sales Performance: leads and memberships per executive, D-137/D-140; SALES_ADMIN from 2.2-R5, D-420) | ✓ | | ✓ |  | |
 
+**Sensitive permissions (2.2-R6a, D-440):** `employees.manage` and `roles.assign`. A role holding one of them (today only ADMIN) is a *sensitive role*: from R6a slice 3, giving it needs a second Admin's approval with step-up OTP (four-eyes, D-224, D-443). The flag lives in the permission catalogue; `infra/auth0/test/catalogue.test.mjs` checks that ADMIN is the only sensitive role.
+
 SALES_ADMIN and MEMBERSHIP exist in Auth0 from 2.2-R5 slice 1; the ERP can give them from slice 2 (an ADMIN with `roles.assign`, D-433). Both may skip the OTP on a known device for 7 days, like MANAGER and SALES_EXECUTIVE (D-435); only ADMIN passes it at every sign-in.
 
 `guests.provision` on `erp-api` is held only by the **access-service machine app**, for its calls to guest-service.
+
+**Assignable-roles table (2.2-R6a, D-222, D-442, D-447).** Who may give which role is data: `role_assignment_rule` in access_db, keyed by the giver's *permission* (ADR-007 §1). Default: `roles.assign` gives Manager, Sales Admin, Membership and Sales Executive, and Administrator only through four-eyes (`PUT …/role` answers 409 `APPROVAL_REQUIRED`; ask with a role request instead); `employees.manage` and `employees.manage_sales` give Sales Executive on create; `roles.request` (MANAGER) asks for Sales Admin, Membership or Sales Executive. A role change still needs `roles.assign`; the table then says which roles. Lowering an Administrator needs no approval (last-Admin and never-yourself guards stay). `RoleAssignmentPolicy` reads the table on every decision; `GET /api/v1/admin/role-rules` shows it.
+
+**Role requests and four-eyes (2.2-R6a slice 3, D-222, D-224, D-443, D-444).** A Manager asks for a role for an employee (`roles.request`); an Admin approves or rejects. Giving ADMIN is always a request, even from an Admin, and **another** Admin approves it (four-eyes). Asking for ADMIN and approving any request need a fresh OTP (D-191). The requester never decides their own request (also a database CHECK). With only one usable Admin a four-eyes request is refused (D-443) — the OWNER approves once that role exists (2.9-P6). One open request per employee; open requests expire after 7 days. Approving applies the change exactly like Change role (Auth0 first, sessions ended, next call refused); if Auth0 is down nothing changes, the request becomes FAILED and can be approved again. Every step is audited against the employee. Endpoints: [api.md](../api.md). The text below describes R5 and is kept for history.
 
 In the ERP (2.2-R5, D-433), an Admin (`employees.manage` + `roles.assign`) can create and give **Sales Executive, Sales Admin and Membership**; a role change stays inside the main department (D-425), otherwise departments and role change together. A Sales Admin (`employees.manage_sales`) creates and manages **Sales Executives only** (403 "You can manage Sales Executives only.") and changes no roles or departments. ADMIN and MANAGER are never given from the ERP until R6 (D-222); the first Admin comes from the bootstrap (§4 step 6).
 
@@ -229,14 +236,14 @@ The status sync job (every 5 minutes, `ACCOUNT_SYNC_INTERVAL`) reads Auth0 and a
 
 | Action | API | What happens |
 |---|---|---|
-| **Deactivate** (reason, step-up) | `PATCH /api/v1/admin/employees/{id}/status {active:false}` | Auth0 `blocked=true` + `erp_status=DISABLED` → all sessions and refresh tokens removed → **gateway blocklist** entry in Redis (6 min, longer than an access token lives), so the very next API call is 401 → DB `DISABLED` + audit. Auth0 first: if Auth0 fails, nothing changes (502, "try again") |
+| **Deactivate** (reason, step-up) | `PATCH /api/v1/admin/employees/{id}/status {active:false}` | Auth0 `blocked=true` + `erp_status=DISABLED` → all sessions and refresh tokens removed → **gateway blocklist** entry in Redis (6 min, longer than an access token lives), so the very next API call is 401 → DB `DISABLED` + audit. If the block fails, nothing changes (502, "try again"). If only ending the sessions is refused, the deactivation still completes (blocked people can't sign in or refresh, and the blocklist stops the last token); the audit records `sessionsEnded: false` and why (D-450) |
 | **Activate** (reason, step-up) | same, `{active:true}` | Auth0 unblocked → status from Auth0 (`ACTIVE`, or back to the invite states) |
 | **Resend invite** | `POST …/{id}/resend-invite` | For `INVITED`, `INVITE_EXPIRED` and `INVITE_EMAIL_FAILED`; a new 72-hour link; at most 3 per hour (counted from the audit log). Whether the older link stops working is open (Q-212) |
 | **Edit** | `PATCH …/{id}` with `version` | Name, mobile, WhatsApp preference, PAN; a stale `version` → 409. A name change is copied to Auth0. Only changed fields are audited (PAN masked) |
-| **Reset OTP** (reason, step-up, not on yourself) | `POST …/{id}/reset-otp` | Lost phone: all authenticators removed in Auth0 and sessions ended; the next sign-in asks to enrol again (D-392) |
-| **Change role** (reason, step-up, `roles.assign`) | `PUT …/{id}/role` | Other job roles removed, the new one added, sessions ended, so the new permissions apply at the next sign-in |
+| **Reset OTP** (reason, step-up, not on yourself) | `POST …/{id}/reset-otp` | Lost phone: sessions ended first, then all authenticators removed in Auth0 (D-448); the next sign-in asks to enrol again (D-392) |
+| **Change role** (reason, step-up, `roles.assign`) | `PUT …/{id}/role` | Sessions ended first, then other job roles removed and the new one added (D-448), so the new permissions apply at the next sign-in. A failure puts the old role back (D-449) |
 | **Retry provisioning** | `POST …/{id}/retry-provisioning` | For `PENDING_PROVISIONING` / `INVITE_EMAIL_FAILED` |
-| **Change departments** (reason, step-up; `roles.assign` if the role changes) | `PUT …/{id}/assignment` | Mover rule (D-226, D-425): the new main department must allow the job role, else the request carries the new role and the old one is removed in Auth0. Auth0 first (role, `erp_scope`), sessions ended, then the rows and audit; the new scope applies at the next sign-in. Not yet linked to Auth0: rows only, the sync job pushes later |
+| **Change departments** (reason, step-up; `roles.assign` if the role changes) | `PUT …/{id}/assignment` | Mover rule (D-226, D-425): the new main department must allow the job role, else the request carries the new role and the old one is removed in Auth0. Auth0 first (sessions ended, then role, then `erp_scope`, D-448; a failure puts the earlier ones back, D-449), then the rows and audit; the new scope applies at the next sign-in. Not yet linked to Auth0: rows only, the sync job pushes later |
 
 **Guards (409):**
 - no self-deactivation and no removing your own ADMIN role (also through a department change);
@@ -249,6 +256,7 @@ The Employees page (Admin; Sales Admin for Sales Executives; Manager read-only) 
 - Under the role, each row shows the employee's **departments**, main one first (2.2-R3).
 - Buttons appear only where they can work: **Edit**, **Departments** (not on disabled rows: main department, extra departments, reason; says when the move changes the role and refuses moves the ERP can't make, D-425), **Resend invite** (invite states), **Retry**, **Reset OTP** (linked and ACTIVE, never on your own row), **Deactivate** / **Activate**.
 - **Add employee**: without `roles.assign`, Sales Executives only with Sales as main department (D-138); with `roles.assign` (Administrator) a **Job role** picker offers Sales Executive, Sales Admin and Membership, and the main department follows the role (Sales, or Membership for the Membership role; D-433). Optional extra departments.
+- **2.2-R6a:** the **Role** button appears wherever the caller can give or ask for another role (assignable-roles table, D-442): with `roles.assign` also Manager, lowering an Administrator to Manager, and Administrator marked *needs a second Administrator* (sent as a four-eyes request); with `roles.request` (Manager) roles marked *needs approval* (sent as a request). Tabs **Role requests** (approve / reject others' requests, cancel your own) and **Permissions** (`roles.assign`, read-only catalogue with sensitive flags and holders). Clicking a name opens the **staff page** (`#employees/staff/<id>`): role, its permissions (`roles.assign`), open request, access history (`audit.read`). Add employee with `roles.assign` also offers Manager (main department Administration). The R5 text below is kept for history.
 - **Role** (`roles.assign`, 2.2-R5): opens *Change role* for a Sales Executive, Sales Admin or Membership employee (never an Administrator or Manager, never your own row). It offers the roles the main department allows (mover rule D-425; Sales → Sales Executive or Sales Admin); to change department and role together, use **Departments**. Reason and step-up OTP; the person's next click is refused until they sign in again (D-434).
 - **Sales Admin** (`employees.manage_sales`, no `employees.manage`): sees Add employee (Sales Executives only) and the row buttons only on Sales Executive rows; no Departments and no Role. The server applies the same rule; any other target answers 403 "You can manage Sales Executives only.", shown as the server says it (a 403 with code `FORBIDDEN` shows the web's own "You don't have permission to do this.").
 - **Sales Performance** is the second tab (D-137).
@@ -285,13 +293,14 @@ idempotency_key
 | F2 | Email already in Auth0 | Our own earlier attempt is adopted; anything else stays pending with the reason | Retry once resolved |
 | F3 | Invite email fails | `INVITE_EMAIL_FAILED`; the Auth0 account stays | Resend |
 | F4 | Link expired (72 h) | Auth0 shows the link is invalid; status `INVITE_EXPIRED` | Resend |
-| F5 | Auth0 refuses or rate-limits a change (403, 429, 5xx, timeout) | Nothing changes, **502** "try again"; access-service logs the reason | Error message; retry |
+| F5 | Auth0 refuses or rate-limits a change (403, 429, 5xx, timeout) | Nothing changes, **502** "try again"; access-service logs the reason. The call that removes access runs first (sessions end before a role, scope or OTP change; Deactivate blocks first), so stopping after any call never leaves more access than before (D-448) | Error message; retry |
 | F6 | Deactivated employee still holds a token | Refused at once by the gateway blocklist; Redis down → staff paths 503 (fail closed) | — |
 | F7 | Auth0 down during sign-in | No new sign-ins; existing tokens work until they expire | Health alert (later) |
 | F8 | Signing key rotated | Services fetch the new JWKS key | — |
 | F9 | Password guessing | Auth0 brute-force block after 10 tries + unlock email; suspicious-IP throttling | Auth0 logs |
 | F10 | Two Admins edit at once | `version` check → 409 | "changed by someone else" |
 | F11 | Management API secret leaked | Rotate it in Auth0; the app has only the scopes in `tenant.yaml` `clientGrants` (no delete user) | Incident runbook (Phase 7) |
+| F12 | An Auth0 call fails after an earlier one in the same action changed something (role, scope) | The earlier changes are put back at once (D-449). If that fails too, or access-service stops halfway, an `identity_repair` row (access_db) is left and the sync job sets Auth0's job role and scope back to access_db within one run (5 min), audited `IDENTITY_REPAIRED`. access_db owns job role and scope; Auth0 owns the blocked flag, which is never pushed | 502 "…being set back automatically. Try again later." |
 
 ## 11. Security notes
 - **Least privilege:** access-service's Management API scopes are only these (`tenant.yaml` `clientGrants`):

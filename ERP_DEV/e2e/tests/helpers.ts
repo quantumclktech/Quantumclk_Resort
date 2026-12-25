@@ -1,6 +1,6 @@
 // Shared steps for the staff E2E tests (2.0-I9a). Auth0 Universal Login pages are found by their roles and labels
 // (D-390 Identifier First; texts from infra/auth0 prompts), not CSS, so a restyle doesn't break them.
-import { expect, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { loadEnv } from "../lib/env.mjs";
 import { msToNextWindow, totp } from "../lib/totp.mjs";
 import { createHash } from "node:crypto";
@@ -13,6 +13,12 @@ export const ADMIN = {
   email: (env.E2E_ADMIN_EMAIL || "e2e.admin@goldenhills.local").toLowerCase(),
   password: env.E2E_ADMIN_PASSWORD as string,
   key: env.E2E_ADMIN_TOTP_SECRET as string,
+};
+/** The second E2E Admin (2.2-R6a, D-445): approves the four-eyes request the first one makes (requester ≠ approver, D-444). */
+export const ADMIN2 = {
+  email: (env.E2E_ADMIN2_EMAIL || "e2e.admin2@goldenhills.local").toLowerCase(),
+  password: env.E2E_ADMIN2_PASSWORD as string,
+  key: env.E2E_ADMIN2_TOTP_SECRET as string,
 };
 const MAILPIT = env.MAILPIT_URL || "http://localhost:8025";
 
@@ -73,17 +79,51 @@ export function linkIn(text: string): string {
   return m[0];
 }
 
-/** A new Sales Executive with unique, valid values (name prefix E2E, D-403). */
-export function newPerson() {
+/** A new test employee with unique, valid values (name prefix E2E, D-403): a Sales Executive, or with "mgr" a Manager (2.2-R6a). */
+export function newPerson(kind: "exec" | "mgr" = "exec") {
   const n = Date.now().toString().slice(-7);
   const letters = (s: string) => s.replace(/\d/g, (d) => "ABCDEFGHIJ"[+d]);
   return {
     firstName: "E2E",
-    lastName: `Exec ${letters(n.slice(-4))}`,
-    email: `e2e.exec.${n}@goldenhills.local`,
-    username: `e2e.exec.${n}`,
+    lastName: `${kind === "mgr" ? "Mgr" : "Exec"} ${letters(n.slice(-4))}`,
+    email: `e2e.${kind}.${n}@goldenhills.local`,
+    username: `e2e.${kind}.${n}`,
     mobile: `+9198${n}0`.slice(0, 13),
     pan: `ABC${"P"}${letters(n.slice(-1))}${n.slice(-4)}Z`,
     password: `E2e-${n}-${Math.random().toString(36).slice(2, 10)}!Aa`,
   };
+}
+
+/** Answers the ERP's reason prompt (window.prompt) once. */
+export function answerPrompt(page: Page, reason: string) {
+  page.once("dialog", (d) => void d.accept(reason));
+}
+
+/**
+ * On Auth0's "Protect your account" page: shows the setup key, reads it, enters the first code, then confirms the
+ * one-time recovery code page ("Almost There!", 2.0 §2A: recovery codes are shown once). Neither value is logged.
+ */
+export async function enrolAuthenticator(page: Page): Promise<string> {
+  await expect(page.getByRole("heading", { name: "Protect your account" })).toBeVisible();
+  await page.getByRole("button", { name: "Trouble Scanning?" }).click();
+  const key = (await page.getByText(/^[A-Z2-7]{16,}$/).first().textContent())!.trim();
+  await page.getByRole("textbox", { name: "Enter your one-time code" }).fill(await freshCode(key));
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Almost There!" })).toBeVisible();
+  await page.getByText("I have safely recorded this code").click();   // the styled label covers the checkbox
+  await expect(page.getByRole("checkbox", { name: "I have safely recorded this code" })).toBeChecked();
+  await page.getByRole("button", { name: "Continue" }).click();
+  return key;
+}
+
+/** The invite link sets the password (Auth0 "Set your password" page) in the person's own browser context. */
+export async function setPasswordFromInvite(ctx: BrowserContext, link: string, password: string): Promise<Page> {
+  const page = await ctx.newPage();
+  await page.goto(link);
+  await expect(page.getByRole("heading", { name: "Set your password" })).toBeVisible();
+  await page.getByRole("textbox", { name: "New password", exact: true }).fill(password);
+  await page.getByRole("textbox", { name: "Re-enter new password" }).fill(password);
+  await page.getByRole("button", { name: "Reset password" }).click();
+  await expect(page.getByRole("heading", { name: "Password Changed!" })).toBeVisible();
+  return page;
 }

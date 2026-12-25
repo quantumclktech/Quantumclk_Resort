@@ -18,7 +18,8 @@ class PermissionCatalogTest {
             "leads.read_queue", "leads.read_team", "leads.reassign", "leads.report", "memberships.read_all", "memberships.read_own",
             "memberships.register", "memberships.report", "memberships.verify", "roles.assign");
     static final List<String> MANAGER = List.of("employees.read", "leads.assign", "leads.claim", "leads.read_assigned", "leads.read_queue",
-            "leads.read_team", "leads.reassign", "memberships.read_all", "memberships.read_own", "memberships.register", "memberships.verify");
+            "leads.read_team", "leads.reassign", "memberships.read_all", "memberships.read_own", "memberships.register", "memberships.verify",
+            "roles.request");   // roles.request added in 2.2-R6a (D-441)
     static final List<String> SALES_EXECUTIVE = List.of("leads.claim", "leads.read_assigned", "leads.read_queue", "memberships.read_own",
             "memberships.register");
     /** Added in 2.2-R5 (D-431, D-432). */
@@ -30,8 +31,8 @@ class PermissionCatalogTest {
     final PermissionCatalog catalog = PermissionCatalog.load();
 
     @Test
-    void theRealFileLoadsWithTodaysEighteenPermissions() {   // 17 + employees.manage_sales (2.2-R5)
-        assertThat(catalog.all()).hasSize(18);
+    void theRealFileLoadsWithTodaysNineteenPermissions() {   // 17 + employees.manage_sales (2.2-R5) + roles.request (2.2-R6a)
+        assertThat(catalog.all()).hasSize(19);
         assertThat(catalog.find("employees.manage")).get().satisfies(p -> {
             assertThat(p.status()).isEqualTo(Status.ENFORCED);
             assertThat(p.services()).containsExactly("access-service");
@@ -51,6 +52,22 @@ class PermissionCatalogTest {
                 assertThat(p.plannedIn()).as(code).isNotBlank();
             });
         }
+    }
+
+    @Test
+    void roleAndEmployeeManagementAreTheSensitivePermissions() {   // 2.2-R6a, D-440
+        assertThat(catalog.all().stream().filter(PermissionCatalog.Permission::sensitive).map(PermissionCatalog.Permission::code))
+                .containsExactlyInAnyOrder("employees.manage", "roles.assign");
+    }
+
+    @Test
+    void roleRequestsAreEnforcedByAccessService() {   // 2.2-R6a, D-441: endpoints from slice 3
+        assertThat(catalog.find("roles.request")).get().satisfies(p -> {
+            assertThat(p.status()).isEqualTo(Status.ENFORCED);
+            assertThat(p.services()).containsExactly("access-service");
+            assertThat(p.module()).isEqualTo("roles");
+            assertThat(p.sensitive()).isFalse();
+        });
     }
 
     @Test

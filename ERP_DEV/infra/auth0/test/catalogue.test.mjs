@@ -50,6 +50,25 @@ test("the machine-only permission is granted to a machine client, not a role", (
   for (const c of machineOnly) assert.ok(grants.includes(c), `${c} has no client grant on erp-api`);
 });
 
+test("role-bundles.json in erp-security equals the role bundles in tenant.yaml (2.2-R6a, D-446)", () => {
+  const shipped = JSON.parse(readFileSync(
+    join(here, "..", "..", "..", "services", "erp-security", "src", "main", "resources", "erp", "role-bundles.json"), "utf8"));
+  const fromFile = Object.fromEntries(shipped.roles.map((r) => [r.name, [...r.permissions].sort()]));
+  const fromTenant = Object.fromEntries((tenant.roles ?? []).map((r) => [r.name,
+    (r.permissions ?? []).filter((p) => p.resource_server_identifier === "erp-api").map((p) => p.permission_name).sort()]));
+  assert.deepEqual(fromFile, fromTenant);
+  assert.deepEqual(shipped.roles.map((r) => r.name), (tenant.roles ?? []).map((r) => r.name), "same order as tenant.yaml");
+});
+
+test("sensitive permissions are roles.assign and employees.manage; the only sensitive role is ADMIN (2.2-R6a, D-440)", () => {
+  const sensitive = catalogue.permissions.filter((p) => p.sensitive).map((p) => p.code).sort();
+  assert.deepEqual(sensitive, ["employees.manage", "roles.assign"]);
+  const sensitiveRoles = (tenant.roles ?? [])
+    .filter((r) => (r.permissions ?? []).some((p) => sensitive.includes(p.permission_name)))
+    .map((r) => r.name).sort();
+  assert.deepEqual(sensitiveRoles, ["ADMIN"]);
+});
+
 test("finds each kind of mismatch", () => {
   const cat = { permissions: [{ code: "a.read" }, { code: "m.call", machineOnly: true }] };
   const role = (name, ...perms) => ({ name, permissions: perms.map((p) => ({ permission_name: p, resource_server_identifier: "erp-api" })) });

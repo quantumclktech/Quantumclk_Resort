@@ -117,6 +117,8 @@ Each role gets permissions only as the unit in brackets builds them. Names follo
 | Sensitive grant | ADMIN | another ADMIN; single ADMIN → OWNER | — | D-224 |
 | Any delete / archive | — | — | ADMIN only | SRS §11.1 |
 
+Note (2026-12-24, 2.2-R6a, D-443): until the OWNER role exists (2.9-P6, CR-002), a sensitive grant with only one usable ADMIN is **refused**, not sent to an owner contact. The server refuses the four-eyes request (409 `NO_SECOND_ADMIN`), so a second ADMIN must exist first. Built for the ADMIN role in R6a: `role_request` kind FOUR_EYES, step-up OTP to ask and to approve, requester ≠ approver (D-444).
+
 ### 7. Token size
 
 Measured on 2026-12-15 from `tenant.yaml`: today's largest permission list (ADMIN, 13) is 258 bytes of JSON. If one role held **all 129** names in the catalogue it would be 2,798 bytes (about 3.7 KB once base64url-encoded in the JWT). The default request-header limit is 8 KB in Spring Boot (Netty and Tomcat) and in Caddy, so even the worst case fits. R2 measures a real access token per role and fails a test if any role's token is over 6 KB. If that ever happens, the fallback is module-level permissions plus a lookup (2.2 plan §2).

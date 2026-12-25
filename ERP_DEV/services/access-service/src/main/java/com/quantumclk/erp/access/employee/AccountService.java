@@ -3,6 +3,7 @@ package com.quantumclk.erp.access.employee;
 import com.quantumclk.erp.access.employee.AuditLog.Actor;
 import com.quantumclk.erp.access.identity.Blocklist;
 import com.quantumclk.erp.access.identity.IdentityAdmin;
+import com.quantumclk.erp.access.identity.IdentitySteps;
 import com.quantumclk.erp.access.identity.InviteMailer;
 import com.quantumclk.erp.access.identity.PermissionChanges;
 import com.quantumclk.erp.access.membership.IdentityNumbers;
@@ -29,6 +30,7 @@ import java.util.UUID;
 public class AccountService {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AccountService.class);
+    private final IdentityRepairs repairs;
 
     static final int RESEND_LIMIT_PER_HOUR = 3;
     private static final List<String> JOB_ROLES = Arrays.stream(JobRole.values()).map(Enum::name).toList();
@@ -49,7 +51,9 @@ public class AccountService {
     }
 
     AccountService(EmployeeRepository employees, IdentityAdmin identity, InviteMailer invites, Blocklist blocklist,
-                   PermissionChanges permChanges, AuditLog audit, TransactionTemplate tx, JdbcTemplate jdbc, IdentityNumbers ids) {
+                   PermissionChanges permChanges, AuditLog audit, TransactionTemplate tx, JdbcTemplate jdbc, IdentityNumbers ids,
+                   IdentityRepairs repairs) {
+        this.repairs = repairs;
         this.permChanges = permChanges;
         this.ids = ids;
         this.employees = employees;
@@ -71,9 +75,20 @@ public class AccountService {
                 if (e.getId().equals(actor.id())) throw conflict("You can't deactivate your own account.");
                 if ("ADMIN".equals(e.getJobRole()) && otherUsableAdmins(e.getId()) == 0)
                     throw conflict("This is the last active administrator; add another one first.");
-                upstream(() -> { identity.setEnabled(kc, false); identity.logout(kc); });
+                // Block first (D-448): a blocked person can't sign in or refresh a token. If ending the sessions is then
+                // refused, the deactivation still completes and the audit says so (D-450): the blocklist below stops the
+                // last access token, so nothing is left that works.
+                upstream(() -> identity.setEnabled(kc, false));
+                String notEnded = null;
+                try {
+                    identity.logout(kc);
+                } catch (IdentityAdmin.Unavailable ex) {
+                    log.warn("Deactivated, but the identity system refused to end the sessions: {} ({})", ex.getMessage(),
+                            ex.getCause() == null ? "no cause" : ex.getCause().getMessage());
+                    notEnded = "sessions not ended: " + ex.getMessage();
+                }
                 blocklist.add(kc); // the last access token stops working at once (D-370)
-                return change(e, "DISABLED", reason, "EMPLOYEE_DEACTIVATED", actor);
+                return change(e, "DISABLED", reason, "EMPLOYEE_DEACTIVATED", actor, notEnded);
             }
             upstream(() -> identity.setEnabled(kc, true));
             String next = upstream(() -> identity.getUser(kc))
@@ -160,7 +175,11 @@ public class AccountService {
             Employee e = locked(id);
             String kc = linked(e);
             if (e.getId().equals(actor.id())) throw conflict("You can't reset your own OTP; ask another administrator.");
-            upstream(() -> { identity.resetMfa(kc); identity.logout(kc); });
+            // Sessions end first (D-448): if removing the factors is then refused, only a sign-out happened.
+            upstream(() -> IdentitySteps.run(s2 -> {
+                s2.call(() -> identity.logout(kc));
+                s2.call(() -> identity.resetMfa(kc));
+            }));
             permChanges.mark(kc);   // the last token stops at its next call (D-434)
             audit.record(actor, "EMPLOYEE_OTP_RESET", id, null, null, reason, true);
             return EmployeeView.of(e);
@@ -178,10 +197,13 @@ public class AccountService {
                 if (e.getId().equals(actor.id())) throw conflict("You can't remove your own administrator role.");
                 if (otherUsableAdmins(e.getId()) == 0) throw conflict("This is the last active administrator; add another one first.");
             }
-            upstream(() -> {
-                identity.replaceJobRole(kc, role.name(), JOB_ROLES);
-                identity.logout(kc);
-            });
+            // Sessions end first, then the role changes; a failure puts the old role back (D-448, D-449, Q-219).
+            // A repair record covers a failed undo or a crash: the sync job then sets Auth0 back from access_db (D-449).
+            String old = e.getJobRole();
+            upstream(() -> repairs.around(id, "role change " + old + " to " + role.name(), s2 -> {
+                s2.call(() -> identity.logout(kc));
+                s2.change(() -> identity.replaceJobRole(kc, role.name(), JOB_ROLES), () -> identity.replaceJobRole(kc, old, JOB_ROLES));
+            }));
             permChanges.mark(kc);   // the old token is refused at its next call; the new role comes with the next sign-in (D-434)
             String before = e.getJobRole();
             e.setJobRole(role.name(), actor.idOrNil(), Instant.now());
@@ -213,10 +235,17 @@ public class AccountService {
     }
 
     private EmployeeView change(Employee e, String status, String reason, String action, Actor actor) {
+        return change(e, status, reason, action, actor, null);
+    }
+
+    /** {@code sessionsNotEnded}: why Auth0 kept the sessions, recorded in the audit (D-450); null when they ended. */
+    private EmployeeView change(Employee e, String status, String reason, String action, Actor actor, String sessionsNotEnded) {
         String before = e.getStatus();
         e.setStatus(status, reason, actor.idOrNil(), Instant.now());
         employees.save(e);
-        audit.record(actor, action, e.getId(), Map.of("status", before), Map.of("status", status), reason, true);
+        Map<String, Object> after = sessionsNotEnded == null ? Map.of("status", status)
+                : Map.of("status", status, "sessionsEnded", false, "note", sessionsNotEnded);
+        audit.record(actor, action, e.getId(), Map.of("status", before), after, reason, true);
         return EmployeeView.of(e);
     }
 
@@ -240,6 +269,9 @@ public class AccountService {
             // Logged with Auth0's HTTP status (e.g. 429 rate limit, 403 missing grant) so a "try again" can be explained.
             log.warn("Identity system call failed for an admin action: {} ({})", e.getMessage(),
                     e.getCause() == null ? "no cause" : e.getCause().getMessage());
+            if (e instanceof IdentitySteps.Failed f && !f.undone())
+                throw new ApiException(HttpStatus.BAD_GATEWAY, "UPSTREAM_FAILED", "The identity system is unavailable. Nothing was "
+                        + "changed in the ERP; the sign-in system is being set back automatically. Try again later.");
             throw new ApiException(HttpStatus.BAD_GATEWAY, "UPSTREAM_FAILED", "The identity system is unavailable; nothing was changed. Try again.");
         }
     }

@@ -171,6 +171,9 @@ function Console({ me, onSignOut, request }: { me: Me; onSignOut: () => void; re
   // 2.2-R5 (D-433): a Sales Admin manages Sales Executives only; an Administrator gives the three ERP roles.
   const canManageSales = usePermission("employees.manage_sales");
   const canAssignRoles = usePermission("roles.assign");
+  // 2.2-R6a: a Manager asks for roles (D-441); an audit reader sees a staff member's access history.
+  const canRequestRoles = usePermission("roles.request");
+  const canReadAudit = usePermission("audit.read");
   const canRegisterMembers = usePermission("memberships.register");
   // Sales Performance (D-137) follows the permission, never the role name (ADR-007, D-420).
   const isSalesAdmin = usePermission("leads.report");
@@ -298,6 +301,7 @@ function Console({ me, onSignOut, request }: { me: Me; onSignOut: () => void; re
             <p role="alert" className="erp-notice">Your sign-in works, but your ERP employee record is not set up yet. Ask an administrator.</p>
           ) : current === "employees" && request ? (
             <Employees request={request} canManage={canManageEmployees} canManageSales={canManageSales} canAssignRoles={canAssignRoles}
+                       canRequestRoles={canRequestRoles} canReadAudit={canReadAudit}
                        showPerformance={isSalesAdmin}
                        selfId={me.employee?.id} />
           ) : current === "memberships" && request ? (

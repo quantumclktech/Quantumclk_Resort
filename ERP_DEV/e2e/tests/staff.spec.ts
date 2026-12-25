@@ -2,7 +2,7 @@
 // SECURITY-TESTS.md). One story, in order: the E2E Admin signs in, adds a Sales Executive, the new person sets a
 // password from the invite email and enrols an authenticator, the Admin resets their OTP, then deactivates them.
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { ADMIN, authEmailAndPassword, freshCode, latestMail, linkIn, newPerson, staffSignIn } from "./helpers";
+import { ADMIN, answerPrompt, authEmailAndPassword, enrolAuthenticator, latestMail, linkIn, newPerson, staffSignIn } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -20,28 +20,6 @@ test.beforeAll(async ({ browser }) => {
 });
 
 const row = (email: string) => admin.getByRole("row").filter({ hasText: email });
-
-/** Answers the ERP's reason prompt (window.prompt) once. */
-function answerPrompt(page: Page, reason: string) {
-  page.once("dialog", (d) => void d.accept(reason));
-}
-
-/**
- * On Auth0's "Protect your account" page: shows the setup key, reads it, enters the first code, then confirms the
- * one-time recovery code page ("Almost There!", 2.0 §2A: recovery codes are shown once). Neither value is logged.
- */
-async function enrolAuthenticator(page: Page): Promise<string> {
-  await expect(page.getByRole("heading", { name: "Protect your account" })).toBeVisible();
-  await page.getByRole("button", { name: "Trouble Scanning?" }).click();
-  const key = (await page.getByText(/^[A-Z2-7]{16,}$/).first().textContent())!.trim();
-  await page.getByRole("textbox", { name: "Enter your one-time code" }).fill(await freshCode(key));
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "Almost There!" })).toBeVisible();
-  await page.getByText("I have safely recorded this code").click();   // the styled label covers the checkbox
-  await expect(page.getByRole("checkbox", { name: "I have safely recorded this code" })).toBeChecked();
-  await page.getByRole("button", { name: "Continue" }).click();
-  return key;
-}
 
 async function waitForStatus(email: string, status: RegExp) {
   await expect(async () => {
