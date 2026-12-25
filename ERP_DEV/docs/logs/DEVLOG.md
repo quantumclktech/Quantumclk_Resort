@@ -1330,3 +1330,7 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
   - Green: infra/auth0 75/75; erp-security 29/29; erp-security-test 15/15; access-service 274/274; guest-service 36/36; lead-service 41/41; api-gateway 36/36; web 138/138.
   - Docs: AUTHENTICATION §3 permission table, SECURITY-TESTS row, infra/auth0 README (20 permissions), DAY-ONE counts.
   - Not done: Auth0 deploy + drift (needs approval; expected to stop at attackProtection, Q-217).
+- 2026-12-25T18:05:36+05:30: Ashish: "yes commit slice 1 and run the deploy and drift" → slice 1 committed as d57d972 (not pushed).
+  - `npm run deploy` on goldenhills-dev: erp-api and guest-api, the clients, the guardian factors and guardian settings were updated; then it stopped at attackProtection with 400 "Please upgrade your subscription to enforce breached password detection" (Q-217, same as R6a slice 1). The roles stage didn't run.
+  - `npm run drift` (exit 1) found two differences, both roles: ADMIN lacks `grants.manage` (new) and MANAGER lacks `roles.request` (left over from R6a). No API-permission drift, so `grants.manage` now exists on erp-api.
+  - Effect: none for now. `grants.manage` is RESERVED and nothing checks it until slice 2; the slice 5 live check needs the ADMIN role updated after Q-217 is settled. No workaround tried.
