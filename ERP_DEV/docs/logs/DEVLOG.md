@@ -1318,3 +1318,15 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
   - Steps: slice 1 starts with a spike on goldenhills-dev (on approval) to prove the user-permissions API still works on the current plan (Q-217).
   - 7 open points for Ashish. Waiting for approval.
 - 2026-12-25T17:40:30+05:30: Ashish: "yes approve as proposed, commit the plan and start slice 1" → 2.2-R6b plan Approved; D-453…D-456 recorded. Plan and logs committed on feature/2.0-auth0 (not pushed), then branch feature/2.2-R6b-temporary-grants created from it. Slice 1 starts with the Auth0 user-permissions spike.
+- 2026-12-25T17:41:07+05:30: R6b slice 1 spike (approved): one-off script in the session scratchpad (not in the repo) using access-service's Management API client on goldenhills-dev against the blocked test account e2e.exec.5739482. Token 200 with the existing scopes (no new grant needed). GET /users/{id}/permissions 200 (5 ROLE permissions); POST /users/{id}/permissions memberships.read_all on erp-api → 201, shown as DIRECT; DELETE → 204; afterwards only the 5 ROLE permissions, nothing left behind. User-level permissions work on the current plan despite Q-217. Not proven: a direct permission in the user's access token claim (Auth0 RBAC documents that direct and role permissions both go in); checked in the slice 5 E2E/live check.
+- 2026-12-25T17:49:22+05:30: R6b slice 1 (catalogue part): `grants.manage` added (D-453).
+  - Tests first, red run recorded: infra/auth0 3 of 75 failed (roles.test SALES_ADMIN set, new "grants.manage belongs to ADMIN only", catalogue.test sensitive set); erp-security 5 of 29 failed (count 20, sensitive set, new grantsManageIsReservedUntilTheGrantEndpointsExist, RoleBundlesTest bundles and holders). MeModulesTest's ADMIN list updated (its menu result is unchanged).
+  - Changes:
+    - tenant.yaml: erp-api scope and ADMIN role.
+    - role-bundles.json: ADMIN.
+    - permission-catalog.json: grants.manage, module `grants`, control CONFIGURE, sensitive, RESERVED, plannedIn "2.2-R6b slice 2".
+  - Correction to the plan: the module is `grants`, not `roles`; the catalogue requires the module to equal the code's prefix (first green run failed with "module roles is not the code's prefix").
+  - access-service PermissionsEndpointTest had a hard-coded 18 staff permissions → 19, plus grants.manage sensitive and held by ADMIN (updated after its failure, not red-first).
+  - Green: infra/auth0 75/75; erp-security 29/29; erp-security-test 15/15; access-service 274/274; guest-service 36/36; lead-service 41/41; api-gateway 36/36; web 138/138.
+  - Docs: AUTHENTICATION §3 permission table, SECURITY-TESTS row, infra/auth0 README (20 permissions), DAY-ONE counts.
+  - Not done: Auth0 deploy + drift (needs approval; expected to stop at attackProtection, Q-217).

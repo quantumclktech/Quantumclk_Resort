@@ -15,7 +15,7 @@ class MeModulesTest {
     static final List<String> ADMIN = List.of("audit.read", "employees.manage", "employees.read", "leads.assign",
             "leads.read_assigned", "leads.read_queue", "leads.read_team", "leads.reassign", "leads.report",
             "memberships.read_all", "memberships.read_own", "memberships.register", "memberships.report",
-            "memberships.verify", "roles.assign");
+            "memberships.verify", "roles.assign", "grants.manage");   // grants.manage: 2.2-R6b (D-453)
     static final List<String> MANAGER = List.of("employees.read", "leads.assign", "leads.claim", "leads.read_assigned",
             "leads.read_queue", "leads.read_team", "leads.reassign", "memberships.read_all", "memberships.read_own",
             "memberships.register", "memberships.verify", "roles.request");   // roles.request: 2.2-R6a (D-441)

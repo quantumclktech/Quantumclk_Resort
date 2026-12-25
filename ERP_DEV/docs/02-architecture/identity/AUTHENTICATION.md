@@ -45,6 +45,7 @@ Job roles are **Auth0 roles**, defined in `infra/auth0/tenant/tenant.yaml`. Perm
 | `employees.manage_sales` (the same actions, **Sales Executives only**; 2.2-R5, D-433) | | | ✓ | | |
 | `roles.assign` — **sensitive** (D-440) | ✓ | |  |  | |
 | `roles.request` (ask for a job role; an Admin decides; endpoint from 2.2-R6a slice 3, D-441) | | ✓ |  |  | |
+| `grants.manage` (give, approve, reject, revoke temporary per-person permissions; endpoints from 2.2-R6b slice 2, RESERVED until then) — **sensitive** (D-453) | ✓ | |  |  | |
 | `audit.read` | ✓ | |  |  | |
 | `leads.read_queue`, `leads.read_assigned` | ✓ | ✓ | ✓ |  | ✓ |
 | `leads.read_team`, `leads.assign`, `leads.reassign` | ✓ | ✓ | ✓ |  | |

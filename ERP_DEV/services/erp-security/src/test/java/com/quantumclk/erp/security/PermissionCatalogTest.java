@@ -16,7 +16,8 @@ class PermissionCatalogTest {
     /** The real role bundles in infra/auth0/tenant/tenant.yaml (2026-12-17). */
     static final List<String> ADMIN = List.of("audit.read", "employees.manage", "employees.read", "leads.assign", "leads.read_assigned",
             "leads.read_queue", "leads.read_team", "leads.reassign", "leads.report", "memberships.read_all", "memberships.read_own",
-            "memberships.register", "memberships.report", "memberships.verify", "roles.assign");
+            "memberships.register", "memberships.report", "memberships.verify", "roles.assign",
+            "grants.manage");   // grants.manage added in 2.2-R6b (D-453)
     static final List<String> MANAGER = List.of("employees.read", "leads.assign", "leads.claim", "leads.read_assigned", "leads.read_queue",
             "leads.read_team", "leads.reassign", "memberships.read_all", "memberships.read_own", "memberships.register", "memberships.verify",
             "roles.request");   // roles.request added in 2.2-R6a (D-441)
@@ -31,8 +32,8 @@ class PermissionCatalogTest {
     final PermissionCatalog catalog = PermissionCatalog.load();
 
     @Test
-    void theRealFileLoadsWithTodaysNineteenPermissions() {   // 17 + employees.manage_sales (2.2-R5) + roles.request (2.2-R6a)
-        assertThat(catalog.all()).hasSize(19);
+    void theRealFileLoadsWithTodaysTwentyPermissions() {   // 17 + employees.manage_sales (2.2-R5) + roles.request (2.2-R6a) + grants.manage (2.2-R6b)
+        assertThat(catalog.all()).hasSize(20);
         assertThat(catalog.find("employees.manage")).get().satisfies(p -> {
             assertThat(p.status()).isEqualTo(Status.ENFORCED);
             assertThat(p.services()).containsExactly("access-service");
@@ -55,9 +56,21 @@ class PermissionCatalogTest {
     }
 
     @Test
-    void roleAndEmployeeManagementAreTheSensitivePermissions() {   // 2.2-R6a, D-440
+    void roleEmployeeAndGrantManagementAreTheSensitivePermissions() {   // 2.2-R6a D-440; grants.manage 2.2-R6b D-453
         assertThat(catalog.all().stream().filter(PermissionCatalog.Permission::sensitive).map(PermissionCatalog.Permission::code))
-                .containsExactlyInAnyOrder("employees.manage", "roles.assign");
+                .containsExactlyInAnyOrder("employees.manage", "roles.assign", "grants.manage");
+    }
+
+    @Test
+    void grantsManageIsReservedUntilTheGrantEndpointsExist() {   // 2.2-R6b slice 1, D-453: ENFORCED from slice 2
+        assertThat(catalog.find("grants.manage")).get().satisfies(p -> {
+            assertThat(p.status()).isEqualTo(Status.RESERVED);
+            assertThat(p.plannedIn()).contains("2.2-R6b");
+            assertThat(p.services()).containsExactly("access-service");
+            assertThat(p.module()).isEqualTo("grants");
+            assertThat(p.control()).isEqualTo(PermissionCatalog.Control.CONFIGURE);
+            assertThat(p.sensitive()).isTrue();
+        });
     }
 
     @Test

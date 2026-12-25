@@ -37,6 +37,7 @@ class RoleBundlesTest {
     @Test
     void holdersListsTheRolesThatBundleAPermission() {   // for the Permissions screen (plan §3.5)
         assertThat(bundles.holders("roles.request")).containsExactly("MANAGER");
+        assertThat(bundles.holders("grants.manage")).containsExactly("ADMIN");   // 2.2-R6b, D-453
         assertThat(bundles.holders("memberships.verify")).containsExactly("ADMIN", "MANAGER", "SALES_ADMIN", "MEMBERSHIP");
         assertThat(bundles.holders("guests.provision")).isEmpty();   // machine-only
     }

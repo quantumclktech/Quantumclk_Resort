@@ -2,7 +2,7 @@
   "about": "Role → permission bundles on erp-api, copied from infra/auth0/tenant/tenant.yaml (2.2-R6a, D-446). Auth0 holds the real bundles; this copy lets services tell sensitive roles (four-eyes, D-440) and show who holds what (Permissions screen). infra/auth0 test/catalogue.test.mjs fails if it differs from tenant.yaml, so change both in one PR.",
   "roles": [
     { "name": "ADMIN",
-      "permissions": ["audit.read", "employees.manage", "employees.read", "leads.assign", "leads.read_assigned", "leads.read_queue", "leads.read_team", "leads.reassign", "leads.report", "memberships.read_all", "memberships.read_own", "memberships.register", "memberships.report", "memberships.verify", "roles.assign"] },
+      "permissions": ["audit.read", "employees.manage", "employees.read", "leads.assign", "leads.read_assigned", "leads.read_queue", "leads.read_team", "leads.reassign", "leads.report", "memberships.read_all", "memberships.read_own", "memberships.register", "memberships.report", "memberships.verify", "roles.assign", "grants.manage"] },
     { "name": "MANAGER",
       "permissions": ["employees.read", "leads.assign", "leads.claim", "leads.read_assigned", "leads.read_queue", "leads.read_team", "leads.reassign", "memberships.read_all", "memberships.read_own", "memberships.register", "memberships.verify", "roles.request"] },
     { "name": "SALES_ADMIN",

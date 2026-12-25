@@ -60,9 +60,9 @@ test("role-bundles.json in erp-security equals the role bundles in tenant.yaml (
   assert.deepEqual(shipped.roles.map((r) => r.name), (tenant.roles ?? []).map((r) => r.name), "same order as tenant.yaml");
 });
 
-test("sensitive permissions are roles.assign and employees.manage; the only sensitive role is ADMIN (2.2-R6a, D-440)", () => {
+test("sensitive permissions are roles.assign, employees.manage and grants.manage; the only sensitive role is ADMIN (2.2-R6a D-440, 2.2-R6b D-453)", () => {
   const sensitive = catalogue.permissions.filter((p) => p.sensitive).map((p) => p.code).sort();
-  assert.deepEqual(sensitive, ["employees.manage", "roles.assign"]);
+  assert.deepEqual(sensitive, ["employees.manage", "grants.manage", "roles.assign"]);
   const sensitiveRoles = (tenant.roles ?? [])
     .filter((r) => (r.permissions ?? []).some((p) => sensitive.includes(p.permission_name)))
     .map((r) => r.name).sort();
