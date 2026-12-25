@@ -1300,3 +1300,12 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
 - 2026-12-25T17:10:40+05:30: Ashish: "push the branch and open the PR into feature/2.0-auth0" → base checked first (origin/feature/2.0-auth0 not ahead of us; no other open PRs into it; no secret files in the change). Pushed feature/2.2-R6-access-governance (13 commits, 66b0854…ad1e90c, new remote branch). Opened PR #35 into feature/2.0-auth0: https://github.com/quantumclktech/Quantumclk_Resort/pull/35. The description lists the partial slice 1 Auth0 deploy, the E2E result (5 passed, 2 failed on Q-218), and the open items Q-217/Q-218, drift secrets and Ashish's live check. Not merged.
 - 2026-12-25T17:12:07+05:30: CI on PR #35: every job passed in both runs (auth0-config, landing-page, secret-scan, access-service, api-gateway, erp-security, guest-service, web; lead-service in the pull_request run) except lead-service in the push run (51779267688). It failed after 5 s: "wget: Failed to fetch …apache-maven-3.10.0-bin.zip", a download failure on the runner before any build, not a code problem. Not re-run yet.
 - 2026-12-25T17:15:28+05:30: Ashish: "yes re-run the lead-service job and push the logs" → `gh run rerun 51779267688 --failed`: lead-service passed, run 51779267688 succeeded. Logs committed as 888ca7a and pushed to the PR branch. CI on PR #35 at 888ca7a: all 18 checks pass (9 jobs × push and pull_request runs). PR not merged; waiting for Ashish's live check.
+- 2026-12-25T17:27:34+05:30: DEVLOG line committed as 3a6289b and pushed; CI on #35 18/18 pass. Ashish: "stop the services you started and merge the pr".
+  - Merge: PR #35 merged into feature/2.0-auth0 as 5dad347 (merge commit "Merge #35: …", same style as #34). It was mergeable and clean, with all checks green. Ashish chose to merge before his R6a live check (plan §10), so that check is still to do on the integration branch. The remote branch feature/2.2-R6-access-governance was kept (not deleted). The local checkout is now feature/2.0-auth0, fast-forwarded to 5dad347.
+  - Stopped what I started:
+    - access-service (390898 and its Maven parent 389660);
+    - api-gateway (71234, parent 68637);
+    - the web dev server (vite 72227, `npm run dev` 71991).
+    - Ports 8091, 8082 and 5173 are free.
+    - Docker containers postgres, redis, mailpit and proxy stopped with `docker compose stop`, not removed; volume golden-hills-erp_pgdata kept, with the dev access_db at V11.
+    - Nothing else touched.
