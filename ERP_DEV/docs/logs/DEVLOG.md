@@ -1309,3 +1309,12 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
     - Ports 8091, 8082 and 5173 are free.
     - Docker containers postgres, redis, mailpit and proxy stopped with `docker compose stop`, not removed; volume golden-hills-erp_pgdata kept, with the dev access_db at V11.
     - Nothing else touched.
+- 2026-12-25T17:37:14+05:30: Ashish: "write the 2.2-R6b plan" → plan drafted at docs/03-phases/phase-2/2.2-R6b-temporary-grants-PLAN.md (Status: Draft; docs only, no code, no branch, nothing committed).
+  - Read for it: the R6 plan §1–3, D-148, D-223, D-224, D-416, D-434, D-440, D-443, D-444, D-448…D-452, Q-055/Q-056, 2.2-rbac plan §4/§6, ADR-007 §4–5, SOW §22/§25.2 extract, the catalogue, and access-service's client grants.
+  - Design:
+    - `temporary_grant` in access_db V12 is the source; Auth0 user-level permissions are the copy.
+    - New `grants.manage` (ADMIN, sensitive); sensitive grants need four-eyes; max 7 days as config (Q-056 placeholder).
+    - An expiry job every minute; removal from Auth0 first on revoke or expiry, then the marker, then logout best effort; the repair job extended to user-level permissions.
+  - Steps: slice 1 starts with a spike on goldenhills-dev (on approval) to prove the user-permissions API still works on the current plan (Q-217).
+  - 7 open points for Ashish. Waiting for approval.
+- 2026-12-25T17:40:30+05:30: Ashish: "yes approve as proposed, commit the plan and start slice 1" → 2.2-R6b plan Approved; D-453…D-456 recorded. Plan and logs committed on feature/2.0-auth0 (not pushed), then branch feature/2.2-R6b-temporary-grants created from it. Slice 1 starts with the Auth0 user-permissions spike.
