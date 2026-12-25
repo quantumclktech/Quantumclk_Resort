@@ -245,8 +245,8 @@ class AccountManagementTest extends IdentityStack {
         IDP.signIn(sub);
         jobs.sync();   // ACTIVE: only a signed-in employee has an OTP app enrolled
         resetOtp(id, ADMIN_TOKEN, "{\"reason\":\"Lost phone\"}").andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
-        // After create's scope push (2.2-R3): factors removed, then sessions ended.
-        assertThat(IDP.calls.stream().filter(c -> c.endsWith(sub)).toList()).containsExactly("setScope:" + sub, "resetMfa:" + sub, "logout:" + sub);
+        // After create's scope push (2.2-R3): sessions ended first, then factors removed (D-448: the protective call first).
+        assertThat(IDP.calls.stream().filter(c -> c.endsWith(sub)).toList()).containsExactly("setScope:" + sub, "logout:" + sub, "resetMfa:" + sub);
         var audit = jdbc.queryForMap("SELECT reason, outcome FROM audit_event WHERE entity_id = ?::uuid AND action = 'EMPLOYEE_OTP_RESET'", id);
         assertThat(audit).containsEntry("reason", "Lost phone").containsEntry("outcome", "SUCCESS");
         mvc.perform(get("/api/v1/admin/employees/" + id).header("Authorization", ADMIN_TOKEN)).andExpect(jsonPath("$.status").value("ACTIVE"));

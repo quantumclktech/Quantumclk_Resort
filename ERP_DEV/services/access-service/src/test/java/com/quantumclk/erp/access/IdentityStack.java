@@ -34,6 +34,8 @@ abstract class IdentityStack {
     @BeforeEach
     void healthyFakes() {
         IDP.down = false;
+        IDP.failOn.clear();
+        IDP.replaceStopsHalfway = false;
         MAIL.broken = false;
     }
 

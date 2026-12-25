@@ -5,6 +5,7 @@ import com.quantumclk.erp.access.assignment.DepartmentRepository;
 import com.quantumclk.erp.access.assignment.PropertyRepository;
 import com.quantumclk.erp.access.employee.AuditLog.Actor;
 import com.quantumclk.erp.access.identity.IdentityAdmin;
+import com.quantumclk.erp.access.identity.IdentitySteps;
 import com.quantumclk.erp.access.identity.PermissionChanges;
 import com.quantumclk.erp.access.web.ApiException;
 import com.quantumclk.erp.access.web.FieldErrorsException;
@@ -251,11 +252,16 @@ public class AssignmentService {
             if (after.equals(before) && !roleChanges) return EmployeeView.of(e).withScope(before);
 
             String sub = e.getIdpSubject();
-            if (sub != null) upstream(() -> {
-                if (roleChanges) identity.replaceJobRole(sub, next.name(), JOB_ROLES);
-                identity.setScope(sub, after.property(), after.departments());
-                identity.logout(sub);   // the old scope must not live on in a refresh token (plan §3.2 step 3)
-            });
+            // Sessions end first, so the old scope doesn't live on in a refresh token (plan §3.2 step 3) and a refused
+            // call changes nothing; then the role and the scope, each put back if a later call fails (D-448, D-449, Q-219).
+            if (sub != null) upstream(() -> IdentitySteps.run(s2 -> {
+                s2.call(() -> identity.logout(sub));
+                if (roleChanges) s2.change(() -> identity.replaceJobRole(sub, next.name(), JOB_ROLES),
+                        () -> identity.replaceJobRole(sub, current.name(), JOB_ROLES));
+                s2.change(() -> identity.setScope(sub, after.property(), after.departments()), () -> {
+                    if (before.property() != null) identity.setScope(sub, before.property(), before.departments());
+                });
+            }));
             if (sub != null) permChanges.mark(sub);   // nor in the last access token (2.2-R5 §3.4, D-434)
             Instant now = Instant.now();
             jdbc.update("DELETE FROM employee_assignment WHERE employee_id = ?", id);

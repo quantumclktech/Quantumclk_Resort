@@ -1258,3 +1258,17 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
   - While writing it: the first draft also pushed "enabled" from access_db. Corrected, because AUTHENTICATION §1 makes Auth0 the source of the blocked flag. Also found that no document says who owns the job role, so the plan proposes D-449 (access_db employee.job_role is the source, Auth0 role a copy).
   - Open points for Ashish: Deactivate when logout fails, (a) finish with an audit note (recommended) or (b) undo; branch, R6a branch (recommended) or a separate fix branch; leftover e2e.mgr.5679761, repaired by the new job (recommended) or by hand now.
 - 2026-12-25T14:57:09+05:30: Ashish: "yes approve as proposed, commit the plan and start step 1" → 2.2-R6a-F1 plan approved with the recommended options (Deactivate finishes when logout fails; built on the R6a branch; leftover repaired by the new job). D-448…D-451 recorded. Committing the plan, then starting F1 step 1 (order + inline undo, tests first).
+- 2026-12-25T15:04:50+05:30: Plan committed as 4755323 (not pushed). F1 step 1 built (plan §3.1, §3.2, §3.4 option a; D-448, D-449, D-450):
+  - Tests first:
+    - FakeIdentity: `failOn` (refuse one named call), `replaceStopsHalfway` (one-shot: removes the old role, then fails), and replaceJobRole/setEnabled recorded in `calls`; IdentityStack clears the switches before each test.
+    - New IdentityConsistencyTest (7 = plan tests 1, 2, 3, 4, 7, 8, 9).
+    - AccountManagementTest Reset OTP order changed to logout → resetMfa.
+    - Red run before any code: 8 failures for the expected reasons, e.g. test 1 showed Auth0 holding SALES_ADMIN after a refused logout (the live bug); the order test showed replaceJobRole before logout; Deactivate gave 502. The other 11 AccountManagementTest tests passed.
+  - Code:
+    - new identity/IdentitySteps: ordered calls; an undo is registered before its call; on failure the undos run newest first; Failed carries `undone` for step 2.
+    - AccountService: changeRole logout → replaceJobRole (undo: old role); resetOtp logout → resetMfa; Deactivate setEnabled(false), then logout best-effort with an audit note sessionsEnded=false (D-450).
+    - AssignmentService.change: logout → replaceJobRole → setScope, with undos.
+  - First green attempt: 1 failure, because my test double made the undo stop halfway too (every replaceJobRole). Made the switch fire once, as a real refused call would.
+  - Results: IdentityConsistencyTest 7/7, AccountManagementTest 12/12, full access-service 267/267 (260 + 7). Other modules unchanged, so not re-run.
+  - access-service restarted from a clean build (L-9) in normal mode, health 200.
+  - Not yet: the repair record and job (step 2), docs (step 3), live check (step 4). Until step 2 the 502 message is the same whether or not the undo succeeded.
