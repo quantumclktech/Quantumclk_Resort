@@ -30,6 +30,7 @@ import java.util.UUID;
 public class AccountService {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AccountService.class);
+    private final IdentityRepairs repairs;
 
     static final int RESEND_LIMIT_PER_HOUR = 3;
     private static final List<String> JOB_ROLES = Arrays.stream(JobRole.values()).map(Enum::name).toList();
@@ -50,7 +51,9 @@ public class AccountService {
     }
 
     AccountService(EmployeeRepository employees, IdentityAdmin identity, InviteMailer invites, Blocklist blocklist,
-                   PermissionChanges permChanges, AuditLog audit, TransactionTemplate tx, JdbcTemplate jdbc, IdentityNumbers ids) {
+                   PermissionChanges permChanges, AuditLog audit, TransactionTemplate tx, JdbcTemplate jdbc, IdentityNumbers ids,
+                   IdentityRepairs repairs) {
+        this.repairs = repairs;
         this.permChanges = permChanges;
         this.ids = ids;
         this.employees = employees;
@@ -195,8 +198,9 @@ public class AccountService {
                 if (otherUsableAdmins(e.getId()) == 0) throw conflict("This is the last active administrator; add another one first.");
             }
             // Sessions end first, then the role changes; a failure puts the old role back (D-448, D-449, Q-219).
+            // A repair record covers a failed undo or a crash: the sync job then sets Auth0 back from access_db (D-449).
             String old = e.getJobRole();
-            upstream(() -> IdentitySteps.run(s2 -> {
+            upstream(() -> repairs.around(id, "role change " + old + " to " + role.name(), s2 -> {
                 s2.call(() -> identity.logout(kc));
                 s2.change(() -> identity.replaceJobRole(kc, role.name(), JOB_ROLES), () -> identity.replaceJobRole(kc, old, JOB_ROLES));
             }));
@@ -265,6 +269,9 @@ public class AccountService {
             // Logged with Auth0's HTTP status (e.g. 429 rate limit, 403 missing grant) so a "try again" can be explained.
             log.warn("Identity system call failed for an admin action: {} ({})", e.getMessage(),
                     e.getCause() == null ? "no cause" : e.getCause().getMessage());
+            if (e instanceof IdentitySteps.Failed f && !f.undone())
+                throw new ApiException(HttpStatus.BAD_GATEWAY, "UPSTREAM_FAILED", "The identity system is unavailable. Nothing was "
+                        + "changed in the ERP; the sign-in system is being set back automatically. Try again later.");
             throw new ApiException(HttpStatus.BAD_GATEWAY, "UPSTREAM_FAILED", "The identity system is unavailable; nothing was changed. Try again.");
         }
     }

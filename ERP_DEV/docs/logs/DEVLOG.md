@@ -1272,3 +1272,20 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
   - Results: IdentityConsistencyTest 7/7, AccountManagementTest 12/12, full access-service 267/267 (260 + 7). Other modules unchanged, so not re-run.
   - access-service restarted from a clean build (L-9) in normal mode, health 200.
   - Not yet: the repair record and job (step 2), docs (step 3), live check (step 4). Until step 2 the 502 message is the same whether or not the undo succeeded.
+- 2026-12-25T15:21:04+05:30: Ashish: "yes commit step 1 and start step 2" → step 1 committed as c5449c6 (not pushed). F1 step 2 built (plan §3.3; D-449):
+  - Tests first:
+    - New IdentityRepairTest (5): test 5 (undo fails → row kept → the job pushes role and scope after 1 min), test 6 (crash row; blocked flag left alone; idempotent), job's logout refused, Auth0 refusal keeps the row, locked employee skipped.
+    - New V11MigrationTest (2).
+    - IdentityConsistencyTest: tests 1 and 3 now also assert no repair row; test 4 now expects the "being set back" message and a kept row, because its scope undo is refused too.
+    - Red run: 9 failures (missing table, old message). V11MigrationTest's "no foreign key" test passed before the table existed, so that one was not a real red.
+  - Code:
+    - V11__identity_repair.sql (employee_id PK, requested_at, reason).
+    - new employee/IdentityRepairs: `around()` writes the row in its own transaction, deletes it with the caller's transaction on success, at once when everything was undone, and keeps it when the undo failed; a row left by an earlier failure is never deleted by a new action.
+    - AccountService.changeRole and AssignmentService.change run through it; their 502 says "…being set back automatically…" when the undo failed.
+    - AssignmentService.repairIdentity: lock (skip if held), push job role and scope, logout best effort, permission-change marker, delete the row, audit IDENTITY_REPAIRED (SYSTEM_SYNC).
+    - AccountJobs.sync gains the repair step (50 per run).
+  - Two details differ from the plan text:
+    - (1) No foreign key from identity_repair to employee. Hibernate 7 locks with FOR UPDATE SKIP LOCKED, and a foreign-key check from the separate transaction needs FOR KEY SHARE on that row, which would wait for the action (deadlock). Explained in the migration and checked by V11MigrationTest.
+    - (2) The job's "then it ends the sessions" is best effort (audit sessionsEnded=false) plus the marker. Otherwise no repair could finish while Q-218 refuses logout, including the e2e.mgr.5679761 leftover. Both to be confirmed by Ashish at commit.
+  - Results: 14/14 targeted; full access-service 274/274 (267 + 7). access-service restarted from a clean build in normal mode: Flyway "Successfully applied 1 migration", dev access_db at V11, identity_repair empty, health 200.
+- 2026-12-25T16:56:36+05:30: Ashish: "yes accept both, commit step 2 and start step 3": plan details accepted (no foreign key from identity_repair; the repair job's logout is best effort with the marker). Committing step 2, starting step 3 (docs).

@@ -59,6 +59,14 @@ class IdentityConsistencyTest extends IdentityStack {
         return n == null ? 0 : n;
     }
 
+    private int repairRows(String id) {
+        Integer n = jdbc.queryForObject("SELECT count(*) FROM identity_repair WHERE employee_id = ?::uuid", Integer.class, id);
+        return n == null ? 0 : n;
+    }
+
+    static final String SET_BACK = "The identity system is unavailable. Nothing was changed in the ERP; the sign-in system "
+            + "is being set back automatically. Try again later.";
+
     private List<String> callsFor(String sub) {
         return IDP.calls.stream().filter(c -> c.endsWith(sub)).map(c -> c.substring(0, c.indexOf(':'))).toList();
     }
@@ -73,6 +81,7 @@ class IdentityConsistencyTest extends IdentityStack {
         assertThat(IDP.roles.get(sub)).containsExactly("SALES_EXECUTIVE");
         assertThat(jobRole(id)).isEqualTo("SALES_EXECUTIVE");
         assertThat(audits(id, "EMPLOYEE_ROLE_CHANGED")).isZero();
+        assertThat(repairRows(id)).isZero();   // nothing changed in Auth0, so nothing to repair (step 2)
     }
 
     @Test
@@ -106,6 +115,7 @@ class IdentityConsistencyTest extends IdentityStack {
                 .andExpect(jsonPath("$.message").value("The identity system is unavailable; nothing was changed. Try again."));
         assertThat(IDP.roles.get(sub)).containsExactly("SALES_EXECUTIVE");   // not left without any job role
         assertThat(jobRole(id)).isEqualTo("SALES_EXECUTIVE");
+        assertThat(repairRows(id)).isZero();   // the undo worked: nothing left to repair
     }
 
     @Test
@@ -113,9 +123,11 @@ class IdentityConsistencyTest extends IdentityStack {
         String id = employee("f1.move", "SALES_EXECUTIVE", "SALES");
         String sub = idpSubject(id);
         IDP.failOn.add("setScope");
+        // The scope can't be put back either (Auth0 keeps refusing it), so the result isn't certain: a repair row stays
+        // and the message says the sign-in system is being set back (step 2, D-449).
         move(id, "{\"primaryDepartment\":\"MEMBERSHIP\",\"role\":\"MEMBERSHIP\",\"reason\":\"Moves to the membership desk\"}")
-                .andExpect(status().isBadGateway())
-                .andExpect(jsonPath("$.message").value("The identity system is unavailable; nothing was changed. Try again."));
+                .andExpect(status().isBadGateway()).andExpect(jsonPath("$.message").value(SET_BACK));
+        assertThat(repairRows(id)).isEqualTo(1);
         assertThat(IDP.roles.get(sub)).containsExactly("SALES_EXECUTIVE");
         assertThat(IDP.scopes.get(sub)).isNull();   // never copied: the scope push failed
         assertThat(jobRole(id)).isEqualTo("SALES_EXECUTIVE");
