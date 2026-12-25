@@ -115,7 +115,7 @@ Create request:
 
 (Example values are illustrative, not client data. Extra fields such as staff code and joining date: Q-017.)
 
-Account changes return the updated `EmployeeView`. Errors: 400 without a reason; 409 for the guards (self, last admin, not set up yet, row busy); 429 after 3 resends in an hour; 502 `UPSTREAM_FAILED` if the identity system (Auth0) is down (nothing changed, D-395) or the email failed (status kept as `INVITE_EMAIL_FAILED`).
+Account changes return the updated `EmployeeView`. Errors: 400 without a reason; 409 for the guards (self, last admin, not set up yet, row busy); 429 after 3 resends in an hour; 502 `UPSTREAM_FAILED` if the identity system (Auth0) is down (nothing changed, D-395) or the email failed (status kept as `INVITE_EMAIL_FAILED`). For a role or department change whose earlier Auth0 change couldn't be put back, the 502 message says "Nothing was changed in the ERP; the sign-in system is being set back automatically. Try again later." and the sync job repairs it (2.2-R6a-F1, D-449). Deactivate answers 200 even when Auth0 refuses to end the sessions (the account is blocked; the audit says so, D-450).
 
 Account `status` (2.0 §2A, D-393): `PENDING_PROVISIONING` → `INVITED` (setup link sent, valid 72 h) → `PASSWORD_SET` (link used, not signed in yet) → `ACTIVE` (signed in once, OTP app enrolled). `INVITE_EXPIRED`: still `INVITED` 72 h after the last link; Resend gives a new one. `INVITE_EMAIL_FAILED`: the email couldn't be sent. `DISABLED`: deactivated. The 5-minute sync job reads these from Auth0.
 

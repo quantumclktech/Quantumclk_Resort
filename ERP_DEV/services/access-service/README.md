@@ -39,7 +39,8 @@ curl -s localhost:8091/api/v1/me              # ✅ 401 {"code":"AUTH_REQUIRED",
 ## S5: employee onboarding (built on Keycloak; history, replaced in 2.0-I4)
 - `POST /api/v1/admin/employees` (`employees.manage`, `Idempotency-Key` required): saves the row, then provisions Keycloak (create or adopt user → map role → setup email). 201 `INVITED`, 202 if still pending, `INVITE_EMAIL_FAILED` if SMTP failed.
 - `GET /api/v1/admin/employees[?status&role&q&page&size]`, `GET /{id}` (`employees.read`); `POST /{id}/retry-provisioning` (`employees.manage`).
-- `AccountJobs`: every `ACCOUNT_SYNC_INTERVAL` (default 5 min) retries pending provisioning, syncs INVITED/ACTIVE from Keycloak, deletes idempotency keys older than 24 h; on start invites the bootstrap ADMIN while no ADMIN exists.
+- `AccountJobs`: every `ACCOUNT_SYNC_INTERVAL` (default 5 min) retries pending provisioning, syncs INVITED/ACTIVE from Keycloak, pushes changed scopes, repairs Auth0 job role and scope for `identity_repair` rows older than 1 minute (2.2-R6a-F1, D-449; audited `IDENTITY_REPAIRED`), deletes idempotency keys older than 24 h; on start invites the bootstrap ADMIN while no ADMIN exists.
+- `IdentitySteps` / `IdentityRepairs` (2.2-R6a-F1, Q-219, D-448…D-452): an action's Auth0 calls run with the one that removes access first; a later failure puts earlier changes back; when that fails too (or the service stops halfway) an `identity_repair` row is left for the sync job. Deactivate completes when only ending the sessions is refused (D-450).
 - Keycloak Admin API via `KeycloakAdminClient` (plain RestClient, client credentials, 3 s connect / 15 s read timeouts). Needs `KC_ACCESS_SERVICE_CLIENT_SECRET`; optional `BOOTSTRAP_ADMIN_*`, `ERP_WEB_ORIGIN`.
 - Tests: 18 (`EmployeeOnboardingTest` starts real Keycloak 26.8.2 with `infra/keycloak/gh-staff-realm.json` + Mailpit; about 40 s).
 

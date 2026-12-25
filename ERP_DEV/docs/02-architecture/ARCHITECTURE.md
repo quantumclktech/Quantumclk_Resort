@@ -67,7 +67,7 @@ Each service is its own Maven project (its own `pom.xml`, Dockerfile, tests and 
 
 | Database | Owner | DB user | Contents |
 |---|---|---|---|
-| `access_db` | access-service | `access_svc` | `employee`, `audit_event`, `idempotency_key`, `property`, `department`, `employee_assignment` (2.2-R3), `role_assignment_rule`, `role_request` (2.2-R6a) ([AUTHENTICATION §9](identity/AUTHENTICATION.md)) |
+| `access_db` | access-service | `access_svc` | `employee`, `audit_event`, `idempotency_key`, `property`, `department`, `employee_assignment` (2.2-R3), `role_assignment_rule`, `role_request`, `identity_repair` (2.2-R6a-F1, D-449) (2.2-R6a) ([AUTHENTICATION §9](identity/AUTHENTICATION.md)) |
 | `guest_db` | guest-service | `guest_svc` | `guest_account` (our `guest_id`, Auth0 `idp_subject`, email, names, mobile, source, welcome sent) + append-only `audit_event`. **No passwords, no membership data** (D-120); consent later |
 | `lead_db` | lead-service | `lead_svc` | `lead`, `lead_activity`, `outbox_event`, `idempotency_key` |
 | `notification_db` | notification-service | `notification_svc` | Delivery attempts (later) |

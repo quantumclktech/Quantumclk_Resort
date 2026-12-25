@@ -32,6 +32,9 @@ All notable changes to the Golden Hills Resort ERP. Format: [Keep a Changelog](h
   - Web: Employees tabs *Role requests* and *Permissions*, a staff page per employee (role, permissions, open request, access history), *Change role* options marked "needs approval" / "needs a second Administrator".
   - Browser E2E `four-eyes.spec.ts` and a second E2E Admin (`npm run create-admin2`, D-445).
 
+### Fixed
+- **Half-applied Auth0 changes** (2.2-R6a-F1, Q-219, D-448…D-452): when Auth0 refused a later call (e.g. ending sessions), a role or department change rolled back in the ERP but stayed in Auth0, so a person could get a role the ERP didn't show. Now sessions end first, a later failure puts earlier changes back, and an `identity_repair` row (access_db Flyway V11) lets the sync job set Auth0's job role and scope back to access_db. Reset OTP ends sessions before removing the authenticator. Deactivate completes when only ending the sessions is refused, and the audit says so.
+
 ### Changed
 - Sales Performance, the membership summary, the `/me` menu and the web Sales Performance tab check permissions instead of the `ADMIN` role name (D-420). Same access and menus for ADMIN, MANAGER and SALES_EXECUTIVE.
 - Every employee API response now includes `property` and `departments`; creating an employee writes an extra `EMPLOYEE_ASSIGNMENT_CHANGED` audit event (2.2-R3).

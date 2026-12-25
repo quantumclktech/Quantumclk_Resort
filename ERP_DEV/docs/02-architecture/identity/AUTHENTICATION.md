@@ -236,14 +236,14 @@ The status sync job (every 5 minutes, `ACCOUNT_SYNC_INTERVAL`) reads Auth0 and a
 
 | Action | API | What happens |
 |---|---|---|
-| **Deactivate** (reason, step-up) | `PATCH /api/v1/admin/employees/{id}/status {active:false}` | Auth0 `blocked=true` + `erp_status=DISABLED` → all sessions and refresh tokens removed → **gateway blocklist** entry in Redis (6 min, longer than an access token lives), so the very next API call is 401 → DB `DISABLED` + audit. Auth0 first: if Auth0 fails, nothing changes (502, "try again") |
+| **Deactivate** (reason, step-up) | `PATCH /api/v1/admin/employees/{id}/status {active:false}` | Auth0 `blocked=true` + `erp_status=DISABLED` → all sessions and refresh tokens removed → **gateway blocklist** entry in Redis (6 min, longer than an access token lives), so the very next API call is 401 → DB `DISABLED` + audit. If the block fails, nothing changes (502, "try again"). If only ending the sessions is refused, the deactivation still completes (blocked people can't sign in or refresh, and the blocklist stops the last token); the audit records `sessionsEnded: false` and why (D-450) |
 | **Activate** (reason, step-up) | same, `{active:true}` | Auth0 unblocked → status from Auth0 (`ACTIVE`, or back to the invite states) |
 | **Resend invite** | `POST …/{id}/resend-invite` | For `INVITED`, `INVITE_EXPIRED` and `INVITE_EMAIL_FAILED`; a new 72-hour link; at most 3 per hour (counted from the audit log). Whether the older link stops working is open (Q-212) |
 | **Edit** | `PATCH …/{id}` with `version` | Name, mobile, WhatsApp preference, PAN; a stale `version` → 409. A name change is copied to Auth0. Only changed fields are audited (PAN masked) |
-| **Reset OTP** (reason, step-up, not on yourself) | `POST …/{id}/reset-otp` | Lost phone: all authenticators removed in Auth0 and sessions ended; the next sign-in asks to enrol again (D-392) |
-| **Change role** (reason, step-up, `roles.assign`) | `PUT …/{id}/role` | Other job roles removed, the new one added, sessions ended, so the new permissions apply at the next sign-in |
+| **Reset OTP** (reason, step-up, not on yourself) | `POST …/{id}/reset-otp` | Lost phone: sessions ended first, then all authenticators removed in Auth0 (D-448); the next sign-in asks to enrol again (D-392) |
+| **Change role** (reason, step-up, `roles.assign`) | `PUT …/{id}/role` | Sessions ended first, then other job roles removed and the new one added (D-448), so the new permissions apply at the next sign-in. A failure puts the old role back (D-449) |
 | **Retry provisioning** | `POST …/{id}/retry-provisioning` | For `PENDING_PROVISIONING` / `INVITE_EMAIL_FAILED` |
-| **Change departments** (reason, step-up; `roles.assign` if the role changes) | `PUT …/{id}/assignment` | Mover rule (D-226, D-425): the new main department must allow the job role, else the request carries the new role and the old one is removed in Auth0. Auth0 first (role, `erp_scope`), sessions ended, then the rows and audit; the new scope applies at the next sign-in. Not yet linked to Auth0: rows only, the sync job pushes later |
+| **Change departments** (reason, step-up; `roles.assign` if the role changes) | `PUT …/{id}/assignment` | Mover rule (D-226, D-425): the new main department must allow the job role, else the request carries the new role and the old one is removed in Auth0. Auth0 first (sessions ended, then role, then `erp_scope`, D-448; a failure puts the earlier ones back, D-449), then the rows and audit; the new scope applies at the next sign-in. Not yet linked to Auth0: rows only, the sync job pushes later |
 
 **Guards (409):**
 - no self-deactivation and no removing your own ADMIN role (also through a department change);
@@ -293,13 +293,14 @@ idempotency_key
 | F2 | Email already in Auth0 | Our own earlier attempt is adopted; anything else stays pending with the reason | Retry once resolved |
 | F3 | Invite email fails | `INVITE_EMAIL_FAILED`; the Auth0 account stays | Resend |
 | F4 | Link expired (72 h) | Auth0 shows the link is invalid; status `INVITE_EXPIRED` | Resend |
-| F5 | Auth0 refuses or rate-limits a change (403, 429, 5xx, timeout) | Nothing changes, **502** "try again"; access-service logs the reason | Error message; retry |
+| F5 | Auth0 refuses or rate-limits a change (403, 429, 5xx, timeout) | Nothing changes, **502** "try again"; access-service logs the reason. The call that removes access runs first (sessions end before a role, scope or OTP change; Deactivate blocks first), so stopping after any call never leaves more access than before (D-448) | Error message; retry |
 | F6 | Deactivated employee still holds a token | Refused at once by the gateway blocklist; Redis down → staff paths 503 (fail closed) | — |
 | F7 | Auth0 down during sign-in | No new sign-ins; existing tokens work until they expire | Health alert (later) |
 | F8 | Signing key rotated | Services fetch the new JWKS key | — |
 | F9 | Password guessing | Auth0 brute-force block after 10 tries + unlock email; suspicious-IP throttling | Auth0 logs |
 | F10 | Two Admins edit at once | `version` check → 409 | "changed by someone else" |
 | F11 | Management API secret leaked | Rotate it in Auth0; the app has only the scopes in `tenant.yaml` `clientGrants` (no delete user) | Incident runbook (Phase 7) |
+| F12 | An Auth0 call fails after an earlier one in the same action changed something (role, scope) | The earlier changes are put back at once (D-449). If that fails too, or access-service stops halfway, an `identity_repair` row (access_db) is left and the sync job sets Auth0's job role and scope back to access_db within one run (5 min), audited `IDENTITY_REPAIRED`. access_db owns job role and scope; Auth0 owns the blocked flag, which is never pushed | 502 "…being set back automatically. Try again later." |
 
 ## 11. Security notes
 - **Least privilege:** access-service's Management API scopes are only these (`tenant.yaml` `clientGrants`):
