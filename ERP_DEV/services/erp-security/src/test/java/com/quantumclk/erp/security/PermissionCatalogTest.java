@@ -17,10 +17,12 @@ class PermissionCatalogTest {
     static final List<String> ADMIN = List.of("audit.read", "employees.manage", "employees.read", "leads.assign", "leads.read_assigned",
             "leads.read_queue", "leads.read_team", "leads.reassign", "leads.report", "memberships.read_all", "memberships.read_own",
             "memberships.register", "memberships.report", "memberships.verify", "roles.assign",
-            "grants.manage");   // grants.manage added in 2.2-R6b (D-453)
+            "grants.manage",   // grants.manage added in 2.2-R6b (D-453)
+            "rooms.read", "rooms.configure");   // 2.3-M2 (D-465)
     static final List<String> MANAGER = List.of("employees.read", "leads.assign", "leads.claim", "leads.read_assigned", "leads.read_queue",
             "leads.read_team", "leads.reassign", "memberships.read_all", "memberships.read_own", "memberships.register", "memberships.verify",
-            "roles.request");   // roles.request added in 2.2-R6a (D-441)
+            "roles.request",   // roles.request added in 2.2-R6a (D-441)
+            "rooms.read");   // 2.3-M2 (D-465)
     static final List<String> SALES_EXECUTIVE = List.of("leads.claim", "leads.read_assigned", "leads.read_queue", "memberships.read_own",
             "memberships.register");
     /** Added in 2.2-R5 (D-431, D-432). */
@@ -33,7 +35,7 @@ class PermissionCatalogTest {
 
     @Test
     void theRealFileLoadsWithTodaysTwentyPermissions() {   // 17 + employees.manage_sales (2.2-R5) + roles.request (2.2-R6a) + grants.manage (2.2-R6b)
-        assertThat(catalog.all()).hasSize(20);
+        assertThat(catalog.all()).hasSize(22);   // + rooms.read, rooms.configure (2.3-M2, D-465)
         assertThat(catalog.find("employees.manage")).get().satisfies(p -> {
             assertThat(p.status()).isEqualTo(Status.ENFORCED);
             assertThat(p.services()).containsExactly("access-service");
@@ -42,6 +44,22 @@ class PermissionCatalogTest {
         });
         assertThat(catalog.find("guests.provision")).get().satisfies(p -> assertThat(p.machineOnly()).isTrue());
         assertThat(catalog.find("nope.nothing")).isEmpty();
+    }
+
+    @Test
+    void roomPermissionsBelongToPmsService() {   // 2.3-M2 plan §3.6, D-465
+        assertThat(catalog.find("rooms.read")).get().satisfies(p -> {
+            assertThat(p.module()).isEqualTo("rooms");
+            assertThat(p.control()).isEqualTo(PermissionCatalog.Control.VIEW);
+            assertThat(p.services()).containsExactly("pms-service");
+            assertThat(p.sensitive()).isFalse();
+        });
+        assertThat(catalog.find("rooms.configure")).get().satisfies(p -> {
+            assertThat(p.module()).isEqualTo("rooms");
+            assertThat(p.control()).isEqualTo(PermissionCatalog.Control.CONFIGURE);
+            assertThat(p.services()).containsExactly("pms-service");
+            assertThat(p.sensitive()).isFalse();
+        });
     }
 
     @Test

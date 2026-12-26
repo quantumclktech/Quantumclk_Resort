@@ -22,6 +22,7 @@
     <module>access-service</module>
     <module>guest-service</module>
     <module>lead-service</module>
+    <module>pms-service</module>
     <module>api-gateway</module>
   </modules>
 </project>

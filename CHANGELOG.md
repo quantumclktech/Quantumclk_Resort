@@ -5,6 +5,7 @@ All notable changes to the Golden Hills Resort ERP. Format: [Keep a Changelog](h
 ## [Unreleased]
 
 ### Added
+- **pms-service skeleton** (2.3-M2 slice 1, ADR-009): `ERP_DEV/services/pms-service` on :8096 with `pms_db` (schemas `pms`, `rooms`), staff-token security, outbox through `erp-events`, append-only audit, ArchUnit module rule; gateway route for the room paths; run scripts; CI job `service (pms-service)`; Auth0/catalogue permissions `rooms.read` (ADMIN, MANAGER) and `rooms.configure` (ADMIN), RESERVED until slice 2 (tenant deploy waits for Q-217).
 - **Platform ADR pack** (2.1-A1, 2.3-M1, 2.5-B1; D-459…D-462): ADR-008 events (Kafka + transactional outbox), ADR-009 pms-service (:8096, `pms_db`, schema per module), ADR-010 billing-service (:8095, `billing_db`, Money in paise, adapter contracts, OpenPDF).
 - **Kafka for local development**: `apache/kafka:4.4.0` (KRaft, one node, 512 MB heap) in `ERP_DEV/infra/docker-compose.yml`; `kafka-init` creates the topics in `infra/kafka/topics.txt` and their `.dlq` twins; auto-create off.
 - **Shared events module** `ERP_DEV/services/erp-events`: `OutboxWriter`, `OutboxRelay` (+ runner), `IdempotentConsumer`, dead-letter error handler, `outbox.sql` template, `erp.events.*` properties; tested against real Postgres and Kafka; CI job `service (erp-events)`.
@@ -41,6 +42,7 @@ All notable changes to the Golden Hills Resort ERP. Format: [Keep a Changelog](h
   - An expiry job every minute; deactivation ends a person's grants; `GET /api/v1/admin/permissions` adds `temporaryHolders`.
 
 ### Fixed
+- `infra/docker-compose.yml` never passed `LEAD_DB_PASSWORD` to Postgres, so the first-start script on a fresh volume could not create `lead_db`; it now passes `LEAD_DB_PASSWORD` and `PMS_DB_PASSWORD`, and the script stops with a clear message if one is empty (2.3-M2).
 - **Half-applied Auth0 changes** (2.2-R6a-F1, Q-219, D-448…D-452): when Auth0 refused a later call (e.g. ending sessions), a role or department change rolled back in the ERP but stayed in Auth0, so a person could get a role the ERP didn't show. Now sessions end first, a later failure puts earlier changes back, and an `identity_repair` row (access_db Flyway V11) lets the sync job set Auth0's job role and scope back to access_db. Reset OTP ends sessions before removing the authenticator. Deactivate completes when only ending the sessions is refused, and the audit says so.
 
 ### Changed

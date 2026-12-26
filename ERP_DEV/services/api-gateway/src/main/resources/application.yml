@@ -43,6 +43,15 @@ spring:
                 - name: RequestSize
                   args:
                     maxSize: ${MAX_REQUEST_SIZE:1MB}
+            # pms-service rooms module (2.3-M2, ADR-009 §4): rooms and the room setup lists.
+            - id: pms-rooms
+              uri: ${PMS_SERVICE_URL:http://localhost:8096}
+              predicates:
+                - Path=/api/v1/rooms,/api/v1/rooms/**,/api/v1/room-types/**,/api/v1/room-types,/api/v1/room-categories/**,/api/v1/room-categories,/api/v1/room-zones/**,/api/v1/room-zones,/api/v1/room-features/**,/api/v1/room-features
+              filters:
+                - name: RequestSize
+                  args:
+                    maxSize: ${MAX_REQUEST_SIZE:1MB}
             - id: access-service
               uri: ${ACCESS_SERVICE_URL:http://localhost:8091}
               predicates:

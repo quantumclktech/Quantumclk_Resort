@@ -63,7 +63,7 @@ jobs:
       matrix:
         # erp-security = the shared library + its test helpers (2.2-R2, D-419); services build with it via -am.
         # erp-events = outbox, relay, consumers (2.1-A1, ADR-008); its tests start Postgres and Kafka with Testcontainers.
-        service: [erp-security, erp-events, api-gateway, access-service, guest-service, lead-service]
+        service: [erp-security, erp-events, api-gateway, access-service, guest-service, lead-service, pms-service]
     steps:
       - uses: actions/checkout@v4
       - id: present

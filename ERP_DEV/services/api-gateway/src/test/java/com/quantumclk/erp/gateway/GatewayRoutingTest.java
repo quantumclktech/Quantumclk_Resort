@@ -27,6 +27,7 @@ class GatewayRoutingTest {
     static void downstream(DynamicPropertyRegistry r) {
         r.add("ACCESS_SERVICE_URL", () -> "http://localhost:" + GatewayTestSupport.DOWNSTREAM.port());
         r.add("GUEST_SERVICE_URL", () -> "http://localhost:" + GatewayTestSupport.DOWNSTREAM.port());
+        r.add("PMS_SERVICE_URL", () -> "http://localhost:" + GatewayTestSupport.DOWNSTREAM.port());
     }
 
     @Autowired WebTestClient web;
@@ -119,6 +120,16 @@ class GatewayRoutingTest {
                 .header(HttpHeaders.CONTENT_TYPE, "application/json").bodyValue("x".repeat(4096))
                 .exchange().expectStatus().isEqualTo(413);
         assertThat(GatewayTestSupport.DOWNSTREAM_HITS.get()).isZero();
+    }
+
+    /** pms-service rooms module (2.3-M2, ADR-009 §4): rooms and the room setup lists. */
+    @Test
+    void roomPathsAreRoutedToPms() {
+        for (String path : new String[] {"/api/v1/rooms", "/api/v1/rooms/setup-status", "/api/v1/room-types",
+                "/api/v1/room-categories", "/api/v1/room-zones", "/api/v1/room-features"}) {
+            web.get().uri(path).header(HttpHeaders.AUTHORIZATION, "Bearer " + GatewayTestSupport.token("erp-api"))
+                    .exchange().expectStatus().isOk().expectBody().jsonPath("$.path").isEqualTo(path);
+        }
     }
 
     @Test

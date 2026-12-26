@@ -13,6 +13,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in ERP_DEV/.env}
       ACCESS_DB_PASSWORD: ${ACCESS_DB_PASSWORD:?set ACCESS_DB_PASSWORD in ERP_DEV/.env}
       GUEST_DB_PASSWORD: ${GUEST_DB_PASSWORD:?set GUEST_DB_PASSWORD in ERP_DEV/.env}
+      # Read only by the first-start init script (a fresh volume); it stops if one is empty.
+      LEAD_DB_PASSWORD: ${LEAD_DB_PASSWORD:-}
+      PMS_DB_PASSWORD: ${PMS_DB_PASSWORD:-}
     ports:
       - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"   # 5433: a system PostgreSQL often already owns 5432
     volumes:
