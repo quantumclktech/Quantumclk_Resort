@@ -6,6 +6,7 @@ import { SalesPerformance } from "./SalesPerformance";
 import { maskPan, panNormalised, panProblem } from "./smartFields";
 import { DEFAULT_RULES, GIVABLE_BY_ADMIN, MAIN_FOR_ROLE, offer, ROLE_ORDER, ROLES_FOR_MAIN, type Offer, type RoleRule } from "./roles";
 import { PermissionsTable, RoleRequests, StaffDetail } from "./Access";
+import { GrantRequests } from "./Grants";
 import { BarChart3, BadgeCheck, Inbox, KeyRound, Pencil, RefreshCw, Search, Shield, UserPlus, Users, X } from "lucide-react";
 
 export interface Employee {
@@ -65,7 +66,7 @@ function getInitials(first: string, last: string) {
  * Routes: #employees, #employees/performance, #employees/performance/<username>.
  */
 export function Employees({ request, canManage, canManageSales = false, canAssignRoles = false, canRequestRoles = false, canReadAudit = false,
-                            showPerformance = false, selfId }:
+                            canManageGrants = false, showPerformance = false, selfId }:
   { request: Request;
     /** employees.manage: every action on every employee (Administrator). */
     canManage: boolean;
@@ -77,13 +78,16 @@ export function Employees({ request, canManage, canManageSales = false, canAssig
     canRequestRoles?: boolean;
     /** audit.read: access history on the staff page. */
     canReadAudit?: boolean;
+    /** grants.manage: give and revoke temporary access, decide grant requests (2.2-R6b, D-453). */
+    canManageGrants?: boolean;
     showPerformance?: boolean;
     /** the signed-in employee: no Reset OTP or role change on yourself (D-392) */ selfId?: string }) {
   const route = useRoute();
   // Tabs (2.2-R6a): roster always; requests for whoever asks or decides; permissions for roles.assign; performance (D-137).
   const tabs = [
     { key: "roster", label: "Team Roster", Icon: Users, show: true },
-    { key: "requests", label: "Role requests", Icon: Inbox, show: canAssignRoles || canRequestRoles },
+    { key: "requests", label: canAssignRoles || canRequestRoles ? "Role requests" : "Requests", Icon: Inbox,
+      show: canAssignRoles || canRequestRoles || canManageGrants },
     { key: "permissions", label: "Permissions", Icon: KeyRound, show: canAssignRoles },
     { key: "performance", label: "Sales Performance", Icon: BarChart3, show: showPerformance },
   ].filter((t) => t.show);
@@ -117,11 +121,14 @@ export function Employees({ request, canManage, canManageSales = false, canAssig
 
       {staffId ? (
         <StaffDetail request={request} id={staffId} canAssignRoles={canAssignRoles} canRequestRoles={canRequestRoles}
-                     canReadAudit={canReadAudit} deptName={(c) => departments.find((d) => d.code === c)?.name ?? c} />
+                     canReadAudit={canReadAudit} canManageGrants={canManageGrants} deptName={(c) => departments.find((d) => d.code === c)?.name ?? c} />
       ) : tab === "performance" ? (
         <SalesPerformance request={request} selected={route[2]} />
       ) : tab === "requests" ? (
-        <RoleRequests request={request} canDecide={canAssignRoles} selfId={selfId} />
+        <>
+          {(canAssignRoles || canRequestRoles) && <RoleRequests request={request} canDecide={canAssignRoles} selfId={selfId} />}
+          {canManageGrants && <GrantRequests request={request} selfId={selfId} />}
+        </>
       ) : tab === "permissions" ? (
         <PermissionsTable request={request} />
       ) : (

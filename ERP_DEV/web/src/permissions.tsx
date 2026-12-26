@@ -14,6 +14,11 @@ export function usePermission(code: string): boolean {
   return useContext(Permissions).has(code);
 }
 
+/** Every permission the signed-in employee holds, e.g. to offer only what they may give (temporary grants, D-454). */
+export function useHeldPermissions(): ReadonlySet<string> {
+  return useContext(Permissions);
+}
+
 /** Renders its children only for a holder of the permission; otherwise the fallback (nothing by default). */
 export function Can({ permission, fallback = null, children }: { permission: string; fallback?: ReactNode; children: ReactNode }) {
   return <>{usePermission(permission) ? children : fallback}</>;
