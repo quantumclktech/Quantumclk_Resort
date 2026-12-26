@@ -17,6 +17,7 @@ report "access-service :8091" "$(port 8091)" "ERP_DEV/run-access-service.sh"
 report "api-gateway :8082" "$(port 8082)" "ERP_DEV/run-api-gateway.sh"
 report "guest-service :8092" "$(port 8092)" "ERP_DEV/run-guest-service.sh"
 report "lead-service :8093" "$(port 8093)" "ERP_DEV/run-lead-service.sh"
+report "pms-service :8096" "$(port 8096)" "ERP_DEV/run-pms-service.sh"
 report "landing page :3000" "$(port 3000)" "./run-landing-page.sh"
 report "staff ERP :5173" "$(port 5173)" "cd ERP_DEV/web && npm run dev"
 

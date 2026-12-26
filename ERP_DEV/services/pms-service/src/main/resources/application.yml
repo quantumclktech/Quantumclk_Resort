@@ -1,0 +1,50 @@
+server:
+  port: ${PORT:8096}   # ADR-009 §1
+
+spring:
+  application:
+    name: pms-service
+  datasource:
+    url: ${PMS_DB_URL:jdbc:postgresql://localhost:5433/pms_db}
+    username: ${PMS_DB_USER:pms_svc}
+    password: ${PMS_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    # One Flyway history for the service; the shared tables in schema pms, each module in its own schema (ADR-009 §2).
+    schemas: pms,rooms
+    default-schema: pms
+    locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+erp:
+  # Auth0 (ADR-006). Issuer = https://<tenant domain>/ (trailing slash). Staff app allowed by client id (azp, D-369).
+  auth0:
+    issuer: https://${AUTH0_DOMAIN:goldenhills-dev.us.auth0.com}/
+    staff-clients: ${AUTH0_ERP_WEB_CLIENT_ID:}
+  pms:
+    zone: Asia/Kolkata
+    # Dev-only: PMS_DEV_SEED=true loads the D-152 room mix with made-up numbers into an EMPTY pms_db (plan §3.8, D-464).
+    dev-seed: ${PMS_DEV_SEED:false}
+  # Outbox tables live in schema pms (ADR-008, erp-events README).
+  events:
+    schema: pms
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  structured:
+    format:
+      console: ecs

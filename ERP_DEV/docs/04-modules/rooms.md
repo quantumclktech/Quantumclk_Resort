@@ -1,0 +1,52 @@
+# Module: Rooms (SOW ERP-02 "Multiple room categories", ERP-03 Front Office: the room master)
+
+Status: **2.3-M2 slices 2–4 built** (2026-12-26): room master API, guided setup, Rooms page, dev seed, end-to-end test. Next: one verification pass, then the PR. Plan: [2.3-M2](../03-phases/phase-2/2.3-M2-pms-skeleton-room-setup-PLAN.md). API: [api.md §4a](../02-architecture/api.md). Service: [pms-service](../../services/pms-service/README.md) (:8096, `pms_db`, schema `rooms`). Decisions: D-152 (the five room types), D-463 (guided setup), D-464 (zones list, archive guard, empty database), D-465 (permissions).
+
+## What it holds
+
+| Thing | Example | Why it exists |
+|---|---|---|
+| **Room category** | Premium, Cottage | Groups room types on the website and in reports |
+| **Room type** | Premium Queen (2 guests, up to 3, 14 planned) | What a guest books and what is priced (rates come in 2.1-A2) |
+| **Zone** | Main building, Cottage zone | Where a room is: groups the room board and housekeeping (D-464) |
+| **Feature** | Garden view, Private pool | Shown on a room; helps pick one for a guest |
+| **Room** | 101, C1 | One sellable key, of one type, in one zone |
+
+Nothing is ever deleted. **Archive** hides an entry from new choices and keeps history; **restore** brings it back. Both need a reason, which the audit log keeps.
+
+## How rooms get in (for admins)
+
+Open **Rooms** in the menu (you need `rooms.read` to see it, `rooms.configure` to change anything).
+
+**The first time (no rooms yet): the guided setup.**
+1. **Start.** Choose **Start from the Golden Hills room mix** (Premium Queen, Premium Twin, Suite, Wooden Cottage, Private Pool Cottage, filled in from D-152 and marked "to be confirmed": check each row) or **Start from scratch**.
+2. **Room types.** One box per type: name, category (type a new one or pick one you used), beds, guests included, max adults, max children, max guests, extra bed, rooms planned. A problem shows under its field, and **Next** waits until all are fixed.
+3. **Zones and features.** Add at least one zone (a building or area, e.g. "Cottage zone"). Features are optional ("Garden view"). Click an idea to add it, or type your own.
+4. **Rooms.** For each room type, give the numbers one of three ways: **a range** (From 101 To 114; letters go in Prefix, so Prefix C, From 1 To 12 gives C1…C12), **a count** (first number C1, how many 12) or **a list** (type or paste 101, 102, 205). Pick the zone, floor and features for that batch. The tiles show the numbers; a red tile has a problem (hover for why: twice, already used by another type, wrong characters). Click **Add these rooms**. The badge counts against the plan ("12 of 12 rooms").
+5. **Review.** Totals per type and zone. **Save rooms** saves everything at once. If the server refuses, nothing is saved and you are taken to the step with the problem.
+
+You can stop at any time: the draft stays in this browser, and **Resume setup** brings it back. It is never sent anywhere before Save.
+
+**Afterwards: the Rooms page.** Tabs **Rooms** (find, filter by type, show archived; **Add rooms** with the same three ways; edit a room; archive or restore with a reason), **Room types** ("2 of 12" rooms against the plan; add, edit, archive), **Zones & features** and **Categories** (add, rename, archive). An archive that would break something is refused with the reason (for example "This room type still has 2 rooms").
+
+## Rules the server keeps (and why)
+
+- **Room numbers**: letters, digits and dashes, up to 10. Unique for ever, ignoring case: `c1` and `C1` are the same room, and an archived room keeps its number so old stays and bills never point at two rooms.
+- **Guests per type**: maximum ≥ base and ≥ maximum adults; base 1–20, maximum 1–40.
+- **Codes** (`PREMIUM_QUEEN`) are made from the name once and never change, because events and reports carry them. Renaming changes only the name.
+- **Archive is refused while in use**: a type or zone with active rooms, a category with active types, a room that any `RoomUsageCheck` objects to (future stays, OTA mapping and website pages register checks when they are built; D-464).
+- **Two people editing**: every edit carries the version it started from; a stale one gets 409 `STALE` and the screen asks to reload.
+- **Double clicks**: setup and bulk add need an `Idempotency-Key`; the same key returns the first result instead of saving twice.
+
+## For developers
+
+- **Sample rooms for local work:** set `PMS_DEV_SEED=true` in `ERP_DEV/.env` before pms-service starts on an **empty** `pms_db`: it loads the D-152 mix (Premium Queen 101–114, Premium Twin 201–205, Suite 301, Wooden Cottage C1–C12, Private Pool Cottage PV1–PV4; zones Main building and Cottage zone). **The numbers are made up.** It goes through the same setup save (audit actor `system:dev-seed`, five events) and never touches a database that already has rooms or types. Leave it empty to see the guided setup.
+
+- Code: `com.quantumclk.erp.pms.rooms` (root: `RoomsApi`, `RoomUsageCheck`, the only things other modules may use) and `rooms.internal` (controllers, `RoomService`, `RoomListService`, `CapacityEvents`, `Checks`). Plain `JdbcTemplate`, no JPA.
+- Tables (`V2__rooms_master.sql`): `rooms.room_category`, `room_type`, `room_zone`, `room_feature`, `room` (unique index on `lower(number)`), `room_feature_link`.
+- Shared helpers in `pms.shared`: `Idempotency` (table `pms.idempotency_key`), `AuditLog` (`pms.audit_event`, append-only), `ApiException`, `Actor`.
+- Room-number writes take one advisory lock, so the duplicate check before a save is final; the unique index is the backstop.
+- **Event**: `RoomTypeCapacityChanged` v1 on `rooms.events` through the outbox (ADR-008): `{ roomTypeId, roomTypeCode, activeRooms, effectiveFrom }`, one per type per transaction. Its JSON Schema lives in `src/main/resources/events/rooms.events/`; `EventSchemaTest` checks every event the service writes against it (Q-220, D-466). Consumer: inventory (2.1-A4).
+- To block archiving a room from another module: add a bean implementing `RoomUsageCheck` that returns a reason in plain words.
+- Tests: `RoomSetupTest` (API contract, 15), `DevSeedTest` (3), E2E `e2e/tests/rooms.spec.ts`, `EventSchemaTest`, `PermissionRulesTest` (generated allow/deny per endpoint), `ModuleRulesTest`; web `src/rooms/numbers.test.ts` (7) and `Rooms.test.tsx` (10).
+- Web: `web/src/rooms/` (`RoomSetup.tsx` the wizard, `Rooms.tsx` the page, `shared.tsx` the batch input and type fields, `numbers.ts`). The menu entry comes from the catalogue module `rooms` (any of `rooms.read`).

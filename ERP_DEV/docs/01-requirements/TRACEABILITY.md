@@ -69,5 +69,16 @@ Design and test columns get filled in as increments are built. "TBD" means not b
 | REQ | Source | Design | Test |
 |---|---|---|---|
 | REQ-PLAT-001 | ADR-004 §A, §B.5; D-212 (Kafka from the start); SOW ERP-02/03/07/09 need events between services | ADR-008: outbox + relay + idempotent consumers + `.dlq`; `services/erp-events`; Kafka 4.4.0 in `infra/docker-compose.yml` | ✅ 2.1-A1: `EventsIntegrationTest` (12: commit/rollback, order, SKIP LOCKED, Kafka down, duplicate, DLQ, envelope, cleanup, runner); payload schema checks with 2.3-M2 (Q-220) |
-| REQ-PLAT-002 | D-232 (one pms-service) | ADR-009: port 8096, `pms_db`, schema per module, ArchUnit module rules | TBD (2.3-M2: ArchUnit rule first) |
+| REQ-PLAT-002 | D-232 (one pms-service) | ADR-009: port 8096, `pms_db`, schema per module, ArchUnit module rules | pms-service `ModuleRulesTest` (good/bad fixtures), `PmsSkeletonTest`, `EndpointRulesTest` ✅ (2.3-M2) |
 | REQ-PLAT-003 | D-158, D-159, D-253, D-255; SOW ERP-07 | ADR-010: port 8095, Money/TaxEngine, adapter contracts, settlement line, OpenPDF | TBD (2.5-B2 onwards) |
+
+## Rooms (room master, 2.3-M2)
+
+| REQ | Source | Design | Test |
+|---|---|---|---|
+| REQ-ROOM-001 | SOW ERP-02 "Multiple room categories", ERP-03; D-152; D-464 | Room categories, types, zones, features, rooms in pms `rooms` schema; no deletes, archive/restore with reason; numbers unique for ever ignoring case | `RoomSetupTest` ✅ |
+| REQ-ROOM-002 | Ashish 2026-12-26 (voice); D-463 | Guided first-time setup: template or scratch, 4 steps, range/count/list with live preview, draft in the browser, one all-or-nothing save with Idempotency-Key; then the Rooms page | `RoomSetupTest`, web `numbers.test.ts`, `Rooms.test.tsx` ✅; E2E `rooms.spec.ts` (skipped under Q-217) |
+| REQ-ROOM-003 | D-239, D-464 | Archive guard: in-use types, zones, features, categories refused; `RoomUsageCheck` beans for rooms | `RoomSetupTest` ✅ |
+| REQ-ROOM-004 | ADR-008 §5; Q-220 / D-466 | `RoomTypeCapacityChanged` v1 on `rooms.events` through the outbox, JSON Schema | `RoomSetupTest`, `EventSchemaTest` ✅ |
+| REQ-ROOM-005 | D-465 | `rooms.read` (ADMIN, MANAGER), `rooms.configure` (ADMIN), menu module `rooms` | pms `PermissionRulesTest` (generated), `PermissionCatalogTest`, `MeModulesTest`, Auth0 config tests ✅; tenant deploy waits for Q-217 |
+| REQ-ROOM-006 | D-464; plan §3.8 | Dev seed `PMS_DEV_SEED=true`: D-152 mix, 36 made-up numbers, empty database only | `DevSeedTest` ✅ |

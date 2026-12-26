@@ -1131,3 +1131,61 @@ td.is-empty { color: var(--muted); }
 .owner-members div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
 .owner-members dt { color: var(--ink-2); }
 .owner-members dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* --- Rooms: guided setup and Rooms page (2.3-M2, D-463) ---------------------- */
+.setup { display: grid; gap: 20px; max-width: 980px; }
+.setup-starts { display: grid; gap: 12px; }
+.setup-start {
+  display: grid; gap: 6px; justify-items: start; text-align: left; padding: 20px; min-height: 88px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--r-lg); box-shadow: var(--shadow);
+}
+.setup-start strong { font-size: 17px; }
+.setup-start span { color: var(--muted); font-weight: 400; }
+.setup-start svg { color: var(--brass-ink); }
+@media (hover: hover) and (pointer: fine) { .setup-start:hover:not(:disabled) { background: var(--surface); border-color: var(--primary); } }
+.setup-steps { display: flex; gap: 8px; list-style: none; padding: 0; margin: 0; overflow-x: auto; }
+.setup-steps li {
+  display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; white-space: nowrap;
+  background: var(--surface-2); color: var(--muted); font-size: 14px;
+}
+.setup-steps li[aria-current="step"] { background: var(--primary); color: var(--primary-ink); }
+.setup-steps li.done { background: var(--ok-bg); color: var(--ok-ink); }
+.setup-step-no { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgb(0 0 0 / 0.08); font-size: 12px; font-weight: 600; }
+.setup-body { display: grid; gap: 16px; }
+.setup-type, .setup-type-rooms, .setup-chips {
+  display: grid; gap: 14px; padding: 18px; margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+}
+.setup-type legend { font-weight: 600; padding: 0 6px; }
+.setup-type > button { justify-self: start; }
+.setup-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; position: sticky; bottom: 0; padding: 12px 0; background: var(--bg); }
+.setup-nav small { color: var(--muted); }
+.setup-done { justify-items: center; text-align: center; padding: 40px 20px; }
+.setup-done svg { color: var(--ok-dot); }
+.field { display: grid; gap: 4px; }
+.field > small, .batch > small { color: var(--muted); font-size: 13px; }
+.field-error, .field > small.field-error, .batch > small.field-error { color: var(--bad-ink); font-size: 13px; }
+.batch { display: grid; gap: 10px; }
+.batch-modes { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface-2); width: fit-content; max-width: 100%; overflow-x: auto; }
+.batch-modes label { display: flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.batch-modes label.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgb(24 36 29 / 0.12); }
+.batch-modes input { position: absolute; opacity: 0; pointer-events: none; }
+.batch-modes label:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.tiles { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.tile {
+  min-width: 52px; padding: 6px 10px; text-align: center; border-radius: var(--r-sm); font-variant-numeric: tabular-nums;
+  background: var(--ok-bg); color: var(--ok-ink); border: 1px solid transparent; font-size: 14px;
+}
+.tile.bad { background: var(--bad-bg); color: var(--bad-ink); border-color: var(--bad-dot); text-decoration: line-through; }
+.batches { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.batches li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--surface-2); }
+.batches li button { margin-left: auto; }
+.count-badge.ok { background: var(--ok-bg); color: var(--ok-ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 12px; border-radius: 999px; background: var(--brass-soft); color: var(--brass-ink); }
+.chip button { min-height: 28px; min-width: 28px; padding: 0; border-radius: 50%; background: transparent; color: inherit; }
+.chip-add { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.chip-add label { flex: 1 1 220px; }
+.chip-ideas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+.feature-picks { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.rooms { display: grid; gap: 16px; }
+.rooms .table-card + .table-card { margin-top: 4px; }

@@ -15,21 +15,21 @@ class MeModulesTest {
     static final List<String> ADMIN = List.of("audit.read", "employees.manage", "employees.read", "leads.assign",
             "leads.read_assigned", "leads.read_queue", "leads.read_team", "leads.reassign", "leads.report",
             "memberships.read_all", "memberships.read_own", "memberships.register", "memberships.report",
-            "memberships.verify", "roles.assign", "grants.manage");   // grants.manage: 2.2-R6b (D-453)
+            "memberships.verify", "roles.assign", "grants.manage", "rooms.read", "rooms.configure");   // grants.manage: 2.2-R6b (D-453); rooms.*: 2.3-M2 (D-465)
     static final List<String> MANAGER = List.of("employees.read", "leads.assign", "leads.claim", "leads.read_assigned",
             "leads.read_queue", "leads.read_team", "leads.reassign", "memberships.read_all", "memberships.read_own",
-            "memberships.register", "memberships.verify", "roles.request");   // roles.request: 2.2-R6a (D-441)
+            "memberships.register", "memberships.verify", "roles.request", "rooms.read");   // roles.request: 2.2-R6a (D-441); rooms.read: 2.3-M2
     static final List<String> SALES_EXECUTIVE = List.of("leads.claim", "leads.read_assigned", "leads.read_queue",
             "memberships.read_own", "memberships.register");
 
     @Test
     void salesAdminOpensOnEmployeesWithoutDashboardOrLeads() {   // D-137
-        assertThat(MeController.modules(List.of("ADMIN"), ADMIN)).containsExactly("employees", "memberships", "audit");
+        assertThat(MeController.modules(List.of("ADMIN"), ADMIN)).containsExactly("employees", "memberships", "audit", "rooms");
     }
 
     @Test
     void managerKeepsDashboardAndLeads() {
-        assertThat(MeController.modules(List.of("MANAGER"), MANAGER)).containsExactly("dashboard", "employees", "leads", "memberships");
+        assertThat(MeController.modules(List.of("MANAGER"), MANAGER)).containsExactly("dashboard", "employees", "leads", "memberships", "rooms");
     }
 
     @Test

@@ -60,7 +60,7 @@ flowchart LR
 | `lead-service` | Inquiries/leads, public reference, activity history, atomic claim, transactional outbox | 2 | 8093 |
 | `notification-service` | Email adapter, delivery attempts, retries, dead-letter queue | Later increment (with SLA) | 8094 |
 | `billing-service` | Folios, charges, tax engine, payments, invoices, refunds, cashier shifts, company accounts ([ADR-010](adr/ADR-010-billing-service.md)) | 2.5-B2 (Wave 3) | 8095 |
-| `pms-service` | Rooms, reservations, front office/stays, housekeeping as modules ([ADR-009](adr/ADR-009-pms-service.md), D-232) | 2.3-M2 (Wave 2) | 8096 |
+| `pms-service` | Rooms, reservations, front office/stays, housekeeping as modules ([ADR-009](adr/ADR-009-pms-service.md), D-232). Skeleton built in 2.3-M2 slice 1; rooms module from slice 2 | 2.3-M2 (Wave 2) | 8096 |
 | `channel-service` | Channel-manager adapter, OTA sync (2.1 stage B) | 2.1-B1 (Wave 4) | 8097 (reserved) |
 | CMS | Public content | Not scaffolded. The landing page is static today; Blueprint Q-015 (CMS in Phase 1?) is open | — |
 

@@ -3,6 +3,7 @@ import type { Me } from "./api";
 import { AuditLog, Employees } from "./Employees";
 import { ROLE_LABELS } from "./roles";
 import { Memberships } from "./Memberships";
+import { Rooms } from "./rooms/Rooms";
 import { Can, PermissionsProvider, usePermission } from "./permissions";
 import { useRoute } from "./route";
 import { RolePreviews } from "./dashboards/RolePreviews";
@@ -10,6 +11,7 @@ import { previewsEnabled } from "./dashboards/registry";
 import {
   ArrowRight,
   Award,
+  BedDouble,
   Inbox,
   LayoutDashboard,
   LogOut,
@@ -27,6 +29,7 @@ export const MODULE_LABELS: Record<string, string> = {
   leads: "Leads",
   memberships: "Memberships",
   audit: "Audit log",
+  rooms: "Rooms",
 };
 
 export const MODULE_ICONS: Record<string, ComponentType<{ size?: number; className?: string }>> = {
@@ -35,6 +38,7 @@ export const MODULE_ICONS: Record<string, ComponentType<{ size?: number; classNa
   memberships: Award,
   audit: ShieldCheck,
   leads: Inbox,
+  rooms: BedDouble,
 };
 
 /** Friendly names for the job roles (REQ-IAM-008; 2.2-R5 names in roles.ts). */
@@ -53,6 +57,7 @@ export const MODULE_LINES: Record<string, string> = {
   memberships: "Register Loyalty members and verify payments",
   audit: "Every access and role change, as it happened",
   leads: "Guest enquiries from the website",
+  rooms: "Room types, zones and room numbers",
 };
 
 const BRAND = import.meta.env.BASE_URL + "brand/";
@@ -310,6 +315,8 @@ function Console({ me, onSignOut, request }: { me: Me; onSignOut: () => void; re
             <Memberships me={me} request={request} />
           ) : current === "audit" && request ? (
             <AuditLog request={request} />
+          ) : current === "rooms" && request ? (
+            <Rooms request={request} />
           ) : (
             <section className="dash">
               <header className="page-head">

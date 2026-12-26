@@ -398,3 +398,5 @@ Earlier questions: `archive/hotel-draft:ERP_DEV/docs/logs/OPEN_QUESTIONS.md`.
 | ID | Question | Blocks | Default until answered |
 |---|---|---|---|
 | Q-220 | 2026-12-26: approve a JSON Schema validator for event payload contract tests (ADR-008 §5), test scope only, e.g. `com.networknt:json-schema-validator` (version checked on Maven Central when added). | 2.3-M2 payload contract tests | Envelope fields tested in erp-events; payload schemas written but not machine-checked until approved |
+
+**Answer 2026-12-26 (Ashish, D-466):** Q-220 approved: `com.networknt:json-schema-validator`, test scope, added with the first producer (2.3-M2).

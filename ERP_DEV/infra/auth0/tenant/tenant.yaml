@@ -44,6 +44,10 @@ resourceServers:
         description: Ask for a job role for an employee; an Admin decides (MANAGER; 2.2-R6a, D-441)
       - value: grants.manage
         description: Give, approve, reject and revoke temporary per-person permissions (ADMIN; 2.2-R6b, D-453)
+      - value: rooms.read
+        description: See rooms, room types, zones and features (ADMIN, MANAGER; 2.3-M2, D-465)
+      - value: rooms.configure
+        description: Set up rooms, room types, categories, zones and features (ADMIN; 2.3-M2, D-465)
       - value: guests.provision
         description: Create website accounts for members (service-to-service)
       - value: leads.read_queue
@@ -272,6 +276,10 @@ roles:
         resource_server_identifier: erp-api
       - permission_name: grants.manage
         resource_server_identifier: erp-api
+      - permission_name: rooms.read
+        resource_server_identifier: erp-api
+      - permission_name: rooms.configure
+        resource_server_identifier: erp-api
   - name: MANAGER
     description: "Resort Manager (GM) with Sales Supervisor permissions"
     permissions:
@@ -298,6 +306,8 @@ roles:
       - permission_name: memberships.verify
         resource_server_identifier: erp-api
       - permission_name: roles.request
+        resource_server_identifier: erp-api
+      - permission_name: rooms.read
         resource_server_identifier: erp-api
   - name: SALES_ADMIN
     description: "Sales Admin (CR-001, D-221/D-431): Sales Performance, leads oversight, manages Sales Executives only"

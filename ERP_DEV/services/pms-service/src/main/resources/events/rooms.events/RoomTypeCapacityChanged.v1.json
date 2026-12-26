@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://goldenhills.erp/events/rooms.events/RoomTypeCapacityChanged.v1.json",
+  "title": "RoomTypeCapacityChanged v1",
+  "description": "The number of active rooms of a room type changed (rooms added, archived, restored, moved to another type). Ids and codes only, no personal data (ADR-008 §5, 2.3-M2 plan §3.4). Consumer: 2.1-A4 inventory.",
+  "type": "object",
+  "required": ["roomTypeId", "roomTypeCode", "activeRooms", "effectiveFrom"],
+  "additionalProperties": false,
+  "properties": {
+    "roomTypeId": { "type": "string", "format": "uuid", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "roomTypeCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,39}$" },
+    "activeRooms": { "type": "integer", "minimum": 0 },
+    "effectiveFrom": { "type": "string", "format": "date", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+  }
+}

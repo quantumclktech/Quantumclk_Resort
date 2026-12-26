@@ -33,7 +33,7 @@ test("SALES_ADMIN = ADMIN's sales set without audit, employee/role management; p
     "leads.read_assigned", "leads.read_queue", "leads.read_team", "leads.reassign", "leads.report",
     "memberships.read_all", "memberships.read_own", "memberships.register", "memberships.report", "memberships.verify"]);
   const adminOnly = roles.ADMIN.filter((p) => !roles.SALES_ADMIN.includes(p)).sort();
-  assert.deepEqual(adminOnly, ["audit.read", "employees.manage", "grants.manage", "roles.assign"]);
+  assert.deepEqual(adminOnly, ["audit.read", "employees.manage", "grants.manage", "roles.assign", "rooms.configure", "rooms.read"]);   // rooms.*: 2.3-M2, D-465
 });
 
 test("MEMBERSHIP holds only membership read-all and verify (2.2-R5, D-432)", () => {
