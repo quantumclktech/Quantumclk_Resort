@@ -59,6 +59,9 @@ flowchart LR
 | `guest-service` | Guest and member accounts on Auth0 (by mobile; WhatsApp code or Google), welcome email, guest profile (Blueprint §6 Guest & CRM) | Loyalty Membership increment (D-119…D-122; supersedes D-114). See [MEMBER-LOGIN.md](identity/MEMBER-LOGIN.md) | 8092 |
 | `lead-service` | Inquiries/leads, public reference, activity history, atomic claim, transactional outbox | 2 | 8093 |
 | `notification-service` | Email adapter, delivery attempts, retries, dead-letter queue | Later increment (with SLA) | 8094 |
+| `billing-service` | Folios, charges, tax engine, payments, invoices, refunds, cashier shifts, company accounts ([ADR-010](adr/ADR-010-billing-service.md)) | 2.5-B2 (Wave 3) | 8095 |
+| `pms-service` | Rooms, reservations, front office/stays, housekeeping as modules ([ADR-009](adr/ADR-009-pms-service.md), D-232) | 2.3-M2 (Wave 2) | 8096 |
+| `channel-service` | Channel-manager adapter, OTA sync (2.1 stage B) | 2.1-B1 (Wave 4) | 8097 (reserved) |
 | CMS | Public content | Not scaffolded. The landing page is static today; Blueprint Q-015 (CMS in Phase 1?) is open | — |
 
 Each service is its own Maven project (its own `pom.xml`, Dockerfile, tests and CI job; Blueprint ADR-015). No service touches another service's database (Blueprint §2).
@@ -71,6 +74,8 @@ Each service is its own Maven project (its own `pom.xml`, Dockerfile, tests and 
 | `guest_db` | guest-service | `guest_svc` | `guest_account` (our `guest_id`, Auth0 `idp_subject`, email, names, mobile, source, welcome sent) + append-only `audit_event`. **No passwords, no membership data** (D-120); consent later |
 | `lead_db` | lead-service | `lead_svc` | `lead`, `lead_activity`, `outbox_event`, `idempotency_key` |
 | `notification_db` | notification-service | `notification_svc` | Delivery attempts (later) |
+| `pms_db` | pms-service | `pms_svc` | Schemas `rooms`, `reservations`, `frontoffice`, `housekeeping`, shared `pms` (outbox, processed_event, idempotency, audit, job_run) (ADR-009, from 2.3-M2) |
+| `billing_db` | billing-service | `billing_svc` | Folios, charges, tax rules, payments, invoices … (2.5 §3, ADR-010, from 2.5-B2) |
 
 One PostgreSQL 18 cluster with a separate database and a separate least-privilege user per service (Blueprint §6 allows this for the first environment). Flyway migrations per service. No hard deletes: use status changes.
 
@@ -127,7 +132,7 @@ ERP_Resort/
 docker compose --env-file ERP_DEV/.env -f ERP_DEV/infra/docker-compose.yml up -d --wait
 ```
 
-This starts PostgreSQL 18 (host port **5433**, because a system PostgreSQL often owns 5432), Redis 8 (:6379, password required) and Mailpit (SMTP :1025, UI http://localhost:8025) and the Caddy proxy (:8088). Sign-in is on the Auth0 dev tenant (hosted). All ports bind to 127.0.0.1. Kafka joins in increment 2. Exact steps: [DAY-ONE §5](../00-onboarding/DAY-ONE.md).
+This starts PostgreSQL 18 (host port **5433**, because a system PostgreSQL often owns 5432), Redis 8 (:6379, password required) and Mailpit (SMTP :1025, UI http://localhost:8025) and the Caddy proxy (:8088). Sign-in is on the Auth0 dev tenant (hosted). All ports bind to 127.0.0.1. Kafka joins in 2.1-A1 slice 2 (one KRaft node, events per [ADR-008](adr/ADR-008-events-kafka-outbox.md)). Exact steps: [DAY-ONE §5](../00-onboarding/DAY-ONE.md).
 
 ## 9. Observability (Blueprint ADR-014, increment 1 baseline)
 
