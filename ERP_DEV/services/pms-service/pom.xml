@@ -93,6 +93,14 @@
       <artifactId>testcontainers-junit-jupiter</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- Event payload contract tests against events/<topic>/<Type>.v<n>.json (Q-220, D-466; test scope only).
+         Version checked on Maven Central 2026-12-26 (latest release 3.0.9; uses Jackson 3 like the services). -->
+    <dependency>
+      <groupId>com.networknt</groupId>
+      <artifactId>json-schema-validator</artifactId>
+      <version>3.0.9</version>
+      <scope>test</scope>
+    </dependency>
     <!-- Test tokens, endpoint and permission rules; brings ArchUnit for the module rules (ADR-009 §3). -->
     <dependency>
       <groupId>com.quantumclk.erp</groupId>

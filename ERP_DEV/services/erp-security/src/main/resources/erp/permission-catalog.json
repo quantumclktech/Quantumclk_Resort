@@ -42,9 +42,9 @@
     { "code": "memberships.report", "module": "memberships", "control": "REPORT", "label": "Sales Performance: memberships",
       "description": "Membership figures per executive (Sales Performance, D-140)", "sensitive": false, "status": "ENFORCED", "services": ["access-service"] },
     { "code": "rooms.read", "module": "rooms", "control": "VIEW", "label": "See rooms and room setup",
-      "description": "Room list, room types, zones and features (2.3-M2, D-465)", "sensitive": false, "status": "RESERVED", "services": ["pms-service"], "plannedIn": "2.3-M2 slice 2" },
+      "description": "Room list, room types, zones and features (2.3-M2, D-465)", "sensitive": false, "status": "ENFORCED", "services": ["pms-service"] },
     { "code": "rooms.configure", "module": "rooms", "control": "CONFIGURE", "label": "Set up rooms",
-      "description": "Add, edit, archive rooms, room types, categories, zones and features; the guided room setup (2.3-M2, D-463, D-465)", "sensitive": false, "status": "RESERVED", "services": ["pms-service"], "plannedIn": "2.3-M2 slice 2" }
+      "description": "Add, edit, archive rooms, room types, categories, zones and features; the guided room setup (2.3-M2, D-463, D-465)", "sensitive": false, "status": "ENFORCED", "services": ["pms-service"] }
   ],
   "modules": [
     { "key": "dashboard", "label": "Dashboard", "anyOf": ["employees.read"], "unlessAnyOf": ["leads.report"] },

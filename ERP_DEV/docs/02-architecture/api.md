@@ -197,11 +197,33 @@ Staff tokens on `/api/v1/portal/**` → 401; member tokens on staff paths → 40
 
 The executive's identity always comes from the token's `sub`, **never from the request body** (Blueprint §12.3). Endpoints for assign/reassign, status, activities, follow-ups and conversion requests come with their later increment, using the Blueprint §12.3 paths.
 
+## 4a. Staff — pms-service rooms (2.3-M2; D-463…D-465)
+
+All under the gateway, staff token only. Read = `rooms.read` (ADMIN, MANAGER); every change = `rooms.configure` (ADMIN). Errors use the §1 shape; `fields` names the exact item, e.g. `types[0].maxOccupancy` or `rooms[3].zoneRef`.
+
+| Method & path | Body → result | Refusals |
+|---|---|---|
+| `GET /api/v1/rooms/setup-status` | `{ empty, rooms, types: [{ id, code, name, activeRooms, plannedRooms }] }`; `empty` = no rooms and no room types yet (the web then offers the guided setup) | |
+| `POST /api/v1/rooms/setup` + header `Idempotency-Key` (UUID) | `{ categories:[{ref,name}], types:[{ref,name,categoryRef,bedConfig,baseOccupancy,maxAdults,maxChildren,maxOccupancy,extraBedAllowed,plannedRooms}], zones:[{ref,name}], features:[{ref,name}], rooms:[{number,typeRef,zoneRef,floor,featureRefs}] }` → 201 `{ categories, types, zones, features, rooms }` (counts). One transaction: all or nothing | 400 `VALIDATION_FAILED` (no key, bad field, unknown ref); 409 `DUPLICATE_NUMBER` (`fields`: number → `DUPLICATE_IN_BATCH`); 409 `SETUP_DONE` once rooms or types exist; 422 `IDEMPOTENCY_MISMATCH` (same key, other body). Same key + same body → the first 201 again |
+| `GET /api/v1/rooms` | `[{ id, number, roomTypeId, roomTypeCode, roomTypeName, zoneId, zoneName, floor, features:[{id,code,name}], accessible, notes, status, version }]`, by number, archived included | |
+| `POST /api/v1/rooms/bulk?dryRun=true` | `{ roomTypeId, zoneId, floor, featureIds, numbers }` → 200 `{ ok, problems: [{ number, reason: INVALID \| DUPLICATE_IN_BATCH \| EXISTS }] }`, nothing saved | 400 `TOO_MANY_ROOMS` (> 200), `VALIDATION_FAILED` (unknown or archived type/zone/feature) |
+| `POST /api/v1/rooms/bulk` + `Idempotency-Key` | same body → 201 `{ created }` | as above; 409 `DUPLICATE_NUMBER` (`fields`: number → reason) |
+| `PUT /api/v1/rooms/{id}` | `{ number, roomTypeId, zoneId, floor, featureIds, accessible, notes, version }` → 200 room | 409 `STALE` (version), `DUPLICATE_NUMBER`, `ARCHIVED` |
+| `POST /api/v1/rooms/{id}/archive` · `/restore` | `{ reason }` (required) → 200 room | 409 `IN_USE` (a `RoomUsageCheck` objects; message says why), `NOT_ACTIVE`, `NOT_ARCHIVED`, `PARENT_ARCHIVED` |
+| `GET·POST /api/v1/room-categories`, `room-zones`, `room-features` | `{ name, code?, sort? }` → 201 `{ id, code, name, sort, status, version }`; code made from the name (`Pool side` → `POOL_SIDE`) and fixed after | 409 `DUPLICATE_NAME` |
+| `PUT /api/v1/room-categories\|room-zones\|room-features/{id}` | `{ name, sort?, version }` → 200 | 409 `STALE` |
+| `POST …/{id}/archive` · `/restore` | `{ reason }` → 200 | 409 `IN_USE` while active rooms (category: active room types) use it |
+| `GET·POST /api/v1/room-types`, `PUT /api/v1/room-types/{id}` | `{ name, code?, categoryId, bedConfig, baseOccupancy, maxAdults, maxChildren, maxOccupancy, extraBedAllowed, plannedRooms, sort?, version }` → `{ …, categoryName, activeRooms, status, version }` | 400 `maxOccupancy`: `BELOW_BASE_OCCUPANCY` / `BELOW_MAX_ADULTS`; 409 `STALE`, `DUPLICATE_NAME` |
+| `POST /api/v1/room-types/{id}/archive` · `/restore` | `{ reason }` → 200 | 409 `IN_USE` ("still has 2 rooms") |
+
+Room numbers: letters, digits and dashes, up to 10 (`101`, `C1`, `PV-2`); unique for ever ignoring case, archived rooms included. The web turns a range, a count or a list into explicit numbers; the server only checks them. Every change writes an audit row (`pms.audit_event`, before/after, reason).
+
 ## 5. Events (increment 2)
 
 | Topic | Event | Producer | Payload (beyond the envelope) |
 |---|---|---|---|
 | `leads.v1` | `LeadCreated` v1 | lead-service | `leadId, publicReference, source, createdAt`. No guest contact data; consumers fetch it if they're allowed |
 | `leads.v1` | `LeadClaimed` v1 | lead-service | `leadId, claimedBy (employee id), claimedAt` |
+| `rooms.events` | `RoomTypeCapacityChanged` v1 | pms-service (2.3-M2, ADR-008) | `roomTypeId, roomTypeCode, activeRooms, effectiveFrom` (resort date). One per type per transaction, after setup, bulk add, archive, restore, a type change of a room, a new type. Schema: `pms-service/src/main/resources/events/rooms.events/RoomTypeCapacityChanged.v1.json`, checked by `EventSchemaTest` |
 
 Envelope: `eventId, eventType, eventVersion, occurredAt, producer, correlationId, aggregateId` (Blueprint §5).

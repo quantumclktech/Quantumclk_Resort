@@ -69,9 +69,10 @@ class PmsSkeletonTest {
 
     @Test
     void eventsAreWrittenToTheOutboxInSchemaPms() {
-        new TransactionTemplate(txManager).executeWithoutResult(s -> outbox.write(new NewEvent(
-                "rooms.events", "room_type", "t1", "RoomTypeCapacityChanged", 1, Map.of("activeRooms", 0), "c1")));
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM pms.outbox_event WHERE type = 'RoomTypeCapacityChanged'", Integer.class))
-                .isEqualTo(1);
+        // Counted by its own id: the test container is shared, so other tests' events may be in the table too.
+        UUID id = new TransactionTemplate(txManager).execute(s -> outbox.write(new NewEvent(
+                "rooms.events", "room_type", "t1", "SkeletonTestEvent", 1, Map.of("activeRooms", 0), "c1")));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pms.outbox_event WHERE id = ?", Integer.class, id)).isEqualTo(1);
+        jdbc.update("DELETE FROM pms.outbox_event WHERE id = ?", id);
     }
 }

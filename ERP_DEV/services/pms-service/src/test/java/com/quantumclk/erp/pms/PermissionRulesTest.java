@@ -2,10 +2,16 @@ package com.quantumclk.erp.pms;
 
 import com.quantumclk.erp.security.test.EndpointRules;
 import com.quantumclk.erp.security.test.PermissionRules;
+import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
+
+import java.util.stream.Stream;
 
 /** The permission catalogue is the contract (2.2-R4, D-427…D-431): code and catalogue agree, generated checks (D-231). */
 @SpringBootTest
@@ -13,11 +19,15 @@ import org.springframework.context.annotation.Import;
 @Import(TestSupport.class)
 class PermissionRulesTest {
 
+    @Autowired ApplicationContext context;
+
     @Test
     void codeMatchesTheCatalogue() {
         PermissionRules.endpointsMatchCatalogue(EndpointRules.productionClasses("com.quantumclk.erp.pms"), "pms-service");
     }
 
-    // The generated denied/allowed checks (PermissionRules.generatedChecks) need at least one guarded endpoint; they are
-    // added with the first room endpoints in 2.3-M2 slice 2.
+    @TestFactory
+    Stream<DynamicTest> everyGuardedEndpointRefusesAndAllows() {
+        return PermissionRules.generatedChecks(context);
+    }
 }
