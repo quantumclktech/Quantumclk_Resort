@@ -1,6 +1,6 @@
 # Project State
-Updated: 2026-12-26T17:41:24+05:30
-**Now: 2.3-M3 room status engine** (plan approved, D-467…D-471) on `feature/2.3-M3-room-status` from feature/2.0-auth0. Slice 1 committed 97f48fb; V3 applied on dev pms_db. Slice 2 committed b61b978. **Slice 3 (E2E + docs) written, waiting for commit approval.** Next: verification pass, full suite, PR. feature/2.0-auth0 has the unpushed plan commit 7a875a9.
+Updated: 2026-12-26T18:26:11+05:30
+**Now: 2.3-M3 room status engine** (plan approved, D-467…D-471) on `feature/2.3-M3-room-status` from feature/2.0-auth0. Slice 1 committed 97f48fb; V3 applied on dev pms_db. Slices 2, 3 committed b61b978, 74544ec. **Verification pass done** (backend 602/602, web 167/167, rooms E2E skipped for Q-217; 3 unrelated E2E failures from SMTP_HOST=smtp.gmail.com in ERP_DEV/.env; leftover INVITED e2e.exec.9622255). Next: commit logs, push, PR into feature/2.0-auth0 (on approval). feature/2.0-auth0 has the unpushed plan commit 7a875a9.
 Phase: **2, Wave 1** on the laptop (Fedora 45, D-413; Auth0 dev tenant `goldenhills-dev.us.auth0.com`). Integration branch `feature/2.0-auth0` (D-368) has I2, I4a, I4b, I5, I6a, I8a, I9a merged (latest #28 = 3811a7e). Blocked: I6b / I7 rest / I8b / I9b wait on the VPS, paid Auth0 (Q-090) and the WhatsApp sender (Q-202); integration branch → develop when Ashish decides. Open: firewall finding (services listen on all addresses; lead-service inquiry bypasses the gateway rate limit) — Ashish to decide. Proxy /erp/ down on Linux is expected (DAY-ONE §2a). No ngrok. **Read docs/logs/LESSONS.md and the plan before decisions.**
 Run: ERP_DEV/run-*.sh, ./run-landing-page.sh, `cd ERP_DEV/web && npm run dev`; check with ERP_DEV/check-stack.sh. Stop services by port before `mvnw clean test` (L-9).
 
