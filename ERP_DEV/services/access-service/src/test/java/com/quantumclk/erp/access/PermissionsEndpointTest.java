@@ -16,11 +16,13 @@ class PermissionsEndpointTest extends IdentityStack {
     @Test
     void anAdminSeesEveryStaffPermissionWithItsHolders() throws Exception {
         mvc.perform(get("/api/v1/admin/permissions").header("Authorization", ADMIN_TOKEN)).andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(18)))   // 19 in the catalogue minus the machine-only guests.provision
+                .andExpect(jsonPath("$", hasSize(19)))   // 20 in the catalogue (grants.manage: 2.2-R6b) minus the machine-only guests.provision
                 .andExpect(jsonPath("$[?(@.code == 'guests.provision')]").isEmpty())
                 .andExpect(jsonPath("$[?(@.code == 'roles.assign')].sensitive").value(true))
                 .andExpect(jsonPath("$[?(@.code == 'roles.assign')].holders[*]", contains("ADMIN")))
                 .andExpect(jsonPath("$[?(@.code == 'roles.request')].holders[*]", contains("MANAGER")))
+                .andExpect(jsonPath("$[?(@.code == 'grants.manage')].sensitive").value(true))   // 2.2-R6b, D-453
+                .andExpect(jsonPath("$[?(@.code == 'grants.manage')].holders[*]", contains("ADMIN")))
                 .andExpect(jsonPath("$[?(@.code == 'memberships.verify')].holders[*]", contains("ADMIN", "MANAGER", "SALES_ADMIN", "MEMBERSHIP")))
                 .andExpect(jsonPath("$[?(@.code == 'employees.read')].label").value("View employees"))
                 .andExpect(jsonPath("$[?(@.code == 'leads.claim')].status").value("RESERVED"));

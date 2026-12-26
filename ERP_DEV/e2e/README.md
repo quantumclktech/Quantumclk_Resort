@@ -18,6 +18,15 @@ A real browser (your installed Google Chrome) clicks through staff sign-in again
 
 These tests are skipped when `E2E_ADMIN2_PASSWORD` / `E2E_ADMIN2_TOTP_SECRET` are not set.
 
+## Temporary access (`tests/grants.spec.ts`, 2.2-R6b, D-453…D-456)
+1. The E2E Admin adds a **Sales Executive** `E2E Exec …`, who signs in; there is no Audit log in their menu.
+2. The E2E Admin opens their staff page and gives **View the audit log** for 1 hour. The Sales Executive's next click is refused once (permission-change marker), the app signs in again, and the Audit log is in the menu and opens.
+3. The E2E Admin revokes it; the next click takes the Audit log away.
+4. The E2E Admin gives **Manage employees** (sensitive): it waits, and the **second E2E Admin** approves it under *Temporary access requests*.
+5. Clean-up (also after a failure): the Sales Executive is deactivated, which ends their grants.
+
+Skipped without the second E2E Admin. Steps 2–4 are skipped, with the reason "Q-217", while the ADMIN role on the tenant lacks `grants.manage` (the slice 1 roles deploy is refused by the Auth0 plan).
+
 ## One-time setup
 1. Run the dev stack as in [DAY-ONE](../docs/00-onboarding/DAY-ONE.md): compose stack (with Mailpit), the 4 services, and the ERP on http://localhost:5173.
 2. Install the package: `cd ERP_DEV/e2e; npm ci`. No browser download is needed, because it uses the installed Google Chrome.
@@ -45,7 +54,7 @@ These tests are skipped when `E2E_ADMIN2_PASSWORD` / `E2E_ADMIN2_TOTP_SECRET` ar
    powershell -ExecutionPolicy Bypass -File ERP_DEV\e2e\run-access-service-e2e.ps1
    ```
    Linux/macOS: stop the process listening on 8091 (`ss -ltnp 'sport = :8091'` shows its pid), then `ERP_DEV/e2e/run-access-service-e2e.sh`.
-2. In another terminal: `cd ERP_DEV/e2e; npm run e2e`. Expected: `10 passed` (`6 passed`, `4 skipped` without the second E2E Admin). To watch it, set `$env:E2E_HEADED="1"` first.
+2. In another terminal: `cd ERP_DEV/e2e; npm run e2e`. Expected: `14 passed` (`6 passed`, `8 skipped` without the second E2E Admin; `11 passed`, `3 skipped` while Q-217 keeps `grants.manage` off the ADMIN role). To watch it, set `$env:E2E_HEADED="1"` first.
 3. Afterwards, restart access-service normally (`ERP_DEV\run-access-service.ps1`, Linux/macOS `ERP_DEV/run-access-service.sh`) if you want real invite emails again.
 
 `npm test` runs the unit tests for the code helper (`lib/totp.mjs`, RFC 6238 vectors).

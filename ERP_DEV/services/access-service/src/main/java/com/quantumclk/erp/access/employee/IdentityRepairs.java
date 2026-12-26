@@ -48,6 +48,12 @@ public class IdentityRepairs {
         if (mine) delete(employeeId);   // in the caller's transaction: kept if that rolls back, so the job sets Auth0 back
     }
 
+    /** Asks the sync job to set this employee's Auth0 account back to access_db, in its own transaction (kept on rollback). */
+    void request(UUID employeeId, String reason) {
+        own.executeWithoutResult(s -> jdbc.update(
+                "INSERT INTO identity_repair (employee_id, reason) VALUES (?, ?) ON CONFLICT (employee_id) DO NOTHING", employeeId, reason));
+    }
+
     List<UUID> due(int limit) {
         return jdbc.queryForList("SELECT employee_id FROM identity_repair WHERE " + DUE + " ORDER BY requested_at LIMIT ?", UUID.class, limit);
     }

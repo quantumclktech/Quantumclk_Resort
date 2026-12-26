@@ -42,6 +42,8 @@ resourceServers:
         description: Change an employee's job role
       - value: roles.request
         description: Ask for a job role for an employee; an Admin decides (MANAGER; 2.2-R6a, D-441)
+      - value: grants.manage
+        description: Give, approve, reject and revoke temporary per-person permissions (ADMIN; 2.2-R6b, D-453)
       - value: guests.provision
         description: Create website accounts for members (service-to-service)
       - value: leads.read_queue
@@ -267,6 +269,8 @@ roles:
       - permission_name: memberships.verify
         resource_server_identifier: erp-api
       - permission_name: roles.assign
+        resource_server_identifier: erp-api
+      - permission_name: grants.manage
         resource_server_identifier: erp-api
   - name: MANAGER
     description: "Resort Manager (GM) with Sales Supervisor permissions"

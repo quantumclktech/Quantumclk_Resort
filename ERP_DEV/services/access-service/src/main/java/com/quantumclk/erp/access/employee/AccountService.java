@@ -31,6 +31,7 @@ public class AccountService {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AccountService.class);
     private final IdentityRepairs repairs;
+    private final GrantService grants;
 
     static final int RESEND_LIMIT_PER_HOUR = 3;
     private static final List<String> JOB_ROLES = Arrays.stream(JobRole.values()).map(Enum::name).toList();
@@ -52,8 +53,9 @@ public class AccountService {
 
     AccountService(EmployeeRepository employees, IdentityAdmin identity, InviteMailer invites, Blocklist blocklist,
                    PermissionChanges permChanges, AuditLog audit, TransactionTemplate tx, JdbcTemplate jdbc, IdentityNumbers ids,
-                   IdentityRepairs repairs) {
+                   IdentityRepairs repairs, GrantService grants) {
         this.repairs = repairs;
+        this.grants = grants;
         this.permChanges = permChanges;
         this.ids = ids;
         this.employees = employees;
@@ -88,6 +90,7 @@ public class AccountService {
                     notEnded = "sessions not ended: " + ex.getMessage();
                 }
                 blocklist.add(kc); // the last access token stops working at once (D-370)
+                grants.endAllFor(e.getId(), kc, actor);   // temporary grants end with the account (2.2-R6b, D-456)
                 return change(e, "DISABLED", reason, "EMPLOYEE_DEACTIVATED", actor, notEnded);
             }
             upstream(() -> identity.setEnabled(kc, true));
@@ -258,11 +261,12 @@ public class AccountService {
         return new ApiException(HttpStatus.CONFLICT, "CONFLICT", message);
     }
 
-    private static void upstream(Runnable r) {
+    /** Shared with the temporary grants ({@link GrantService}): the same 502 messages for every admin action. */
+    static void upstream(Runnable r) {
         upstream(() -> { r.run(); return null; });
     }
 
-    private static <T> T upstream(java.util.function.Supplier<T> s) {
+    static <T> T upstream(java.util.function.Supplier<T> s) {
         try {
             return s.get();
         } catch (IdentityAdmin.Unavailable e) {

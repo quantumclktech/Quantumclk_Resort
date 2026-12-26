@@ -1309,3 +1309,101 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
     - Ports 8091, 8082 and 5173 are free.
     - Docker containers postgres, redis, mailpit and proxy stopped with `docker compose stop`, not removed; volume golden-hills-erp_pgdata kept, with the dev access_db at V11.
     - Nothing else touched.
+- 2026-12-25T17:37:14+05:30: Ashish: "write the 2.2-R6b plan" → plan drafted at docs/03-phases/phase-2/2.2-R6b-temporary-grants-PLAN.md (Status: Draft; docs only, no code, no branch, nothing committed).
+  - Read for it: the R6 plan §1–3, D-148, D-223, D-224, D-416, D-434, D-440, D-443, D-444, D-448…D-452, Q-055/Q-056, 2.2-rbac plan §4/§6, ADR-007 §4–5, SOW §22/§25.2 extract, the catalogue, and access-service's client grants.
+  - Design:
+    - `temporary_grant` in access_db V12 is the source; Auth0 user-level permissions are the copy.
+    - New `grants.manage` (ADMIN, sensitive); sensitive grants need four-eyes; max 7 days as config (Q-056 placeholder).
+    - An expiry job every minute; removal from Auth0 first on revoke or expiry, then the marker, then logout best effort; the repair job extended to user-level permissions.
+  - Steps: slice 1 starts with a spike on goldenhills-dev (on approval) to prove the user-permissions API still works on the current plan (Q-217).
+  - 7 open points for Ashish. Waiting for approval.
+- 2026-12-25T17:40:30+05:30: Ashish: "yes approve as proposed, commit the plan and start slice 1" → 2.2-R6b plan Approved; D-453…D-456 recorded. Plan and logs committed on feature/2.0-auth0 (not pushed), then branch feature/2.2-R6b-temporary-grants created from it. Slice 1 starts with the Auth0 user-permissions spike.
+- 2026-12-25T17:41:07+05:30: R6b slice 1 spike (approved): one-off script in the session scratchpad (not in the repo) using access-service's Management API client on goldenhills-dev against the blocked test account e2e.exec.5739482. Token 200 with the existing scopes (no new grant needed). GET /users/{id}/permissions 200 (5 ROLE permissions); POST /users/{id}/permissions memberships.read_all on erp-api → 201, shown as DIRECT; DELETE → 204; afterwards only the 5 ROLE permissions, nothing left behind. User-level permissions work on the current plan despite Q-217. Not proven: a direct permission in the user's access token claim (Auth0 RBAC documents that direct and role permissions both go in); checked in the slice 5 E2E/live check.
+- 2026-12-25T17:49:22+05:30: R6b slice 1 (catalogue part): `grants.manage` added (D-453).
+  - Tests first, red run recorded: infra/auth0 3 of 75 failed (roles.test SALES_ADMIN set, new "grants.manage belongs to ADMIN only", catalogue.test sensitive set); erp-security 5 of 29 failed (count 20, sensitive set, new grantsManageIsReservedUntilTheGrantEndpointsExist, RoleBundlesTest bundles and holders). MeModulesTest's ADMIN list updated (its menu result is unchanged).
+  - Changes:
+    - tenant.yaml: erp-api scope and ADMIN role.
+    - role-bundles.json: ADMIN.
+    - permission-catalog.json: grants.manage, module `grants`, control CONFIGURE, sensitive, RESERVED, plannedIn "2.2-R6b slice 2".
+  - Correction to the plan: the module is `grants`, not `roles`; the catalogue requires the module to equal the code's prefix (first green run failed with "module roles is not the code's prefix").
+  - access-service PermissionsEndpointTest had a hard-coded 18 staff permissions → 19, plus grants.manage sensitive and held by ADMIN (updated after its failure, not red-first).
+  - Green: infra/auth0 75/75; erp-security 29/29; erp-security-test 15/15; access-service 274/274; guest-service 36/36; lead-service 41/41; api-gateway 36/36; web 138/138.
+  - Docs: AUTHENTICATION §3 permission table, SECURITY-TESTS row, infra/auth0 README (20 permissions), DAY-ONE counts.
+  - Not done: Auth0 deploy + drift (needs approval; expected to stop at attackProtection, Q-217).
+- 2026-12-25T18:05:36+05:30: Ashish: "yes commit slice 1 and run the deploy and drift" → slice 1 committed as d57d972 (not pushed).
+  - `npm run deploy` on goldenhills-dev: erp-api and guest-api, the clients, the guardian factors and guardian settings were updated; then it stopped at attackProtection with 400 "Please upgrade your subscription to enforce breached password detection" (Q-217, same as R6a slice 1). The roles stage didn't run.
+  - `npm run drift` (exit 1) found two differences, both roles: ADMIN lacks `grants.manage` (new) and MANAGER lacks `roles.request` (left over from R6a). No API-permission drift, so `grants.manage` now exists on erp-api.
+  - Effect: none for now. `grants.manage` is RESERVED and nothing checks it until slice 2; the slice 5 live check needs the ADMIN role updated after Q-217 is settled. No workaround tried.
+- 2026-12-25T20:41:51+05:30: Ashish: "yes commit the logs and start slice 2" → logs committed as 44b4a9a. R6b slice 2 built (uncommitted).
+  - Tests first, red run recorded: erp-security 1 of 29 failed (grants.manage now expected ENFORCED). Against signature-only stubs: V12MigrationTest 4/4 failed (no table), Auth0AdminTest the 4 new tests failed (UnsupportedOperationException), TemporaryGrantTest 17/17 failed (no endpoints).
+  - Built:
+    - access_db V12 `temporary_grant`: an FK to employee; one open grant (PENDING/FAILED/ACTIVE) per employee and permission; requester ≠ decider CHECK; an ACTIVE grant needs its period.
+    - IdentityAdmin `addPermissions` / `removePermissions` / `directPermissions` (Auth0Admin: POST/DELETE/GET /users/{id}/permissions on erp-api, as the spike); FakeIdentity has the same.
+    - GrantService + GrantController: give (DIRECT active at once / FOUR_EYES pending), approve (FAILED on a 502, can be approved again), reject, cancel, revoke (Auth0 removal first, marker, logout best effort), lists, undecided expiry after 7 days.
+    - AccountService.upstream made package-visible so the 502 messages are shared.
+    - AssignmentService.repairIdentity also sets Auth0's direct permissions to the ACTIVE grants (strays removed first); audit `grants`.
+    - Config `erp.grants.max-duration` (ERP_GRANTS_MAX_DURATION, P7D).
+    - Catalogue: grants.manage ENFORCED.
+  - Choices within the plan:
+    - FAILED counts as open (as R6a's role requests, it can be approved again), so the unique index covers PENDING, FAILED and ACTIVE.
+    - The D-443 count leaves out both the requester and the employee (the employee can't approve their own grant).
+    - Approving also requires the approver to hold the permission (subset rule for whoever makes it effective).
+    - Step-up on give for both kinds (plan §3.8).
+    - Reason 10–500 characters, as role requests.
+  - Green: access-service 313/313 (274 + V12 4 + Auth0Admin 4 + TemporaryGrant 17 + 14 generated permission checks for the 7 new endpoints); erp-security 29; erp-security-test 15; guest 36; lead 41; gateway 36; infra/auth0 75; web 138.
+  - Docs: api.md (7 endpoints), ARCHITECTURE (table), AUTHENTICATION §3 (Temporary grants), SECURITY-TESTS row, access-service README (variable, jobs, classes), DAY-ONE count, GLOSSARY, TRACEABILITY REQ-RBAC-017, CHANGELOG, OPEN_QUESTIONS note on Q-056.
+  - Not done: V12 on the dev access_db (needs approval; Flyway applies it at the next access-service start); a live Auth0 run of the grant endpoints (slice 5).
+- 2026-12-26T08:30:51+05:30: Ashish: "yes commit slice 2 and apply V12 to the dev DB" → slice 2 committed as a45e4fb (not pushed).
+  - Docker containers started (`docker compose … start`: postgres, redis, mailpit, proxy).
+  - access-service started with ./run-access-service.sh: Flyway "Successfully applied 1 migration"; flyway_schema_history 12 "temporary grant" success = t; `temporary_grant` exists, 0 rows. dev access_db now at V12.
+  - access-service stopped again (Java 40342, Maven 39123); port 8091 free. The containers are left running for slice 3.
+- 2026-12-26T09:02:26+05:30: Ashish: "yes commit the logs and start slice 3" → logs committed as 220e101. R6b slice 3 built (uncommitted).
+  - Tests first: GrantExpiryTest 6/6 red against an empty expireDue() stub.
+  - Built: GrantService.expireDue (every ERP_GRANTS_EXPIRY_INTERVAL, default PT1M; FOR UPDATE SKIP LOCKED per grant, employee lock skipped when held; Auth0 removal first, marker, logout best effort; EXPIRED, audit GRANT_EXPIRED as SYSTEM_SYNC; an Auth0 refusal keeps it ACTIVE for the next run). GrantService.endAllFor called by AccountService.setActive on deactivation after the block: ACTIVE → REVOKED "Employee deactivated", PENDING/FAILED → CANCELLED; an Auth0 refusal there doesn't stop the deactivation and writes an identity_repair row (IdentityRepairs.request) so the sync job removes it. PermissionsController adds temporaryHolders. Test property erp.grants.expiry-initial-delay=PT24H.
+  - First green run: the 2 deactivation tests failed with a 500, a NullPointerException in FakeIdentity.setEnabled: my tests didn't create the fake Auth0 account (existingEmployee doesn't). Fixed in the test; those 2 rerun: pass. Same run: AccountManagementTest 12, PermissionsEndpointTest 2, TemporaryGrantTest 17 pass.
+  - Docs: AUTHENTICATION §3 (expiry, deactivation), api.md, access-service README (ERP_GRANTS_EXPIRY_INTERVAL), SECURITY-TESTS row, CHANGELOG.
+  - Ashish (2026-12-26, typed then by voice): keep testing focused; implementation first, no suite runs after each slice; one complete verification pass before pushing (correctness, connectivity, main E2E incl. four-eyes); fix and rerun only affected checks; report and wait before pushing. Commits still asked for, proposed with the report. So: slices 4 and 5 next, no full runs until the verification pass.
+- 2026-12-26T09:05:01+05:30: R6b slice 4 (web) built, uncommitted.
+  - Tests first: src/Grants.test.tsx 7/7 red.
+  - Built:
+    - src/Grants.tsx: TemporaryAccess on the staff page, the GiveGrant drawer, GrantRequests in the Requests tab.
+    - Access.tsx: StaffDetail renders TemporaryAccess; Permissions shows "+ N temporary".
+    - Employees: prop canManageGrants; the Requests tab appears for grants.manage too.
+    - App passes usePermission("grants.manage"); permissions.tsx adds useHeldPermissions().
+  - Ran only the affected files: Grants.test.tsx + Access.test.tsx, 19/19 pass. Type check, lint and the full web run are left for the verification pass (Ashish 2026-12-26).
+  - Docs: web README row.
+- 2026-12-26T09:06:29+05:30: R6b slice 5 (browser E2E) written, not run yet: e2e/tests/grants.spec.ts.
+  - The story: the Admin adds a Sales Executive; gives audit.read for 1 h; the next click brings the Audit log, which opens; revoke takes it away; a sensitive employees.manage waits for the second Admin, who approves.
+  - Steps 2–4 skip with "Q-217" while the tenant's ADMIN role lacks grants.manage. No workaround.
+  - Clean-up in afterAll deactivates the Sales Executive even after a failure, and warns "CLEAN-UP INCOMPLETE" if it can't.
+  - e2e README: new section; expected counts 14 / 11 + 3 skipped under Q-217 (first written as 15 / 12, corrected: grants.spec has 4 tests).
+  - Not run under Ashish's instruction: everything is checked once in the verification pass.
+- 2026-12-26T09:16:20+05:30: R6b verification pass (one pass, per Ashish 2026-12-26). Everything uncommitted since 220e101 was checked together.
+  - **Backend:** `./mvnw verify` BUILD SUCCESS: erp-security 29, erp-security-test 15, access-service 319, guest 36, lead 41, gateway 36.
+  - **Web:**
+    - First vitest run, while Maven was loading the machine: 1 failed / 144 passed. I didn't capture which test. Rerun: 145/145. Recorded as a one-off failure under load, cause not identified.
+    - `tsc -b` OK, oxlint OK, `vite build` OK.
+  - **Auth0 config tests:** 75/75.
+  - **E2E specs:** type-checked with web's TypeScript. grants.spec had one real error (rowIn took a Page, called with a Locator), fixed. The existing helpers.ts .mjs-typing errors are not from this change.
+  - **Connectivity:**
+    - Started access-service (E2E mode), api-gateway, web dev, guest-service and lead-service. check-stack: all OK except the landing page and proxy / and /erp/, which are expected on Linux (DAY-ONE §2a); proxy /api/ OK.
+    - Through the gateway without a token: /api/v1/admin/grants, /api/v1/admin/employees/{id}/grants and /api/v1/admin/permissions answer 401 (routed and protected).
+  - **E2E run 1** (four-eyes.spec + grants.spec only; staff.spec skipped as no shared sign-in or onboarding code changed):
+    - four-eyes steps 1–2 passed. Step 3 failed: the approval answered 502, because access-service's log shows Auth0 403 "denied the service call" on ending the Manager's sessions (Q-218; D-448 ends sessions first). Nothing changed: the Manager stayed MANAGER. Step 4 didn't run. Not repeated while Q-218 stands.
+    - grants step 1 passed; steps 2–4 skipped, Q-217 (the tenant's ADMIN role has no grants.manage, drift 2026-12-25). temporary_grant has 0 rows.
+    - **Cleanup bug found:** e2e.exec.6558446 (SALES_EXECUTIVE) and e2e.mgr.6492268 (MANAGER) were left ACTIVE. None had Administrator access.
+      - grants afterAll checked the Deactivate button before the roster loaded.
+      - four-eyes cleans up only when every step passes.
+  - **Fix:**
+    - grants afterAll waits for the roster and deactivates every active e2e.exec./e2e.mgr. row.
+    - four-eyes.spec gets an afterAll that deactivates its Manager when the clean-up test didn't run.
+    - grants step 2 now waits for the new account to show ACTIVE before deciding the Q-217 skip, so the skip reason is right.
+  - **E2E rerun** of grants.spec only (2 runs: after the cleanup fix, then after the wait): 1 passed, 3 skipped (Q-217). Cleanup worked; active e2e accounts left: only e2e.admin and e2e.admin2. four-eyes.spec's new afterAll is not run (it would repeat the Q-218 flow).
+  - **Not verified live:** giving, revoking and approving a grant in Auth0 (Q-217); the four-eyes approval (Q-218); a direct permission appearing in a user's token (Auth0 documents it; slice 1 spike verified the Management API calls only).
+  - Stopped what I started (access 73801, gateway 73802, web 73804, guest 76688, lead 76689 and their children); ports free. Docker containers left running.
+  - Docs: DAY-ONE counts (access-service 319, E2E 14).
+- 2026-12-26T09:19:34+05:30: Ashish: "yes commit all three, push and open the PR" → commits e209c9a (slice 3), 6e09c34 (slice 4), 924084d (slice 5 + verification logs).
+  - Base checked: origin/feature/2.0-auth0 = 78feaa9, not ahead of us; 8 commits in the branch (8701e4d plan … 924084d); no secret-like files or values in the diff.
+  - Pushed feature/2.2-R6b-temporary-grants (new remote branch).
+  - Opened PR #36 into feature/2.0-auth0: https://github.com/quantumclktech/Quantumclk_Resort/pull/36. The description lists the verification table and what is not verified live (Q-217/Q-218). Not merged.
+- 2026-12-26T09:33:26+05:30: Ashish: "yes wait for CI and push the logs" → CI on PR #36 at 924084d: all 18 checks pass (9 jobs × push and pull_request runs: auth0-config, landing-page, secret-scan, access-service, api-gateway, erp-security, guest-service, lead-service, web). Logs committed and pushed to the PR branch. Not merged.

@@ -35,6 +35,8 @@ public class Auth0Admin implements IdentityAdmin {
     private static final ParameterizedTypeReference<List<Map<String, Object>>> LIST = new ParameterizedTypeReference<>() { };
     private static final ParameterizedTypeReference<Map<String, Object>> MAP = new ParameterizedTypeReference<>() { };
     private static final SecureRandom RANDOM = new SecureRandom();
+    /** The ERP API's identifier (infra/auth0/tenant/tenant.yaml resourceServers): where temporary grants live (D-455). */
+    static final String ERP_API = "erp-api";
 
     private final RestClient http;
     private final String api;
@@ -179,6 +181,38 @@ public class Auth0Admin implements IdentityAdmin {
             return null;
         });
         assignRole(userId, role);
+    }
+
+    @Override
+    public void addPermissions(String userId, Collection<String> permissions) {
+        // Needs update:users (checked on the dev tenant in the 2.2-R6b slice 1 spike: 201).
+        call(() -> http.post().uri(api + "/users/{id}/permissions", userId).headers(h -> h.setBearerAuth(token()))
+                .contentType(MediaType.APPLICATION_JSON).body(permissionBody(permissions)).retrieve().toBodilessEntity());
+    }
+
+    @Override
+    public void removePermissions(String userId, Collection<String> permissions) {
+        call(() -> http.method(HttpMethod.DELETE).uri(api + "/users/{id}/permissions", userId).headers(h -> h.setBearerAuth(token()))
+                .contentType(MediaType.APPLICATION_JSON).body(permissionBody(permissions)).retrieve().toBodilessEntity());
+    }
+
+    @Override
+    public java.util.Set<String> directPermissions(String userId) {
+        // Lists role and direct permissions with their sources; 100 is far above any user's (20 permissions in the catalogue).
+        List<Map<String, Object>> all = call(() -> http.get().uri(api + "/users/{id}/permissions?per_page=100", userId)
+                .headers(h -> h.setBearerAuth(token())).retrieve().body(LIST));
+        if (all == null) return java.util.Set.of();
+        return all.stream()
+                .filter(p -> ERP_API.equals(p.get("resource_server_identifier")))
+                .filter(p -> p.get("sources") instanceof List<?> src && src.stream()
+                        .anyMatch(x -> x instanceof Map<?, ?> m && "DIRECT".equals(m.get("source_type"))))
+                .map(p -> String.valueOf(p.get("permission_name")))
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
+    private static Map<String, Object> permissionBody(Collection<String> permissions) {
+        return Map.of("permissions", permissions.stream()
+                .map(p -> Map.of("resource_server_identifier", ERP_API, "permission_name", p)).toList());
     }
 
     /** Role ids by name, cached: the roles themselves come from infra/auth0 and don't change at runtime. */

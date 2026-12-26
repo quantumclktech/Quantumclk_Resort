@@ -6,6 +6,7 @@ import { ArrowLeft, Inbox, KeyRound, Shield } from "lucide-react";
 import { navigate } from "./route";
 import { ROLE_LABELS } from "./roles";
 import type { Employee } from "./Employees";
+import { TemporaryAccess } from "./Grants";
 
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 const role = (r: string) => ROLE_LABELS[r] ?? r;
@@ -127,6 +128,8 @@ export function RoleRequests({ request, canDecide, selfId }: { request: Request;
 
 export interface PermissionView {
   code: string; module: string; control: string; label: string; description: string; sensitive: boolean; status: string; holders: string[];
+  /** People holding it through an ACTIVE temporary grant (2.2-R6b). */
+  temporaryHolders?: number;
 }
 const BUILT: Record<string, string> = { ENFORCED: "In use", MENU: "Menu only", RESERVED: "Not built yet" };
 
@@ -161,7 +164,10 @@ export function PermissionsTable({ request }: { request: Request }) {
                     <td data-label="Module">{p.module}</td>
                     <td data-label="Sensitive">{p.sensitive ? <span className="status-pill status-failed">Sensitive</span> : "—"}</td>
                     <td data-label="Status">{BUILT[p.status] ?? p.status}</td>
-                    <td data-label="Held by">{p.holders.length ? p.holders.map(role).join(", ") : "—"}</td>
+                    <td data-label="Held by">
+                      {p.holders.length ? p.holders.map(role).join(", ") : "—"}
+                      {p.temporaryHolders ? <span className="row-sub">+ {p.temporaryHolders} temporary</span> : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -177,10 +183,12 @@ interface AuditEntry { id: string; occurredAt: string; actor: string; action: st
 
 /**
  * One staff member (#employees/staff/<id>): profile, role and its permissions (roles.assign), the open role request
- * (roles.assign or roles.request) and the access history from the audit log (audit.read).
+ * (roles.assign or roles.request), temporary access (2.2-R6b; give and revoke with grants.manage) and the access history
+ * from the audit log (audit.read).
  */
-export function StaffDetail({ request, id, canAssignRoles, canRequestRoles, canReadAudit, deptName }:
-  { request: Request; id: string; canAssignRoles: boolean; canRequestRoles: boolean; canReadAudit: boolean; deptName: (c: string) => string }) {
+export function StaffDetail({ request, id, canAssignRoles, canRequestRoles, canReadAudit, canManageGrants = false, deptName }:
+  { request: Request; id: string; canAssignRoles: boolean; canRequestRoles: boolean; canReadAudit: boolean; canManageGrants?: boolean;
+    deptName: (c: string) => string }) {
   const [e, setE] = useState<Employee | null>(null);
   const [perms, setPerms] = useState<PermissionView[] | null>(null);
   const [open, setOpen] = useState<RoleRequestView | null>(null);
@@ -236,6 +244,8 @@ export function StaffDetail({ request, id, canAssignRoles, canRequestRoles, canR
           </ul>
         </div>
       )}
+
+      <TemporaryAccess request={request} employee={e} canManage={canManageGrants} />
 
       {canReadAudit && (
         <div className="table-card">
