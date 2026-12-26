@@ -1,6 +1,6 @@
-# Module: Rooms (SOW ERP-01 Property Management: room master)
+# Module: Rooms (SOW ERP-02 "Multiple room categories", ERP-03 Front Office: the room master)
 
-Status: **2.3-M2 slices 2–3 built** (2026-12-26): room master API, guided setup and Rooms page. Next: slice 4, dev seed and end-to-end test. Plan: [2.3-M2](../03-phases/phase-2/2.3-M2-pms-skeleton-room-setup-PLAN.md). API: [api.md §4a](../02-architecture/api.md). Service: [pms-service](../../services/pms-service/README.md) (:8096, `pms_db`, schema `rooms`). Decisions: D-152 (the five room types), D-463 (guided setup), D-464 (zones list, archive guard, empty database), D-465 (permissions).
+Status: **2.3-M2 slices 2–4 built** (2026-12-26): room master API, guided setup, Rooms page, dev seed, end-to-end test. Next: one verification pass, then the PR. Plan: [2.3-M2](../03-phases/phase-2/2.3-M2-pms-skeleton-room-setup-PLAN.md). API: [api.md §4a](../02-architecture/api.md). Service: [pms-service](../../services/pms-service/README.md) (:8096, `pms_db`, schema `rooms`). Decisions: D-152 (the five room types), D-463 (guided setup), D-464 (zones list, archive guard, empty database), D-465 (permissions).
 
 ## What it holds
 
@@ -40,11 +40,13 @@ You can stop at any time: the draft stays in this browser, and **Resume setup** 
 
 ## For developers
 
+- **Sample rooms for local work:** set `PMS_DEV_SEED=true` in `ERP_DEV/.env` before pms-service starts on an **empty** `pms_db`: it loads the D-152 mix (Premium Queen 101–114, Premium Twin 201–205, Suite 301, Wooden Cottage C1–C12, Private Pool Cottage PV1–PV4; zones Main building and Cottage zone). **The numbers are made up.** It goes through the same setup save (audit actor `system:dev-seed`, five events) and never touches a database that already has rooms or types. Leave it empty to see the guided setup.
+
 - Code: `com.quantumclk.erp.pms.rooms` (root: `RoomsApi`, `RoomUsageCheck`, the only things other modules may use) and `rooms.internal` (controllers, `RoomService`, `RoomListService`, `CapacityEvents`, `Checks`). Plain `JdbcTemplate`, no JPA.
 - Tables (`V2__rooms_master.sql`): `rooms.room_category`, `room_type`, `room_zone`, `room_feature`, `room` (unique index on `lower(number)`), `room_feature_link`.
 - Shared helpers in `pms.shared`: `Idempotency` (table `pms.idempotency_key`), `AuditLog` (`pms.audit_event`, append-only), `ApiException`, `Actor`.
 - Room-number writes take one advisory lock, so the duplicate check before a save is final; the unique index is the backstop.
 - **Event**: `RoomTypeCapacityChanged` v1 on `rooms.events` through the outbox (ADR-008): `{ roomTypeId, roomTypeCode, activeRooms, effectiveFrom }`, one per type per transaction. Its JSON Schema lives in `src/main/resources/events/rooms.events/`; `EventSchemaTest` checks every event the service writes against it (Q-220, D-466). Consumer: inventory (2.1-A4).
 - To block archiving a room from another module: add a bean implementing `RoomUsageCheck` that returns a reason in plain words.
-- Tests: `RoomSetupTest` (API contract, 15), `EventSchemaTest`, `PermissionRulesTest` (generated allow/deny per endpoint), `ModuleRulesTest`; web `src/rooms/numbers.test.ts` (7) and `Rooms.test.tsx` (10).
+- Tests: `RoomSetupTest` (API contract, 15), `DevSeedTest` (3), E2E `e2e/tests/rooms.spec.ts`, `EventSchemaTest`, `PermissionRulesTest` (generated allow/deny per endpoint), `ModuleRulesTest`; web `src/rooms/numbers.test.ts` (7) and `Rooms.test.tsx` (10).
 - Web: `web/src/rooms/` (`RoomSetup.tsx` the wizard, `Rooms.tsx` the page, `shared.tsx` the batch input and type fields, `numbers.ts`). The menu entry comes from the catalogue module `rooms` (any of `rooms.read`).

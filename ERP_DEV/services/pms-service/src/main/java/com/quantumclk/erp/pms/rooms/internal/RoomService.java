@@ -40,7 +40,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Rooms (ERP-01 room master, 2.3-M2 plan §3.1–§3.5): the guided setup save (D-463), bulk add, edit, archive and
+ * Rooms (room master for SOW ERP-02 / ERP-03, 2.3-M2 plan §3.1–§3.5): the guided setup save (D-463), bulk add, edit, archive and
  * restore. Every write is one transaction with its audit row and its capacity event. Room numbers are written under
  * one advisory lock, so the duplicate check before a save is the final word (the unique index is the backstop).
  */

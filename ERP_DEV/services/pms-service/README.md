@@ -18,6 +18,8 @@ Rooms, reservations, front office and housekeeping as **modules of one service**
 2. `ERP_DEV/run-pms-service.sh` (Linux/macOS) or `run-pms-service.ps1` (Windows): installs erp-security, erp-security-test and erp-events, then `spring-boot:run` on :8096.
 3. Through the gateway: `/api/v1/rooms/**`, `/api/v1/room-types|room-categories|room-zones|room-features/**`.
 
+`PMS_DEV_SEED=true` (dev only) loads 36 sample rooms with made-up numbers into an empty `pms_db` at start-up; see [rooms.md](../../docs/04-modules/rooms.md).
+
 Events go out through the outbox (`erp.events.schema=pms`) to Kafka at `KAFKA_BOOTSTRAP_SERVERS` (default `localhost:9092`).
 
 ## Test

@@ -1,4 +1,4 @@
-// The Rooms module (SOW ERP-01; 2.3-M2 plan §3.2–§3.3): the guided setup while there are no rooms, then the Rooms
+// The Rooms module (SOW ERP-02 / ERP-03; 2.3-M2 plan §3.2–§3.3): the guided setup while there are no rooms, then the Rooms
 // page with tabs for rooms, room types, zones and features, and categories. rooms.read to look, rooms.configure to
 // change (D-465). UX only: pms-service checks every request.
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";

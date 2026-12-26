@@ -27,6 +27,12 @@ These tests are skipped when `E2E_ADMIN2_PASSWORD` / `E2E_ADMIN2_TOTP_SECRET` ar
 
 Skipped without the second E2E Admin. Steps 2–4 are skipped, with the reason "Q-217", while the ADMIN role on the tenant lacks `grants.manage` (the slice 1 roles deploy is refused by the Auth0 plan).
 
+## Rooms (`tests/rooms.spec.ts`, 2.3-M2, D-463…D-465)
+1. The E2E Admin opens **Rooms**. On an empty `pms_db` they run the guided setup from scratch (one room type `E2E Cottage …`, one zone, two rooms by list); when rooms already exist they use **Add rooms**. The two new rooms are in the list.
+2. The E2E Admin archives one with a reason; it leaves the list. Clean-up archives the other (nothing is ever deleted; the numbers have a random part so reruns don't collide).
+
+Needs pms-service running (`ERP_DEV/run-pms-service.sh` or `.ps1`). Skipped, with the reason "Q-217", while the ADMIN role on the tenant lacks `rooms.read` / `rooms.configure` (the roles deploy is refused by the Auth0 plan). Note: on an empty `pms_db` the first run fills it with the test room type; set `PMS_DEV_SEED=true` before the first start of pms-service if you'd rather have the 36 dev rooms there.
+
 ## One-time setup
 1. Run the dev stack as in [DAY-ONE](../docs/00-onboarding/DAY-ONE.md): compose stack (with Mailpit), the 4 services, and the ERP on http://localhost:5173.
 2. Install the package: `cd ERP_DEV/e2e; npm ci`. No browser download is needed, because it uses the installed Google Chrome.
@@ -54,7 +60,7 @@ Skipped without the second E2E Admin. Steps 2–4 are skipped, with the reason "
    powershell -ExecutionPolicy Bypass -File ERP_DEV\e2e\run-access-service-e2e.ps1
    ```
    Linux/macOS: stop the process listening on 8091 (`ss -ltnp 'sport = :8091'` shows its pid), then `ERP_DEV/e2e/run-access-service-e2e.sh`.
-2. In another terminal: `cd ERP_DEV/e2e; npm run e2e`. Expected: `14 passed` (`6 passed`, `8 skipped` without the second E2E Admin; `11 passed`, `3 skipped` while Q-217 keeps `grants.manage` off the ADMIN role). To watch it, set `$env:E2E_HEADED="1"` first.
+2. In another terminal: `cd ERP_DEV/e2e; npm run e2e`. Expected: `16 passed` (`8 passed`, `8 skipped` without the second E2E Admin; `11 passed`, `5 skipped` while Q-217 keeps `grants.manage` and the room permissions off the ADMIN role). pms-service must be running for the rooms test. To watch it, set `$env:E2E_HEADED="1"` first.
 3. Afterwards, restart access-service normally (`ERP_DEV\run-access-service.ps1`, Linux/macOS `ERP_DEV/run-access-service.sh`) if you want real invite emails again.
 
 `npm test` runs the unit tests for the code helper (`lib/totp.mjs`, RFC 6238 vectors).
