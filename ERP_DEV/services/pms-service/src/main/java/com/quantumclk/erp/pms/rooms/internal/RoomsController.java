@@ -7,6 +7,9 @@ import com.quantumclk.erp.pms.rooms.internal.RoomDtos.RoomView;
 import com.quantumclk.erp.pms.rooms.internal.RoomDtos.SetupRequest;
 import com.quantumclk.erp.pms.rooms.internal.RoomDtos.SetupResult;
 import com.quantumclk.erp.pms.rooms.internal.RoomDtos.SetupStatus;
+import com.quantumclk.erp.pms.rooms.internal.RoomDtos.HistoryEntry;
+import com.quantumclk.erp.pms.rooms.internal.RoomDtos.StatusChange;
+import com.quantumclk.erp.pms.rooms.internal.RoomDtos.StatusSummary;
 import com.quantumclk.erp.pms.shared.Actor;
 import com.quantumclk.erp.pms.shared.ApiException;
 import org.springframework.http.HttpStatus;
@@ -27,13 +30,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** /api/v1/rooms: the guided setup (D-463), the room list, bulk add, edit, archive, restore. rooms.read / rooms.configure (D-465). */
+/** /api/v1/rooms: the guided setup (D-463), the room list, bulk add, edit, archive, restore (rooms.read / rooms.configure, D-465); room status changes, history and summary (2.3-M3). */
 @RestController
 class RoomsController {
     private final RoomService rooms;
+    private final StatusService status;
 
-    RoomsController(RoomService rooms) {
+    RoomsController(RoomService rooms, StatusService status) {
         this.rooms = rooms;
+        this.status = status;
     }
 
     @GetMapping("/api/v1/rooms/setup-status")
@@ -81,5 +86,25 @@ class RoomsController {
     @PreAuthorize("hasAuthority('PERM_rooms.configure')")
     RoomView restore(Authentication auth, @PathVariable UUID id, @RequestBody(required = false) Reason body) {
         return rooms.restore(Actor.of(auth), id, body == null ? null : body.reason());
+    }
+
+    // ---- status (2.3-M3, D-467…D-470): the rule table decides which change each permission may make
+
+    @PostMapping("/api/v1/rooms/{id}/status")
+    @PreAuthorize("hasAnyAuthority('PERM_housekeeping.tasks_complete', 'PERM_housekeeping.inspect', 'PERM_rooms.status_update', 'PERM_rooms.status_override')")
+    RoomView changeStatus(Authentication auth, @PathVariable UUID id, @RequestBody StatusChange body) {
+        return status.change(Actor.of(auth), id, body);
+    }
+
+    @GetMapping("/api/v1/rooms/{id}/status-history")
+    @PreAuthorize("hasAuthority('PERM_rooms.read')")
+    List<HistoryEntry> history(@PathVariable UUID id, @RequestParam(defaultValue = "50") int limit) {
+        return status.history(id, limit);
+    }
+
+    @GetMapping("/api/v1/rooms/status-summary")
+    @PreAuthorize("hasAuthority('PERM_rooms.read')")
+    StatusSummary summary() {
+        return status.summary();
     }
 }

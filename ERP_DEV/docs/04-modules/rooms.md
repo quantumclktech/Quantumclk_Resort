@@ -1,6 +1,6 @@
 # Module: Rooms (SOW ERP-02 "Multiple room categories", ERP-03 Front Office: the room master)
 
-Status: **2.3-M2 slices 2–4 built** (2026-12-26): room master API, guided setup, Rooms page, dev seed, end-to-end test. Next: one verification pass, then the PR. Plan: [2.3-M2](../03-phases/phase-2/2.3-M2-pms-skeleton-room-setup-PLAN.md). API: [api.md §4a](../02-architecture/api.md). Service: [pms-service](../../services/pms-service/README.md) (:8096, `pms_db`, schema `rooms`). Decisions: D-152 (the five room types), D-463 (guided setup), D-464 (zones list, archive guard, empty database), D-465 (permissions).
+Status: **2.3-M2 merged** (PR #38); **2.3-M3 room status engine** slices 1 (API) and 2 (web: status column, filter, menu, history) built 2026-12-26, E2E next ([plan](../03-phases/phase-2/2.3-M3-room-status-engine-PLAN.md)). Plan: [2.3-M2](../03-phases/phase-2/2.3-M2-pms-skeleton-room-setup-PLAN.md). API: [api.md §4a](../02-architecture/api.md). Service: [pms-service](../../services/pms-service/README.md) (:8096, `pms_db`, schema `rooms`). Decisions: D-152 (the five room types), D-463 (guided setup), D-464 (zones list, archive guard, empty database), D-465 (permissions).
 
 ## What it holds
 
@@ -38,6 +38,29 @@ You can stop at any time: the draft stays in this browser, and **Resume setup** 
 - **Two people editing**: every edit carries the version it started from; a stale one gets 409 `STALE` and the screen asks to reload.
 - **Double clicks**: setup and bulk add need an `Idempotency-Key`; the same key returns the first result instead of saving twice.
 
+## Room status (2.3-M3, D-467…D-471)
+
+Each room has three parts, and the screen shows one code made from them:
+
+| Part | Values | Who changes it |
+|---|---|---|
+| Occupancy | VACANT, OCCUPIED | Front office only, at check-in and check-out (`RoomsApi`; the stays unit) |
+| Housekeeping | DIRTY, CLEANING, CLEAN, INSPECTED | Housekeeping, the supervisor, reception, the GM (rule table below) |
+| Service | IN_SERVICE, OUT_OF_SERVICE, OUT_OF_ORDER | Blocks (2.3-M4); fixed at IN_SERVICE until then |
+
+Code: **OOO** out of order, **OOS** out of service, **OC/OD** occupied clean/dirty, **READY** vacant and inspected (or clean when inspection is off), **VC** vacant clean waiting for inspection, **VD** vacant dirty. New rooms start VACANT·DIRTY (D-468), so they are cleaned before the first guest.
+
+| Change | Permission | Reason |
+|---|---|---|
+| DIRTY → CLEANING → CLEAN | `housekeeping.tasks_complete` | |
+| CLEAN → INSPECTED (pass), CLEAN → DIRTY (fail) | `housekeeping.inspect`, only when inspection is on | fail: required |
+| CLEAN or INSPECTED → DIRTY | `rooms.status_update` | required |
+| any other change | `rooms.status_override` (audited, marked in history) | required |
+
+**On the Rooms page:** the **Status** column shows each room's code in words with a colour (Ready, Vacant dirty, …), and the **Status** filter narrows the list. If you may change a room, a small arrow next to its status opens a menu with only the changes you are allowed now (Start cleaning, Mark clean, Pass inspection, Mark dirty); a change that needs a reason asks for one. If someone changed the room a moment before you, you see "Room 101 was changed by … Check again." and the list reloads. **Edit** shows the room's last 20 status changes (who, when, why).
+
+Inspection is on by default (`rooms.room_setting.inspection_required`, D-470; the client confirms under Q-059). Every change writes one history row (append-only, the database refuses edits) and a `RoomStatusChanged` event; reaching READY adds `RoomReady`, becoming DIRTY adds `CleaningRequired`. A stale tap gets 409 `STALE` ("changed by {name}, check again"). Check-in needs READY unless a GM override reason is given (audited `ROOM_CHECKIN_OVERRIDE`); check-out makes the room DIRTY. Both are idempotent by stay reference. A room with a guest can't be archived.
+
 ## For developers
 
 - **Sample rooms for local work:** set `PMS_DEV_SEED=true` in `ERP_DEV/.env` before pms-service starts on an **empty** `pms_db`: it loads the D-152 mix (Premium Queen 101–114, Premium Twin 201–205, Suite 301, Wooden Cottage C1–C12, Private Pool Cottage PV1–PV4; zones Main building and Cottage zone). **The numbers are made up.** It goes through the same setup save (audit actor `system:dev-seed`, five events) and never touches a database that already has rooms or types. Leave it empty to see the guided setup.
@@ -47,6 +70,7 @@ You can stop at any time: the draft stays in this browser, and **Resume setup** 
 - Shared helpers in `pms.shared`: `Idempotency` (table `pms.idempotency_key`), `AuditLog` (`pms.audit_event`, append-only), `ApiException`, `Actor`.
 - Room-number writes take one advisory lock, so the duplicate check before a save is final; the unique index is the backstop.
 - **Event**: `RoomTypeCapacityChanged` v1 on `rooms.events` through the outbox (ADR-008): `{ roomTypeId, roomTypeCode, activeRooms, effectiveFrom }`, one per type per transaction. Its JSON Schema lives in `src/main/resources/events/rooms.events/`; `EventSchemaTest` checks every event the service writes against it (Q-220, D-466). Consumer: inventory (2.1-A4).
+- **Status engine** (2.3-M3): `rooms.RoomStatus` (the code and `derive()`), `RoomState`, `RoomsApi.checkIn/checkOut`; `rooms.internal.StatusRules` (the rule table, data), `StatusService` (the one place a status changes: row lock, `status_version`, history row, events, audit), `OccupiedRoomCheck`, `Held` (the caller's permissions for `allowedChanges`). Tables in `V3__room_status.sql`: room columns `occupancy, housekeeping, service, stay_ref, status_version, status_changed_at`; `rooms.room_status_history` (append-only trigger); `rooms.room_setting`. Tests: `RoomStatusTest`, `StatusRulesTest`, `RoomStatusApiTest`, `RoomsApiTest`, `EventSchemaTest`.
 - To block archiving a room from another module: add a bean implementing `RoomUsageCheck` that returns a reason in plain words.
-- Tests: `RoomSetupTest` (API contract, 15), `DevSeedTest` (3), E2E `e2e/tests/rooms.spec.ts`, `EventSchemaTest`, `PermissionRulesTest` (generated allow/deny per endpoint), `ModuleRulesTest`; web `src/rooms/numbers.test.ts` (7) and `Rooms.test.tsx` (10).
+- Tests: `RoomSetupTest` (API contract, 15), `DevSeedTest` (3), E2E `e2e/tests/rooms.spec.ts`, `EventSchemaTest`, `PermissionRulesTest` (generated allow/deny per endpoint), `ModuleRulesTest`; web `src/rooms/numbers.test.ts` (7) and `Rooms.test.tsx` (15; status column, filter, menu, reason, stale tap, history: 2.3-M3).
 - Web: `web/src/rooms/` (`RoomSetup.tsx` the wizard, `Rooms.tsx` the page, `shared.tsx` the batch input and type fields, `numbers.ts`). The menu entry comes from the catalogue module `rooms` (any of `rooms.read`).

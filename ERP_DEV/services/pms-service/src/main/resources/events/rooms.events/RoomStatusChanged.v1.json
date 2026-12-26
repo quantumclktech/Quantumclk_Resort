@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://goldenhills.erp/events/rooms.events/RoomStatusChanged.v1.json",
+  "title": "RoomStatusChanged v1",
+  "description": "One part of a room's status changed (2.3-M3 plan §3.5, D-467). Ids and codes only; no guest data, no stay reference.",
+  "type": "object",
+  "required": ["roomId", "number", "dimension", "from", "to", "derived", "source", "at"],
+  "additionalProperties": false,
+  "properties": {
+    "roomId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "number": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,9}$" },
+    "dimension": { "enum": ["OCCUPANCY", "HOUSEKEEPING", "SERVICE"] },
+    "from": { "enum": ["VACANT", "OCCUPIED", "DIRTY", "CLEANING", "CLEAN", "INSPECTED", "IN_SERVICE", "OUT_OF_SERVICE", "OUT_OF_ORDER"] },
+    "to": { "enum": ["VACANT", "OCCUPIED", "DIRTY", "CLEANING", "CLEAN", "INSPECTED", "IN_SERVICE", "OUT_OF_SERVICE", "OUT_OF_ORDER"] },
+    "derived": { "enum": ["READY", "VC", "VD", "OC", "OD", "OOS", "OOO"] },
+    "source": { "enum": ["USER", "SYSTEM", "FRONT_OFFICE"] },
+    "at": { "type": "string", "format": "date-time" }
+  }
+}

@@ -43,6 +43,9 @@ class EventSchemaTest {
 
     @BeforeEach
     void empty() {
+        jdbc.execute("ALTER TABLE rooms.room_status_history DISABLE TRIGGER USER");
+        jdbc.update("DELETE FROM rooms.room_status_history");
+        jdbc.execute("ALTER TABLE rooms.room_status_history ENABLE TRIGGER USER");
         for (String t : List.of("rooms.room_feature_link", "rooms.room", "rooms.room_feature", "rooms.room_zone", "rooms.room_type",
                 "rooms.room_category", "pms.outbox_event", "pms.idempotency_key")) {
             jdbc.update("DELETE FROM " + t);
@@ -69,6 +72,32 @@ class EventSchemaTest {
             Schema s = schema((String) r.get("topic"), (String) r.get("type"), (Integer) r.get("version"));
             List<Error> errors = s.validate(JSON.readTree((String) r.get("payload")));
             assertThat(errors).as(r.get("type") + " " + r.get("payload")).isEmpty();
+        }
+    }
+
+    /** 2.3-M3: a room cleaned, inspected, failed and overridden writes RoomStatusChanged, RoomReady and CleaningRequired. */
+    @Test
+    void statusEventsMatchTheirSchemas() throws Exception {
+        everyWrittenEventMatchesItsSchema();
+        String id = jdbc.queryForObject("SELECT id::text FROM rooms.room WHERE number = '101'", String.class);
+        String[][] steps = {{"CLEANING", null}, {"CLEAN", null}, {"DIRTY", "missed the bathroom"}, {"INSPECTED", "GM checked it"}};
+        int version = 0;
+        for (String[] step : steps) {
+            String body = "{\"dimension\":\"HOUSEKEEPING\",\"to\":\"" + step[0] + "\",\"expectedVersion\":" + version++
+                    + (step[1] == null ? "" : ",\"note\":\"" + step[1] + "\"") + "}";
+            mvc.perform(post("/api/v1/rooms/" + id + "/status").header("Authorization", "Bearer " + RoomStatusApiTest.ALL)
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+        }
+        var rows = jdbc.queryForList("SELECT topic, type, version, payload::text AS payload FROM pms.outbox_event");
+        assertThat(rows).extracting(r -> r.get("type")).contains("RoomStatusChanged", "RoomReady", "CleaningRequired");
+        for (var r : rows) {
+            List<Error> errors = schema((String) r.get("topic"), (String) r.get("type"), (Integer) r.get("version"))
+                    .validate(JSON.readTree((String) r.get("payload")));
+            assertThat(errors).as(r.get("type") + " " + r.get("payload")).isEmpty();
+        }
+        for (String type : List.of("RoomStatusChanged", "RoomReady", "CleaningRequired")) {
+            assertThat(schema("rooms.events", type, 1).validate(JSON.readTree("{\"roomId\":\"" + UUID.randomUUID() + "\"}")))
+                    .as(type + " without its fields").isNotEmpty();
         }
     }
 

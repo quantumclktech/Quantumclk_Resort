@@ -16,6 +16,9 @@ export interface RoomView {
   id: string; number: string; roomTypeId: string; roomTypeCode: string; roomTypeName: string; zoneId: string; zoneName: string;
   floor: string | null; features: { id: string; code: string; name: string }[]; accessible: boolean; notes: string | null;
   status: string; version: number;
+  /** 2.3-M3 (D-467): the three parts, the code made from them, and the changes this caller may make now. */
+  occupancy: string; housekeeping: string; service: string; roomStatus: string; statusVersion: number;
+  allowedChanges: { to: string; reasonRequired: boolean }[];
 }
 
 /** A new UUID for an Idempotency-Key (crypto.randomUUID where the browser has it). */

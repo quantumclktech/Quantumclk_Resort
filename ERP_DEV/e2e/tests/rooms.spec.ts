@@ -1,6 +1,7 @@
 // Room setup, clicked through in a real browser against the Auth0 dev tenant (2.3-M2 plan §4 test 10; D-463…D-465).
 // The E2E Admin opens Rooms. On an empty pms_db they run the guided setup from scratch; when rooms already exist they
-// use Add rooms instead. Either way they see the new rooms and archive one with a reason. Numbers carry a random part
+// use Add rooms instead. Either way they see the new rooms and archive one with a reason; then (2.3-M3) they clean and
+// inspect the other until it shows Ready, and see its status history. Numbers carry a random part
 // so a rerun never collides (numbers are unique for ever). Clean-up archives what the test made (nothing is deleted).
 //
 // Needs pms-service running and the ADMIN role holding rooms.read and rooms.configure on the tenant: until the roles
@@ -64,6 +65,24 @@ test("the Admin archives a room with a reason", async () => {
   await admin.getByRole("button", { name: `Archive ${numbers[0]}` }).click();
   await expect(admin.getByRole("status")).toContainText(`Room ${numbers[0]} archived`);
   await expect(admin.getByRole("row").filter({ hasText: numbers[0] })).toHaveCount(0);   // archived rooms are hidden
+});
+
+test("the Admin cleans and inspects a new room until it is Ready, and sees the history", async () => {   // 2.3-M3 plan §4 test 10
+  test.skip(!ready, "skipped with the first step (Q-217 or a failure there)");
+  const n = numbers[1];
+  const row = () => admin.getByRole("row").filter({ hasText: n });
+  await expect(row()).toContainText("Vacant dirty");   // new rooms start VACANT·DIRTY (D-468)
+  for (const [action, now] of [["Start cleaning", "Cleaning"], ["Mark clean", "Clean"], ["Pass inspection", "Inspected"]]) {
+    await admin.getByRole("button", { name: `Change status of ${n}` }).click();
+    await admin.getByRole("menu", { name: `Status of ${n}` }).getByRole("menuitem", { name: action }).click();
+    await expect(admin.getByRole("status")).toContainText(`Room ${n}: ${now}`);
+  }
+  await expect(row()).toContainText("Ready");   // inspection on by default (D-470)
+  await admin.getByRole("button", { name: `Edit ${n}` }).click();
+  const history = admin.getByRole("list", { name: "Status history" });
+  await expect(history).toContainText("Clean → Inspected");
+  await expect(history).toContainText("Dirty → Cleaning");
+  await admin.getByRole("dialog", { name: `Edit room ${n}` }).getByRole("button", { name: "Cancel" }).click();
 });
 
 test.afterAll(async () => {

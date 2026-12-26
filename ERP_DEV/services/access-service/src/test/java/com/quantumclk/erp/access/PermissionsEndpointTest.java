@@ -16,7 +16,7 @@ class PermissionsEndpointTest extends IdentityStack {
     @Test
     void anAdminSeesEveryStaffPermissionWithItsHolders() throws Exception {
         mvc.perform(get("/api/v1/admin/permissions").header("Authorization", ADMIN_TOKEN)).andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(21)))   // 22 in the catalogue (rooms.read, rooms.configure: 2.3-M2) minus the machine-only guests.provision
+                .andExpect(jsonPath("$", hasSize(25)))   // 26 in the catalogue (rooms.read, rooms.configure: 2.3-M2; 4 status permissions: 2.3-M3) minus the machine-only guests.provision
                 .andExpect(jsonPath("$[?(@.code == 'guests.provision')]").isEmpty())
                 .andExpect(jsonPath("$[?(@.code == 'roles.assign')].sensitive").value(true))
                 .andExpect(jsonPath("$[?(@.code == 'roles.assign')].holders[*]", contains("ADMIN")))

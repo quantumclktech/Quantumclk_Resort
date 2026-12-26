@@ -1189,3 +1189,13 @@ td.is-empty { color: var(--muted); }
 .feature-picks { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .rooms { display: grid; gap: 16px; }
 .rooms .table-card + .table-card { margin-top: 4px; }
+/* Room status (2.3-M3): label + small menu with only the allowed changes; history in the edit drawer. */
+.room-status-cell { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.room-status-cell .btn-small { min-height: 28px; min-width: 28px; padding: 0 4px; }
+.room-status-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; display: grid; min-width: 170px; padding: 4px;
+  border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); box-shadow: 0 6px 18px rgb(0 0 0 / 0.12); }
+.room-status-menu button { justify-content: flex-start; background: transparent; color: var(--ink); text-align: left; }
+.room-status-menu button:hover, .room-status-menu button:focus-visible { background: var(--surface-2); }
+.room-history { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 12px; }
+.room-history h3 { font-size: 15px; margin: 0 0 8px; }
+.room-history ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 14px; }

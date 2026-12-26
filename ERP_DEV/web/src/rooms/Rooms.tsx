@@ -1,8 +1,10 @@
 // The Rooms module (SOW ERP-02 / ERP-03; 2.3-M2 plan §3.2–§3.3): the guided setup while there are no rooms, then the Rooms
 // page with tabs for rooms, room types, zones and features, and categories. rooms.read to look, rooms.configure to
-// change (D-465). UX only: pms-service checks every request.
+// change (D-465). Room status (2.3-M3 plan §3.7, D-467…D-471): a status column and filter, a menu with only the changes the
+// server allows this user, and the room's recent status changes in the edit drawer. UX only: pms-service checks every request.
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { BedDouble, Building2, Layers, Pencil, Plus, Tags, X } from "lucide-react";
+import { BedDouble, Building2, ChevronDown, Layers, Pencil, Plus, Tags, X } from "lucide-react";
+import { ApiError } from "../api";
 import { usePermission } from "../permissions";
 import { RoomSetup } from "./RoomSetup";
 import {
@@ -69,6 +71,25 @@ function RoomsPage({ request, canConfigure }: { request: Request; canConfigure: 
     }
   }, [request, load]);
 
+  /** A housekeeping status change. A stale tap (someone changed the room first) shows who and reloads the list. */
+  const changeStatus: ChangeStatus = useCallback(async (room, to, reasonRequired) => {
+    let note: string | undefined;
+    if (reasonRequired) {
+      note = window.prompt(`Why set room ${room.number} to ${HK[to] ?? to}? Kept in the room's history.`)?.trim();
+      if (!note) return;
+    }
+    setError(null); setNotice(null);
+    try {
+      await request(`/api/v1/rooms/${room.id}/status`, { method: "POST",
+        body: JSON.stringify({ dimension: "HOUSEKEEPING", to, expectedVersion: room.statusVersion, ...(note ? { note } : {}) }) });
+      setNotice(`Room ${room.number}: ${HK[to] ?? to}.`);
+      load();
+    } catch (e) {
+      setError(errorText(e));
+      if (e instanceof ApiError && e.body?.code === "STALE") load();
+    }
+  }, [request, load]);
+
   /** Archive or restore with a reason, which the audit log keeps. */
   const toggle = (path: string, name: string, archived: boolean) => {
     const reason = window.prompt(`${archived ? "Why bring back" : "Why archive"} ${name}? Kept in the audit log.`)?.trim();
@@ -87,7 +108,7 @@ function RoomsPage({ request, canConfigure }: { request: Request; canConfigure: 
       {notice && <p role="status">{notice}</p>}
       {!data ? <p>Loading…</p> : (
         <>
-          {tab === "rooms" && <RoomList data={data} request={request} canConfigure={canConfigure} act={act} toggle={toggle}
+          {tab === "rooms" && <RoomList data={data} request={request} canConfigure={canConfigure} act={act} toggle={toggle} changeStatus={changeStatus}
                                          onAdded={(n) => { setNotice(`${n} ${n === 1 ? "room" : "rooms"} added.`); load(); }} />}
           {tab === "types" && <TypeList data={data} canConfigure={canConfigure} act={act} toggle={toggle} />}
           {tab === "zones" && (
@@ -113,20 +134,33 @@ function RoomsPage({ request, canConfigure }: { request: Request; canConfigure: 
 
 type Act = (path: string, body: unknown, done: string, method?: string) => Promise<boolean>;
 type Toggle = (path: string, name: string, archived: boolean) => void;
+type ChangeStatus = (room: RoomView, to: string, reasonRequired: boolean) => Promise<void>;
 const STATUS: Record<string, string> = { ACTIVE: "Active", ARCHIVED: "Archived" };
+/** The derived room status in words, with a tone for its colour; the words always show, never colour alone. */
+const ROOM_STATUS: Record<string, { label: string; tone: string }> = {
+  READY: { label: "Ready", tone: "ok" }, VC: { label: "Vacant clean", tone: "info" }, VD: { label: "Vacant dirty", tone: "warn" },
+  OC: { label: "Occupied clean", tone: "neutral" }, OD: { label: "Occupied dirty", tone: "neutral" },
+  OOS: { label: "Out of service", tone: "bad" }, OOO: { label: "Out of order", tone: "bad" },
+};
+const HK: Record<string, string> = { DIRTY: "Dirty", CLEANING: "Cleaning", CLEAN: "Clean", INSPECTED: "Inspected",
+  VACANT: "Vacant", OCCUPIED: "Occupied", IN_SERVICE: "In service", OUT_OF_SERVICE: "Out of service", OUT_OF_ORDER: "Out of order" };
+/** What the menu item says for each target housekeeping state. */
+const ACTION: Record<string, string> = { CLEANING: "Start cleaning", CLEAN: "Mark clean", INSPECTED: "Pass inspection", DIRTY: "Mark dirty" };
 
 // ---------------------------------------------------------------- rooms
 
-function RoomList({ data, request, canConfigure, act, toggle, onAdded }: {
-  data: Data; request: Request; canConfigure: boolean; act: Act; toggle: Toggle; onAdded: (n: number) => void;
+function RoomList({ data, request, canConfigure, act, toggle, changeStatus, onAdded }: {
+  data: Data; request: Request; canConfigure: boolean; act: Act; toggle: Toggle; changeStatus: ChangeStatus; onAdded: (n: number) => void;
 }) {
   const [find, setFind] = useState("");
   const [type, setType] = useState("");
+  const [status, setStatus] = useState("");
   const [archived, setArchived] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<RoomView | null>(null);
   const q = find.trim().toLowerCase();
   const shown = data.rooms.filter((r) => (archived || r.status === "ACTIVE") && (!type || r.roomTypeId === type)
+    && (!status || (r.status === "ACTIVE" && r.roomStatus === status))
     && (!q || r.number.toLowerCase().includes(q) || r.zoneName.toLowerCase().includes(q)));
   const active = data.rooms.filter((r) => r.status === "ACTIVE").length;
 
@@ -144,6 +178,12 @@ function RoomList({ data, request, canConfigure, act, toggle, onAdded }: {
             {data.types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </label>
+        <label>Status
+          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">All</option>
+            {Object.entries(ROOM_STATUS).map(([code, s]) => <option key={code} value={code}>{s.label}</option>)}
+          </select>
+        </label>
         <label className="checkbox-label"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />Show archived</label>
       </div>
       {shown.length === 0 ? <p className="is-empty">No rooms match.</p> : (
@@ -159,7 +199,7 @@ function RoomList({ data, request, canConfigure, act, toggle, onAdded }: {
                   <td data-label="Zone">{r.zoneName}</td>
                   <td data-label="Floor">{r.floor ?? "—"}</td>
                   <td data-label="Features">{r.features.map((f) => f.name).join(", ") || "—"}</td>
-                  <td data-label="Status">{STATUS[r.status] ?? r.status}</td>
+                  <td data-label="Status"><RoomStatusCell room={r} changeStatus={changeStatus} /></td>
                   {canConfigure && (
                     <td className="actions">
                       {r.status === "ACTIVE" && (
@@ -178,7 +218,70 @@ function RoomList({ data, request, canConfigure, act, toggle, onAdded }: {
         </div>
       )}
       {adding && <AddRooms data={data} request={request} onClose={() => setAdding(false)} onSaved={(n) => { setAdding(false); onAdded(n); }} />}
-      {editing && <EditRoom room={editing} data={data} act={act} onClose={() => setEditing(null)} />}
+      {editing && <EditRoom room={editing} data={data} request={request} act={act} onClose={() => setEditing(null)} />}
+    </section>
+  );
+}
+
+/** The status label and, when the server allows this user any change, a small menu with only those changes. */
+function RoomStatusCell({ room, changeStatus }: { room: RoomView; changeStatus: ChangeStatus }) {
+  const [open, setOpen] = useState(false);
+  if (room.status !== "ACTIVE") return <span className="status-pill room-status tone-neutral">{STATUS[room.status] ?? room.status}</span>;
+  const s = ROOM_STATUS[room.roomStatus] ?? { label: room.roomStatus, tone: "neutral" };
+  return (
+    <span className="room-status-cell">
+      <span className={`status-pill room-status tone-${s.tone}`} title={`${HK[room.occupancy] ?? room.occupancy}, ${HK[room.housekeeping] ?? room.housekeeping}`}>
+        <span className="status-dot" aria-hidden="true" />{s.label}
+      </span>
+      {room.allowedChanges.length > 0 && (
+        <>
+          <button type="button" className="btn-outline btn-small" aria-label={`Change status of ${room.number}`} aria-haspopup="menu"
+                  aria-expanded={open} onClick={() => setOpen(!open)}>
+            <ChevronDown size={14} aria-hidden="true" />
+          </button>
+          {open && (
+            <span className="room-status-menu" role="menu" aria-label={`Status of ${room.number}`}
+                  onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
+              {room.allowedChanges.map((c) => (
+                <button key={c.to} type="button" role="menuitem"
+                        onClick={() => { setOpen(false); void changeStatus(room, c.to, c.reasonRequired); }}>
+                  {ACTION[c.to] ?? HK[c.to] ?? c.to}
+                </button>
+              ))}
+            </span>
+          )}
+        </>
+      )}
+    </span>
+  );
+}
+
+interface HistoryEntry {
+  id: string; dimension: string; from: string; to: string; derivedBefore: string; derivedAfter: string; source: string;
+  override: boolean; reasonCode: string | null; note: string | null; actor: string; at: string;
+}
+
+/** The room's last 20 status changes, newest first (append-only on the server). */
+function StatusHistory({ room, request }: { room: RoomView; request: Request }) {
+  const [items, setItems] = useState<HistoryEntry[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    request<HistoryEntry[]>(`/api/v1/rooms/${room.id}/status-history?limit=20`).then(setItems, (e) => setError(errorText(e)));
+  }, [request, room.id]);
+  return (
+    <section className="room-history" aria-label="Recent status changes">
+      <h3>Status history</h3>
+      {error ? <p role="alert">{error}</p> : !items ? <p>Loading…</p> : items.length === 0 ? <p className="is-empty">No changes yet.</p> : (
+        <ul aria-label="Status history">
+          {items.map((h) => (
+            <li key={h.id}>
+              <strong>{HK[h.from] ?? h.from} → {HK[h.to] ?? h.to}</strong>{h.override && <span className="row-sub"> (override)</span>}
+              {h.note && <span> · {h.note}</span>}
+              <span className="row-sub"> · {h.actor} · {new Date(h.at).toLocaleString()}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -263,7 +366,7 @@ function AddRooms({ data, request, onClose, onSaved }: { data: Data; request: Re
   );
 }
 
-function EditRoom({ room, data, act, onClose }: { room: RoomView; data: Data; act: Act; onClose: () => void }) {
+function EditRoom({ room, data, request, act, onClose }: { room: RoomView; data: Data; request: Request; act: Act; onClose: () => void }) {
   const [number, setNumber] = useState(room.number);
   const [type, setType] = useState(room.roomTypeId);
   const [zone, setZone] = useState(room.zoneId);
@@ -317,6 +420,7 @@ function EditRoom({ room, data, act, onClose }: { room: RoomView; data: Data; ac
           <button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
         </div>
       </form>
+      <StatusHistory room={room} request={request} />
     </Drawer>
   );
 }
