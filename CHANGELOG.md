@@ -35,6 +35,7 @@ All notable changes to the Golden Hills Resort ERP. Format: [Keep a Changelog](h
   - Auth0: permission `grants.manage` (ADMIN, sensitive).
   - access_db Flyway V12 `temporary_grant`; grants copied to Auth0 as user-level permissions on erp-api; a sensitive permission needs a second Administrator; revoke removes it in Auth0 first; the identity repair also sets user-level permissions.
   - `POST /api/v1/admin/employees/{id}/grants`, `GET /api/v1/admin/grants`, `GET /api/v1/admin/employees/{id}/grants`, approve, reject, cancel, revoke.
+  - An expiry job every minute; deactivation ends a person's grants; `GET /api/v1/admin/permissions` adds `temporaryHolders`.
 
 ### Fixed
 - **Half-applied Auth0 changes** (2.2-R6a-F1, Q-219, D-448…D-452): when Auth0 refused a later call (e.g. ending sessions), a role or department change rolled back in the ERP but stayed in Auth0, so a person could get a role the ERP didn't show. Now sessions end first, a later failure puts earlier changes back, and an `identity_repair` row (access_db Flyway V11) lets the sync job set Auth0's job role and scope back to access_db. Reset OTP ends sessions before removing the authenticator. Deactivate completes when only ending the sessions is refused, and the audit says so.

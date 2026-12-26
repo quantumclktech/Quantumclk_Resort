@@ -108,7 +108,10 @@ test("the second Admin approves; the Manager's next click asks them to sign in a
   await expect(rowIn(admin2, person.username).first()).toContainText("Approved");
 });
 
+let cleaned = false;
+
 test("clean-up: the test Managers (now Administrators) of this and earlier runs are deactivated (D-403)", async () => {
+  cleaned = true;
   await reopenEmployees(admin2);
   await expect(rowIn(admin2, person.email)).toContainText("Administrator");
   const leftovers = admin2.getByRole("row").filter({ hasText: /e2e\.mgr\./ }).filter({ has: admin2.getByRole("button", { name: "Deactivate" }) });
@@ -119,5 +122,25 @@ test("clean-up: the test Managers (now Administrators) of this and earlier runs 
       await leftovers.first().getByRole("button", { name: "Deactivate" }).click();
       await expect(leftovers).toHaveCount(n - 1, { timeout: 5_000 });
     }).toPass({ timeout: 60_000, intervals: [5_000] });
+  }
+});
+
+// When an earlier step failed (e.g. Auth0 refusing to end sessions, Q-218) the clean-up test above doesn't run: the
+// first Admin deactivates this run's Manager here instead, so no test account is left active (2.2-R6b).
+test.afterAll(async () => {
+  if (cleaned || !admin || admin.isClosed()) return;
+  try {
+    await reopenEmployees(admin);
+    await expect(admin.getByRole("row").filter({ hasText: /e2e\.admin@/ })).toBeVisible();
+    const left = rowIn(admin, person.email).filter({ has: admin.getByRole("button", { name: "Deactivate" }) });
+    if (await left.count()) {
+      await expect(async () => {
+        answerPrompt(admin, "E2E: clean-up after a failed four-eyes run");
+        await left.first().getByRole("button", { name: "Deactivate" }).click();
+        await expect(left).toHaveCount(0, { timeout: 5_000 });
+      }).toPass({ timeout: 60_000, intervals: [5_000] });
+    }
+  } catch (e) {
+    console.warn(`CLEAN-UP INCOMPLETE: ${person.email} may still be active (${(e as Error).message})`);
   }
 });

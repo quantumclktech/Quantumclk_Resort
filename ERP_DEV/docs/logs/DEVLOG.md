@@ -1357,3 +1357,48 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
   - Docker containers started (`docker compose … start`: postgres, redis, mailpit, proxy).
   - access-service started with ./run-access-service.sh: Flyway "Successfully applied 1 migration"; flyway_schema_history 12 "temporary grant" success = t; `temporary_grant` exists, 0 rows. dev access_db now at V12.
   - access-service stopped again (Java 40342, Maven 39123); port 8091 free. The containers are left running for slice 3.
+- 2026-12-26T09:02:26+05:30: Ashish: "yes commit the logs and start slice 3" → logs committed as 220e101. R6b slice 3 built (uncommitted).
+  - Tests first: GrantExpiryTest 6/6 red against an empty expireDue() stub.
+  - Built: GrantService.expireDue (every ERP_GRANTS_EXPIRY_INTERVAL, default PT1M; FOR UPDATE SKIP LOCKED per grant, employee lock skipped when held; Auth0 removal first, marker, logout best effort; EXPIRED, audit GRANT_EXPIRED as SYSTEM_SYNC; an Auth0 refusal keeps it ACTIVE for the next run). GrantService.endAllFor called by AccountService.setActive on deactivation after the block: ACTIVE → REVOKED "Employee deactivated", PENDING/FAILED → CANCELLED; an Auth0 refusal there doesn't stop the deactivation and writes an identity_repair row (IdentityRepairs.request) so the sync job removes it. PermissionsController adds temporaryHolders. Test property erp.grants.expiry-initial-delay=PT24H.
+  - First green run: the 2 deactivation tests failed with a 500, a NullPointerException in FakeIdentity.setEnabled: my tests didn't create the fake Auth0 account (existingEmployee doesn't). Fixed in the test; those 2 rerun: pass. Same run: AccountManagementTest 12, PermissionsEndpointTest 2, TemporaryGrantTest 17 pass.
+  - Docs: AUTHENTICATION §3 (expiry, deactivation), api.md, access-service README (ERP_GRANTS_EXPIRY_INTERVAL), SECURITY-TESTS row, CHANGELOG.
+  - Ashish (2026-12-26, typed then by voice): keep testing focused; implementation first, no suite runs after each slice; one complete verification pass before pushing (correctness, connectivity, main E2E incl. four-eyes); fix and rerun only affected checks; report and wait before pushing. Commits still asked for, proposed with the report. So: slices 4 and 5 next, no full runs until the verification pass.
+- 2026-12-26T09:05:01+05:30: R6b slice 4 (web) built, uncommitted.
+  - Tests first: src/Grants.test.tsx 7/7 red.
+  - Built:
+    - src/Grants.tsx: TemporaryAccess on the staff page, the GiveGrant drawer, GrantRequests in the Requests tab.
+    - Access.tsx: StaffDetail renders TemporaryAccess; Permissions shows "+ N temporary".
+    - Employees: prop canManageGrants; the Requests tab appears for grants.manage too.
+    - App passes usePermission("grants.manage"); permissions.tsx adds useHeldPermissions().
+  - Ran only the affected files: Grants.test.tsx + Access.test.tsx, 19/19 pass. Type check, lint and the full web run are left for the verification pass (Ashish 2026-12-26).
+  - Docs: web README row.
+- 2026-12-26T09:06:29+05:30: R6b slice 5 (browser E2E) written, not run yet: e2e/tests/grants.spec.ts.
+  - The story: the Admin adds a Sales Executive; gives audit.read for 1 h; the next click brings the Audit log, which opens; revoke takes it away; a sensitive employees.manage waits for the second Admin, who approves.
+  - Steps 2–4 skip with "Q-217" while the tenant's ADMIN role lacks grants.manage. No workaround.
+  - Clean-up in afterAll deactivates the Sales Executive even after a failure, and warns "CLEAN-UP INCOMPLETE" if it can't.
+  - e2e README: new section; expected counts 14 / 11 + 3 skipped under Q-217 (first written as 15 / 12, corrected: grants.spec has 4 tests).
+  - Not run under Ashish's instruction: everything is checked once in the verification pass.
+- 2026-12-26T09:16:20+05:30: R6b verification pass (one pass, per Ashish 2026-12-26). Everything uncommitted since 220e101 was checked together.
+  - **Backend:** `./mvnw verify` BUILD SUCCESS: erp-security 29, erp-security-test 15, access-service 319, guest 36, lead 41, gateway 36.
+  - **Web:**
+    - First vitest run, while Maven was loading the machine: 1 failed / 144 passed. I didn't capture which test. Rerun: 145/145. Recorded as a one-off failure under load, cause not identified.
+    - `tsc -b` OK, oxlint OK, `vite build` OK.
+  - **Auth0 config tests:** 75/75.
+  - **E2E specs:** type-checked with web's TypeScript. grants.spec had one real error (rowIn took a Page, called with a Locator), fixed. The existing helpers.ts .mjs-typing errors are not from this change.
+  - **Connectivity:**
+    - Started access-service (E2E mode), api-gateway, web dev, guest-service and lead-service. check-stack: all OK except the landing page and proxy / and /erp/, which are expected on Linux (DAY-ONE §2a); proxy /api/ OK.
+    - Through the gateway without a token: /api/v1/admin/grants, /api/v1/admin/employees/{id}/grants and /api/v1/admin/permissions answer 401 (routed and protected).
+  - **E2E run 1** (four-eyes.spec + grants.spec only; staff.spec skipped as no shared sign-in or onboarding code changed):
+    - four-eyes steps 1–2 passed. Step 3 failed: the approval answered 502, because access-service's log shows Auth0 403 "denied the service call" on ending the Manager's sessions (Q-218; D-448 ends sessions first). Nothing changed: the Manager stayed MANAGER. Step 4 didn't run. Not repeated while Q-218 stands.
+    - grants step 1 passed; steps 2–4 skipped, Q-217 (the tenant's ADMIN role has no grants.manage, drift 2026-12-25). temporary_grant has 0 rows.
+    - **Cleanup bug found:** e2e.exec.6558446 (SALES_EXECUTIVE) and e2e.mgr.6492268 (MANAGER) were left ACTIVE. None had Administrator access.
+      - grants afterAll checked the Deactivate button before the roster loaded.
+      - four-eyes cleans up only when every step passes.
+  - **Fix:**
+    - grants afterAll waits for the roster and deactivates every active e2e.exec./e2e.mgr. row.
+    - four-eyes.spec gets an afterAll that deactivates its Manager when the clean-up test didn't run.
+    - grants step 2 now waits for the new account to show ACTIVE before deciding the Q-217 skip, so the skip reason is right.
+  - **E2E rerun** of grants.spec only (2 runs: after the cleanup fix, then after the wait): 1 passed, 3 skipped (Q-217). Cleanup worked; active e2e accounts left: only e2e.admin and e2e.admin2. four-eyes.spec's new afterAll is not run (it would repeat the Q-218 flow).
+  - **Not verified live:** giving, revoking and approving a grant in Auth0 (Q-217); the four-eyes approval (Q-218); a direct permission appearing in a user's token (Auth0 documents it; slice 1 spike verified the Management API calls only).
+  - Stopped what I started (access 73801, gateway 73802, web 73804, guest 76688, lead 76689 and their children); ports free. Docker containers left running.
+  - Docs: DAY-ONE counts (access-service 319, E2E 14).
