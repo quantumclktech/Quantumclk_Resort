@@ -1353,3 +1353,7 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
   - Green: access-service 313/313 (274 + V12 4 + Auth0Admin 4 + TemporaryGrant 17 + 14 generated permission checks for the 7 new endpoints); erp-security 29; erp-security-test 15; guest 36; lead 41; gateway 36; infra/auth0 75; web 138.
   - Docs: api.md (7 endpoints), ARCHITECTURE (table), AUTHENTICATION §3 (Temporary grants), SECURITY-TESTS row, access-service README (variable, jobs, classes), DAY-ONE count, GLOSSARY, TRACEABILITY REQ-RBAC-017, CHANGELOG, OPEN_QUESTIONS note on Q-056.
   - Not done: V12 on the dev access_db (needs approval; Flyway applies it at the next access-service start); a live Auth0 run of the grant endpoints (slice 5).
+- 2026-12-26T08:30:51+05:30: Ashish: "yes commit slice 2 and apply V12 to the dev DB" → slice 2 committed as a45e4fb (not pushed).
+  - Docker containers started (`docker compose … start`: postgres, redis, mailpit, proxy).
+  - access-service started with ./run-access-service.sh: Flyway "Successfully applied 1 migration"; flyway_schema_history 12 "temporary grant" success = t; `temporary_grant` exists, 0 rows. dev access_db now at V12.
+  - access-service stopped again (Java 40342, Maven 39123); port 8091 free. The containers are left running for slice 3.
