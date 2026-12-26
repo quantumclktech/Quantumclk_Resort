@@ -1,0 +1,10 @@
+# Kafka topics (ADR-008 §6). One base name per line; create-topics.sh also creates its "<name>.dlq" twin.
+# Auto-create is off: a topic that isn't listed here doesn't exist. Add a topic with the unit that first produces it.
+rooms.events
+reservations.events
+inventory.events
+rates.events
+stays.events
+billing.events
+channel.events
+leads.events

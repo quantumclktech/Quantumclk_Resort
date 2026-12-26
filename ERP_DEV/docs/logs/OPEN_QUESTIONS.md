@@ -394,3 +394,7 @@ Earlier questions: `archive/hotel-draft:ERP_DEV/docs/logs/OPEN_QUESTIONS.md`.
 **Answer 2026-12-25 (Ashish, D-448…D-452):** Q-219 fixed in 2.2-R6a-F1 (c5449c6 step 1, 27c4e61 step 2): protective call first, inline undo, `identity_repair` + sync-job repair. The leftover e2e.mgr.5679761 is repaired by the new job in step 4 (D-451), not by hand.
 
 **Note 2026-12-25 (2.2-R6b slice 2, D-454):** Q-056 still open with the client. Built as configuration: `ERP_GRANTS_MAX_DURATION` (default P7D, placeholder); only `grants.manage` (ADMIN) gives a grant, sensitive permissions need a second Administrator.
+
+| ID | Question | Blocks | Default until answered |
+|---|---|---|---|
+| Q-220 | 2026-12-26: approve a JSON Schema validator for event payload contract tests (ADR-008 §5), test scope only, e.g. `com.networknt:json-schema-validator` (version checked on Maven Central when added). | 2.3-M2 payload contract tests | Envelope fields tested in erp-events; payload schemas written but not machine-checked until approved |

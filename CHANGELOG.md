@@ -5,6 +5,9 @@ All notable changes to the Golden Hills Resort ERP. Format: [Keep a Changelog](h
 ## [Unreleased]
 
 ### Added
+- **Platform ADR pack** (2.1-A1, 2.3-M1, 2.5-B1; D-459…D-462): ADR-008 events (Kafka + transactional outbox), ADR-009 pms-service (:8096, `pms_db`, schema per module), ADR-010 billing-service (:8095, `billing_db`, Money in paise, adapter contracts, OpenPDF).
+- **Kafka for local development**: `apache/kafka:4.4.0` (KRaft, one node, 512 MB heap) in `ERP_DEV/infra/docker-compose.yml`; `kafka-init` creates the topics in `infra/kafka/topics.txt` and their `.dlq` twins; auto-create off.
+- **Shared events module** `ERP_DEV/services/erp-events`: `OutboxWriter`, `OutboxRelay` (+ runner), `IdempotentConsumer`, dead-letter error handler, `outbox.sql` template, `erp.events.*` properties; tested against real Postgres and Kafka; CI job `service (erp-events)`.
 - **RBAC model** (2.2-R1, ADR-007): nine more staff roles approved for the target design (client approval pending, Q-050 / CR-002); each role is created in Auth0 with its first module.
 - **Shared security library** (2.2-R2, D-419): `ERP_DEV/services/erp-security` (token rules, authorities, 401/403 bodies, `@PublicEndpoint`) and `erp-security-test` (test tokens, ArchUnit endpoint rules); `ERP_DEV/services/pom.xml` builds a service with it (`./mvnw -pl <service> -am verify`).
 - Auth0 `erp-api` permissions `leads.report` and `memberships.report` (ADMIN only until SALES_ADMIN, D-420).

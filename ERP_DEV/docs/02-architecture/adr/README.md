@@ -11,5 +11,8 @@ One file per decision: context → decision → consequences. A record is never 
 | [ADR-005](ADR-005-hosting-backup-monitoring-cicd.md) | Hosting (VPS + Compose, staging on the 8 GB VPS), files on a volume, pgBackRest + restic, Prometheus/Grafana/Loki, CI/CD to private GHCR, k6 | Accepted (2026-11-30) |
 | [ADR-006](ADR-006-auth0-identity.md) | Auth0 for staff and guests, one tenant per environment, config as code (`infra/auth0`), I1 spike evidence | Proposed (2026-12-02, 2.0-I1) |
 | [ADR-007](ADR-007-rbac-model.md) | Staff RBAC on Auth0: permission checks only, nine approved staff roles, ownership rules (request/approve/execute), roles created with their first module | Accepted (2026-12-15, 2.2-R1) |
+| [ADR-008](ADR-008-events-kafka-outbox.md) | Events between services: one Kafka KRaft node, transactional outbox + relay, idempotent consumers, DLQ after 3 tries, JSON envelope + schema files, shared `erp-events` module | Accepted (2026-12-26, 2.1-A1) |
+| [ADR-009](ADR-009-pms-service.md) | pms-service (:8096, `pms_db`): rooms, reservations, front office, housekeeping as schema-per-module modules with ArchUnit rules | Accepted (2026-12-26, 2.3-M1) |
+| [ADR-010](ADR-010-billing-service.md) | billing-service (:8095, `billing_db`): Money in paise + one TaxEngine, payment/terminal/e-invoice adapter contracts, settlement line format, OpenPDF | Accepted (2026-12-26, 2.5-B1) |
 
 Records of the previous ERP (ADR-001/002 in the archive) are on branch `archive/hotel-draft` and do not apply to this baseline.
