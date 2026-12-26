@@ -155,7 +155,8 @@ describe("the Rooms page", () => {
   const ZONES = [{ id: "z1", code: "COTTAGE_ZONE", name: "Cottage zone", sort: 0, status: "ACTIVE", version: 0 }];
   const room = (number: string, over = {}) => ({ id: `r-${number}`, number, roomTypeId: "t1", roomTypeCode: "WOODEN_COTTAGE",
     roomTypeName: "Wooden Cottage", zoneId: "z1", zoneName: "Cottage zone", floor: "G", features: [], accessible: false, notes: null,
-    status: "ACTIVE", version: 0, ...over });
+    status: "ACTIVE", version: 0, occupancy: "VACANT", housekeeping: "DIRTY", service: "IN_SERVICE", roomStatus: "VD", statusVersion: 0,
+    allowedChanges: [] as { to: string; reasonRequired: boolean }[], ...over });
   const gets = {
     "/api/v1/rooms/setup-status": { empty: false, rooms: 2, types: [] }, "/api/v1/rooms": [room("C1"), room("C2")],
     "/api/v1/room-types": TYPES, "/api/v1/room-zones": ZONES, "/api/v1/room-features": [], "/api/v1/room-categories": [],
@@ -184,3 +185,82 @@ describe("the Rooms page", () => {
     expect(screen.queryByRole("button", { name: /Archive|Edit|Add rooms/ })).toBeNull();
   });
 });
+
+// 2.3-M3 plan §4 test 9 (slice 2): the status column, filter, status menu and history (§3.7; D-467…D-471).
+describe("room status on the Rooms page", () => {
+  const TYPES = [{ id: "t1", code: "WOODEN_COTTAGE", name: "Wooden Cottage", categoryId: "c1", categoryName: "Cottage", bedConfig: null,
+    baseOccupancy: 2, maxAdults: 2, maxChildren: 1, maxOccupancy: 3, extraBedAllowed: true, plannedRooms: 12, activeRooms: 2, sort: 0,
+    status: "ACTIVE", version: 0 }];
+  const room = (number: string, over = {}) => ({ id: `r-${number}`, number, roomTypeId: "t1", roomTypeCode: "WOODEN_COTTAGE",
+    roomTypeName: "Wooden Cottage", zoneId: "z1", zoneName: "Cottage zone", floor: "G", features: [], accessible: false, notes: null,
+    status: "ACTIVE", version: 0, occupancy: "VACANT", housekeeping: "DIRTY", service: "IN_SERVICE", roomStatus: "VD", statusVersion: 3,
+    allowedChanges: [] as { to: string; reasonRequired: boolean }[], ...over });
+  const C1 = room("C1", { allowedChanges: [{ to: "CLEANING", reasonRequired: false }, { to: "INSPECTED", reasonRequired: true }] });
+  const C2 = room("C2", { housekeeping: "INSPECTED", roomStatus: "READY" });
+  const gets = (rooms = [C1, C2]) => ({
+    "/api/v1/rooms/setup-status": { empty: false, rooms: 2, types: [] }, "/api/v1/rooms": rooms,
+    "/api/v1/room-types": TYPES, "/api/v1/room-zones": [], "/api/v1/room-features": [], "/api/v1/room-categories": [],
+    "/api/v1/rooms/r-C1/status-history": [
+      { id: "h1", dimension: "HOUSEKEEPING", from: "CLEAN", to: "DIRTY", derivedBefore: "VC", derivedAfter: "VD", source: "USER",
+        override: false, reasonCode: null, note: "missed the bathroom", actor: "Asha (supervisor)", at: "2026-12-26T10:00:00Z" },
+    ],
+  });
+  const HK = ["rooms.read", "housekeeping.tasks_complete"];
+
+  it("shows each room's status in words and filters by it", async () => {
+    show(api(gets()), ["rooms.read"]);
+    expect(await screen.findByRole("row", { name: /C1.*Vacant dirty/ })).toBeTruthy();
+    expect(screen.getByRole("row", { name: /C2.*Ready/ })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "READY" } });
+    expect(screen.queryByRole("row", { name: /C1/ })).toBeNull();
+    expect(screen.getByRole("row", { name: /C2/ })).toBeTruthy();
+  });
+
+  it("the status menu offers only the changes the server allows and sends the version it saw", async () => {
+    const sent: Sent[] = [];
+    show(api(gets(), { "/api/v1/rooms/r-C1/status": C1 }, sent), HK);
+    fireEvent.click(await screen.findByRole("button", { name: "Change status of C1" }));
+    const menu = screen.getByRole("menu", { name: "Status of C1" });
+    expect(within(menu).getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Start cleaning", "Pass inspection"]);
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Start cleaning" }));
+    expect(await screen.findByRole("status")).toBeTruthy();
+    expect(sent[0].path).toBe("/api/v1/rooms/r-C1/status");
+    expect(JSON.parse(String(sent[0].init?.body))).toEqual({ dimension: "HOUSEKEEPING", to: "CLEANING", expectedVersion: 3 });
+    expect(screen.queryByRole("button", { name: "Change status of C2" })).toBeNull();   // nothing allowed on C2
+  });
+
+  it("asks for a reason when the change needs one, and sends nothing if cancelled", async () => {
+    const prompt = vi.spyOn(window, "prompt").mockReturnValueOnce(null).mockReturnValueOnce("checked by GM");
+    const sent: Sent[] = [];
+    show(api(gets(), { "/api/v1/rooms/r-C1/status": C1 }, sent), HK);
+    fireEvent.click(await screen.findByRole("button", { name: "Change status of C1" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Pass inspection" }));
+    expect(sent).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Change status of C1" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Pass inspection" }));
+    await screen.findByRole("status");
+    expect(prompt).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(sent[0].init?.body))).toMatchObject({ to: "INSPECTED", note: "checked by GM" });
+  });
+
+  it("a stale tap says who changed the room and reloads the list", async () => {
+    const req = api(gets(), { "/api/v1/rooms/r-C1/status": new ApiError(409, {
+      code: "STALE", message: "Room C1 was changed by Ravi (housekeeping). Check again." }) });
+    show(req, HK);
+    fireEvent.click(await screen.findByRole("button", { name: "Change status of C1" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Start cleaning" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/changed by Ravi.*Check again/);
+    const listLoads = (req as unknown as { mock: { calls: [string][] } }).mock.calls.filter(([p]) => p === "/api/v1/rooms").length;
+    expect(listLoads).toBe(2);
+  });
+
+  it("the edit drawer shows the room's recent status changes", async () => {
+    show(api(gets()));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit C1" }));
+    const history = await screen.findByRole("list", { name: "Status history" });
+    expect(history.textContent).toMatch(/Clean → Dirty/);
+    expect(history.textContent).toMatch(/missed the bathroom/);
+    expect(history.textContent).toMatch(/Asha \(supervisor\)/);
+  });
+});
+
