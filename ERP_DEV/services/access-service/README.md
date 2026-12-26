@@ -35,6 +35,7 @@ curl -s localhost:8091/api/v1/me              # ✅ 401 {"code":"AUTH_REQUIRED",
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS`, `SMTP_FROM` | Gmail SMTP for now (2.0 plan §2A; resort domain later, Q-093) | Invite email |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | `localhost` / `6379` / empty | Gateway blocklist write on deactivation (D-370) |
 | `ERP_GRANTS_MAX_DURATION` | `P7D` | Longest temporary grant (2.2-R6b, D-454; placeholder until the client answers Q-056) |
+| `ERP_GRANTS_EXPIRY_INTERVAL` | `PT1M` | How often the expiry job removes due temporary grants (D-456) |
 | `PORT` | `8091` |
 
 ## S5: employee onboarding (built on Keycloak; history, replaced in 2.0-I4)

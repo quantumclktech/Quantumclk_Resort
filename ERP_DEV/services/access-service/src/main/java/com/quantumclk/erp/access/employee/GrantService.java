@@ -225,6 +225,81 @@ public class GrantService {
         if (!expired.isEmpty()) log.info("Expired {} undecided temporary grant(s)", expired.size());
     }
 
+    /**
+     * The expiry job (plan §3.6, D-456): every minute, ACTIVE grants whose time is up are removed from Auth0 and marked
+     * EXPIRED. A grant another instance holds is skipped (SKIP LOCKED), and one Auth0 refuses stays ACTIVE and is tried
+     * again next minute, so the permission outlives its expiry by about a minute, or as long as Auth0 refuses.
+     */
+    @Scheduled(initialDelayString = "${erp.grants.expiry-initial-delay:PT1M}", fixedDelayString = "${erp.grants.expiry-interval:PT1M}")
+    public void expireDue() {
+        List<UUID> due = jdbc.queryForList("""
+                SELECT id FROM temporary_grant WHERE status = 'ACTIVE' AND expires_at <= now() ORDER BY expires_at LIMIT 100""", UUID.class);
+        int ended = 0;
+        for (UUID id : due) {
+            try {
+                if (Boolean.TRUE.equals(tx.execute(s -> expireOne(id)))) ended++;
+            } catch (RuntimeException e) {
+                log.warn("Temporary grant {} is past its expiry but still active; retrying next run: {}", id, e.getMessage());
+            }
+        }
+        if (ended > 0) log.info("Expired {} temporary grant(s)", ended);
+    }
+
+    private boolean expireOne(UUID id) {
+        Row r = jdbc.query(ROW_SQL + " AND status = 'ACTIVE' AND expires_at <= now() FOR UPDATE SKIP LOCKED", ROW, id)
+                .stream().findFirst().orElse(null);
+        if (r == null) return false;                                   // ended meanwhile, or another instance has it
+        Employee e = employees.lockById(r.employeeId()).orElse(null);  // skips a locked employee: tried again next run
+        if (e == null) return false;
+        end(id, r, e.getIdpSubject(), "EXPIRED", "GRANT_EXPIRED", "Expired", Actor.SYNC_JOB);
+        return true;
+    }
+
+    /**
+     * Deactivation (plan §3.7, D-456), inside {@link AccountService#setActive} after the account is blocked: ACTIVE grants
+     * become REVOKED and waiting ones CANCELLED. The Auth0 removal is best effort here, like ending the sessions (D-450):
+     * the account is already blocked, so nothing can use the permission; if Auth0 refuses, a repair record makes the sync
+     * job remove it (D-449), before a reactivation could bring it back.
+     */
+    void endAllFor(UUID employeeId, String sub, Actor actor) {
+        List<Map<String, Object>> active = jdbc.queryForList(
+                "SELECT id, permission FROM temporary_grant WHERE employee_id = ? AND status = 'ACTIVE' FOR UPDATE", employeeId);
+        if (!active.isEmpty()) {
+            List<String> perms = active.stream().map(m -> (String) m.get("permission")).toList();
+            boolean removed = true;
+            if (sub != null) {
+                try {
+                    identity.removePermissions(sub, perms);
+                } catch (IdentityAdmin.Unavailable ex) {
+                    removed = false;
+                    repairs.request(employeeId, "temporary grants left in Auth0 at deactivation");
+                    log.warn("Employee {} deactivated, but Auth0 kept their temporary grants; the repair job removes them: {}", employeeId, ex.getMessage());
+                }
+            }
+            for (Map<String, Object> m : active) {
+                UUID id = (UUID) m.get("id");
+                jdbc.update("UPDATE temporary_grant SET status = 'REVOKED', ended_at = now(), ended_by = ?, end_reason = ? WHERE id = ?",
+                        actor.id(), DEACTIVATED, id);
+                Map<String, Object> after = new LinkedHashMap<>();
+                after.put("grantId", id.toString());
+                after.put("permission", m.get("permission"));
+                after.put("status", "REVOKED");
+                after.put("removedInAuth0", removed);
+                audit.record(actor, "GRANT_REVOKED", employeeId, Map.of("status", "ACTIVE"), after, DEACTIVATED, true);
+            }
+        }
+        List<Map<String, Object>> waiting = jdbc.queryForList("""
+                UPDATE temporary_grant SET status = 'CANCELLED', decided_at = now(), decision_reason = ?
+                WHERE employee_id = ? AND status IN ('PENDING', 'FAILED') RETURNING id, permission, kind, duration_hours""",
+                DEACTIVATED, employeeId);
+        for (Map<String, Object> m : waiting) {
+            audit.record(actor, "GRANT_CANCELLED", employeeId, null, details((UUID) m.get("id"), (String) m.get("permission"),
+                    Kind.valueOf((String) m.get("kind")), ((Number) m.get("duration_hours")).intValue()), DEACTIVATED, true);
+        }
+    }
+
+    static final String DEACTIVATED = "Employee deactivated";
+
     // ---- Auth0 ----------------------------------------------------------------------------------------------------
 
     /** Adds the permission in Auth0 (undone on failure; a failed undo leaves a repair record, D-449), then marks ACTIVE. */
@@ -246,7 +321,7 @@ public class GrantService {
 
     /**
      * Removes the permission in Auth0 first (502 and nothing changed if refused), then the marker, then ends the
-     * sessions as best effort, then records the end. Used by revoke; the expiry job and deactivation use it from slice 3.
+     * sessions as best effort, then records the end. Used by revoke and the expiry job.
      */
     private void end(UUID grantId, Row r, String sub, String status, String action, String reason, Actor actor) {
         boolean ended = true;
