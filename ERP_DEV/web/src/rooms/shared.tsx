@@ -1,6 +1,7 @@
 // Pieces shared by the guided setup (RoomSetup) and the Rooms page: the "add rooms" batch input with its live preview,
 // and the room-type field rules. The browser checks are for speed; the server checks everything again (plan §3.2).
 import { useId, type ReactNode } from "react";
+import { X } from "lucide-react";
 import { ApiError } from "../api";
 import { check, expand, type Batch } from "./numbers";
 
@@ -19,6 +20,8 @@ export interface RoomView {
   /** 2.3-M3 (D-467): the three parts, the code made from them, and the changes this caller may make now. */
   occupancy: string; housekeeping: string; service: string; roomStatus: string; statusVersion: number;
   allowedChanges: { to: string; reasonRequired: boolean }[];
+  /** 2.3-M4: the last day of the room's running block, or null. */
+  blockedUntil?: string | null;
 }
 
 /** A new UUID for an Idempotency-Key (crypto.randomUUID where the browser has it). */
@@ -213,6 +216,21 @@ export function BatchInput({ value, onChange, result }: {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+/** A side drawer with a title and a close button (rooms, room types, blocks). */
+export function Drawer({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <div className="mem-overlay" onClick={onClose}>
+      <aside className="mem-drawer" role="dialog" aria-modal="true" aria-label={title} onClick={(ev) => ev.stopPropagation()}>
+        <div className="mem-drawer-head">
+          <h2>{title}</h2>
+          <button type="button" className="btn-outline" onClick={onClose} aria-label="Close"><X size={16} /></button>
+        </div>
+        {children}
+      </aside>
     </div>
   );
 }

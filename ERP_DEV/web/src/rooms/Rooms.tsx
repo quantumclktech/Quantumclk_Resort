@@ -1,14 +1,16 @@
 // The Rooms module (SOW ERP-02 / ERP-03; 2.3-M2 plan §3.2–§3.3): the guided setup while there are no rooms, then the Rooms
 // page with tabs for rooms, room types, zones and features, and categories. rooms.read to look, rooms.configure to
 // change (D-465). Room status (2.3-M3 plan §3.7, D-467…D-471): a status column and filter, a menu with only the changes the
-// server allows this user, and the room's recent status changes in the edit drawer. UX only: pms-service checks every request.
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { BedDouble, Building2, ChevronDown, Layers, Pencil, Plus, Tags, X } from "lucide-react";
+// server allows this user, and the room's recent status changes in the edit drawer. Blocks (2.3-M4, D-475): Block per room,
+// the Blocks tab and the room's blocks in the edit drawer (Blocks.tsx). UX only: pms-service checks every request.
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { BedDouble, Building2, ChevronDown, Layers, Pencil, Plus, Tags } from "lucide-react";
 import { ApiError } from "../api";
 import { usePermission } from "../permissions";
 import { RoomSetup } from "./RoomSetup";
+import { BlockForm, BlocksTab, RoomBlocks, day } from "./Blocks";
 import {
-  BatchInput, EMPTY_BATCH, Field, TypeInputs, errorText, newKey, preview, typeBody, typeErrors,
+  BatchInput, Drawer, EMPTY_BATCH, Field, TypeInputs, errorText, newKey, preview, typeBody, typeErrors,
   type BatchForm, type NamedView, type Request, type RoomView, type TypeFields, type TypeView,
 } from "./shared";
 
@@ -34,15 +36,16 @@ export function Rooms({ request }: { request: Request }) {
   return <RoomsPage request={request} canConfigure={canConfigure} />;
 }
 
-type Tab = "rooms" | "types" | "zones" | "categories";
+type Tab = "rooms" | "types" | "zones" | "categories" | "blocks";
 const TABS: { id: Tab; label: string }[] = [
   { id: "rooms", label: "Rooms" }, { id: "types", label: "Room types" }, { id: "zones", label: "Zones & features" },
-  { id: "categories", label: "Categories" },
+  { id: "categories", label: "Categories" }, { id: "blocks", label: "Blocks" },
 ];
 
 interface Data { rooms: RoomView[]; types: TypeView[]; zones: NamedView[]; features: NamedView[]; categories: NamedView[] }
 
 function RoomsPage({ request, canConfigure }: { request: Request; canConfigure: boolean }) {
+  const canBlock = usePermission("rooms.block");
   const [tab, setTab] = useState<Tab>("rooms");
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +112,9 @@ function RoomsPage({ request, canConfigure }: { request: Request; canConfigure: 
       {!data ? <p>Loading…</p> : (
         <>
           {tab === "rooms" && <RoomList data={data} request={request} canConfigure={canConfigure} act={act} toggle={toggle} changeStatus={changeStatus}
+                                         canBlock={canBlock} onBlocked={(text) => { setNotice(text); load(); }}
                                          onAdded={(n) => { setNotice(`${n} ${n === 1 ? "room" : "rooms"} added.`); load(); }} />}
+          {tab === "blocks" && <BlocksTab request={request} canBlock={canBlock} act={act} />}
           {tab === "types" && <TypeList data={data} canConfigure={canConfigure} act={act} toggle={toggle} />}
           {tab === "zones" && (
             <>
@@ -149,9 +154,11 @@ const ACTION: Record<string, string> = { CLEANING: "Start cleaning", CLEAN: "Mar
 
 // ---------------------------------------------------------------- rooms
 
-function RoomList({ data, request, canConfigure, act, toggle, changeStatus, onAdded }: {
-  data: Data; request: Request; canConfigure: boolean; act: Act; toggle: Toggle; changeStatus: ChangeStatus; onAdded: (n: number) => void;
+function RoomList({ data, request, canConfigure, act, toggle, changeStatus, canBlock, onBlocked, onAdded }: {
+  data: Data; request: Request; canConfigure: boolean; act: Act; toggle: Toggle; changeStatus: ChangeStatus; canBlock: boolean;
+  onBlocked: (text: string) => void; onAdded: (n: number) => void;
 }) {
+  const [blocking, setBlocking] = useState<RoomView | null>(null);
   const [find, setFind] = useState("");
   const [type, setType] = useState("");
   const [status, setStatus] = useState("");
@@ -190,7 +197,7 @@ function RoomList({ data, request, canConfigure, act, toggle, changeStatus, onAd
         <div className="table-container">
           <table className="cards-on-phone">
             <thead><tr><th>Number</th><th>Room type</th><th>Zone</th><th>Floor</th><th>Features</th><th>Status</th>
-              {canConfigure && <th style={{ textAlign: "right" }}>Actions</th>}</tr></thead>
+              {(canConfigure || canBlock) && <th style={{ textAlign: "right" }}>Actions</th>}</tr></thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.id}>
@@ -200,15 +207,20 @@ function RoomList({ data, request, canConfigure, act, toggle, changeStatus, onAd
                   <td data-label="Floor">{r.floor ?? "—"}</td>
                   <td data-label="Features">{r.features.map((f) => f.name).join(", ") || "—"}</td>
                   <td data-label="Status"><RoomStatusCell room={r} changeStatus={changeStatus} /></td>
-                  {canConfigure && (
+                  {(canConfigure || canBlock) && (
                     <td className="actions">
-                      {r.status === "ACTIVE" && (
+                      {canBlock && r.status === "ACTIVE" && (
+                        <button className="btn-outline" aria-label={`Block ${r.number}`} onClick={() => setBlocking(r)}>Block</button>
+                      )}
+                      {canConfigure && r.status === "ACTIVE" && (
                         <button className="btn-outline" aria-label={`Edit ${r.number}`} onClick={() => setEditing(r)}><Pencil size={14} aria-hidden="true" /></button>
                       )}
-                      <button className="btn-outline" aria-label={`${r.status === "ACTIVE" ? "Archive" : "Restore"} ${r.number}`}
-                              onClick={() => toggle(`/api/v1/rooms/${r.id}`, `Room ${r.number}`, r.status !== "ACTIVE")}>
-                        {r.status === "ACTIVE" ? "Archive" : "Restore"}
-                      </button>
+                      {canConfigure && (
+                        <button className="btn-outline" aria-label={`${r.status === "ACTIVE" ? "Archive" : "Restore"} ${r.number}`}
+                                onClick={() => toggle(`/api/v1/rooms/${r.id}`, `Room ${r.number}`, r.status !== "ACTIVE")}>
+                          {r.status === "ACTIVE" ? "Archive" : "Restore"}
+                        </button>
+                      )}
                     </td>
                   )}
                 </tr>
@@ -219,6 +231,8 @@ function RoomList({ data, request, canConfigure, act, toggle, changeStatus, onAd
       )}
       {adding && <AddRooms data={data} request={request} onClose={() => setAdding(false)} onSaved={(n) => { setAdding(false); onAdded(n); }} />}
       {editing && <EditRoom room={editing} data={data} request={request} act={act} onClose={() => setEditing(null)} />}
+      {blocking && <BlockForm room={blocking} request={request} onClose={() => setBlocking(null)}
+                              onSaved={(text) => { setBlocking(null); onBlocked(text); }} />}
     </section>
   );
 }
@@ -227,7 +241,9 @@ function RoomList({ data, request, canConfigure, act, toggle, changeStatus, onAd
 function RoomStatusCell({ room, changeStatus }: { room: RoomView; changeStatus: ChangeStatus }) {
   const [open, setOpen] = useState(false);
   if (room.status !== "ACTIVE") return <span className="status-pill room-status tone-neutral">{STATUS[room.status] ?? room.status}</span>;
-  const s = ROOM_STATUS[room.roomStatus] ?? { label: room.roomStatus, tone: "neutral" };
+  const base = ROOM_STATUS[room.roomStatus] ?? { label: room.roomStatus, tone: "neutral" };
+  const s = room.blockedUntil && (room.roomStatus === "OOO" || room.roomStatus === "OOS")
+    ? { ...base, label: `${base.label} until ${day(room.blockedUntil)}` } : base;
   return (
     <span className="room-status-cell">
       <span className={`status-pill room-status tone-${s.tone}`} title={`${HK[room.occupancy] ?? room.occupancy}, ${HK[room.housekeeping] ?? room.housekeeping}`}>
@@ -286,19 +302,6 @@ function StatusHistory({ room, request }: { room: RoomView; request: Request }) 
   );
 }
 
-function Drawer({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  return (
-    <div className="mem-overlay" onClick={onClose}>
-      <aside className="mem-drawer" role="dialog" aria-modal="true" aria-label={title} onClick={(ev) => ev.stopPropagation()}>
-        <div className="mem-drawer-head">
-          <h2>{title}</h2>
-          <button type="button" className="btn-outline" onClick={onClose} aria-label="Close"><X size={16} /></button>
-        </div>
-        {children}
-      </aside>
-    </div>
-  );
-}
 
 /** The same batch input as the setup's step 3; numbers of existing rooms (archived too) are marked before sending. */
 function AddRooms({ data, request, onClose, onSaved }: { data: Data; request: Request; onClose: () => void; onSaved: (n: number) => void }) {
@@ -421,6 +424,7 @@ function EditRoom({ room, data, request, act, onClose }: { room: RoomView; data:
         </div>
       </form>
       <StatusHistory room={room} request={request} />
+      <RoomBlocks room={room} request={request} />
     </Drawer>
   );
 }

@@ -264,3 +264,117 @@ describe("room status on the Rooms page", () => {
   });
 });
 
+
+// 2.3-M4 plan §3.8, §4 test 9 (slice 2): blocking a room, the Blocks tab, "until" in the status column, blocks in the drawer.
+describe("room blocks on the Rooms page", () => {
+  const TYPES = [{ id: "t1", code: "WOODEN_COTTAGE", name: "Wooden Cottage", categoryId: "c1", categoryName: "Cottage", bedConfig: null,
+    baseOccupancy: 2, maxAdults: 2, maxChildren: 1, maxOccupancy: 3, extraBedAllowed: true, plannedRooms: 12, activeRooms: 2, sort: 0,
+    status: "ACTIVE", version: 0 }];
+  const room = (number: string, over = {}) => ({ id: `r-${number}`, number, roomTypeId: "t1", roomTypeCode: "WOODEN_COTTAGE",
+    roomTypeName: "Wooden Cottage", zoneId: "z1", zoneName: "Cottage zone", floor: "G", features: [], accessible: false, notes: null,
+    status: "ACTIVE", version: 0, occupancy: "VACANT", housekeeping: "DIRTY", service: "IN_SERVICE", roomStatus: "VD", statusVersion: 0,
+    allowedChanges: [] as { to: string; reasonRequired: boolean }[], blockedUntil: null as string | null, ...over });
+  const block = (id: string, number: string, over = {}) => ({ id, roomId: `r-${number}`, number, roomTypeId: "t1",
+    roomTypeName: "Wooden Cottage", kind: "OOO", from: "2026-12-27", to: "2026-12-29", reasonCode: "MAINTENANCE", note: "AC compressor",
+    state: "ACTIVE", createdBy: "Meera (GM)", createdAt: "2026-12-26T09:00:00Z", endedBy: null, endedAt: null, endReason: null,
+    waitingForJob: false, version: 1, ...over });
+  const C1 = room("C1", { service: "OUT_OF_ORDER", roomStatus: "OOO", blockedUntil: "2026-12-29" });
+  const C2 = room("C2");
+  const BLOCKS = [block("b1", "C1"), block("b2", "C2", { kind: "OOS", state: "SCHEDULED", from: "2027-01-05", to: "2027-01-05",
+    reasonCode: "DEEP_CLEAN", note: null })];
+  const gets = {
+    "/api/v1/rooms/setup-status": { empty: false, rooms: 2, types: [] }, "/api/v1/rooms": [C1, C2],
+    "/api/v1/room-types": TYPES, "/api/v1/room-zones": [], "/api/v1/room-features": [], "/api/v1/room-categories": [],
+    "/api/v1/room-blocks/job": { lastRunAt: "2026-12-26T13:50:00Z", activated: 1, released: 0, lastError: null },
+    "/api/v1/room-blocks": BLOCKS,
+    "/api/v1/rooms/r-C1/status-history": [],
+  };
+  const MANAGER = ["rooms.read", "rooms.block"];
+
+  it("the status column says until when a block runs", async () => {
+    show(api(gets), ["rooms.read"]);
+    expect(await screen.findByRole("row", { name: /C1.*Out of order until 29 Dec/ })).toBeTruthy();
+  });
+
+  it("blocking a room sends the dates, kind and reason once, with an Idempotency-Key", async () => {
+    const sent: Sent[] = [];
+    show(api(gets, { "/api/v1/room-blocks": block("b3", "C2", { state: "SCHEDULED" }) }, sent), MANAGER);
+    fireEvent.click(await screen.findByRole("button", { name: "Block C2" }));
+    const form = screen.getByRole("form", { name: "Block room C2" });
+    fireEvent.click(within(form).getByRole("radio", { name: /Out of service/ }));
+    fireEvent.change(within(form).getByLabelText("From"), { target: { value: "2027-01-10" } });
+    fireEvent.change(within(form).getByLabelText("To (last day)"), { target: { value: "2027-01-11" } });
+    fireEvent.change(within(form).getByLabelText("Reason"), { target: { value: "OTHER" } });
+    expect((within(form).getByRole("button", { name: "Block room" }) as HTMLButtonElement).disabled).toBe(true);   // Other needs a note
+    fireEvent.change(within(form).getByLabelText("Note"), { target: { value: "wasps' nest" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Block room" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/Room C2 blocked/);
+    expect(sent).toHaveLength(1);
+    expect(new Headers(sent[0].init?.headers).get("Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/);
+    expect(JSON.parse(String(sent[0].init?.body))).toEqual({ roomId: "r-C2", kind: "OOS", from: "2027-01-10", to: "2027-01-11",
+      reasonCode: "OTHER", note: "wasps' nest" });
+  });
+
+  it("a last day before the first is shown at once and nothing is sent", async () => {
+    const sent: Sent[] = [];
+    show(api(gets, {}, sent), MANAGER);
+    fireEvent.click(await screen.findByRole("button", { name: "Block C2" }));
+    const form = screen.getByRole("form", { name: "Block room C2" });
+    fireEvent.change(within(form).getByLabelText("From"), { target: { value: "2027-01-10" } });
+    fireEvent.change(within(form).getByLabelText("To (last day)"), { target: { value: "2027-01-09" } });
+    expect(within(form).getByText(/last day can't be before the first/i)).toBeTruthy();
+    expect((within(form).getByRole("button", { name: "Block room" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("the Blocks tab lists blocks with the job's last run, and release or cancel ask for a reason", async () => {
+    vi.spyOn(window, "prompt").mockReturnValue("fixed early");
+    const sent: Sent[] = [];
+    show(api(gets, { "/api/v1/room-blocks/b1/release": block("b1", "C1", { state: "RELEASED" }),
+      "/api/v1/room-blocks/b2/cancel": block("b2", "C2", { state: "CANCELLED" }) }, sent), MANAGER);
+    fireEvent.click(await screen.findByRole("tab", { name: "Blocks" }));
+    expect(await screen.findByRole("row", { name: /C1.*Out of order.*27 Dec.*29 Dec.*Maintenance.*Running/ })).toBeTruthy();
+    expect(screen.getByRole("row", { name: /C2.*Out of service.*5 Jan.*Planned/ })).toBeTruthy();
+    expect(screen.getByText(/last ran/i).textContent).toMatch(/1 started, 0 ended/);
+    expect(screen.queryByRole("button", { name: "Cancel block C1" })).toBeNull();     // running: release, not cancel
+    expect(screen.queryByRole("button", { name: "Release block C2" })).toBeNull();    // planned: cancel, not release
+    fireEvent.click(screen.getByRole("button", { name: "Release block C1" }));
+    await screen.findByRole("status");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel block C2" }));
+    await screen.findByText(/C2.*cancelled/);
+    expect(sent.map((s) => [s.path, JSON.parse(String(s.init?.body))])).toEqual([
+      ["/api/v1/room-blocks/b1/release", { reason: "fixed early", version: 1 }],
+      ["/api/v1/room-blocks/b2/cancel", { reason: "fixed early", version: 1 }],
+    ]);
+  });
+
+  it("extending asks for a later last day", async () => {
+    const sent: Sent[] = [];
+    show(api(gets, { "/api/v1/room-blocks/b1/extend": block("b1", "C1", { to: "2026-12-31", version: 2 }) }, sent), MANAGER);
+    fireEvent.click(await screen.findByRole("tab", { name: "Blocks" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Extend block C1" }));
+    const form = screen.getByRole("form", { name: "Extend block C1" });
+    fireEvent.change(within(form).getByLabelText("New last day"), { target: { value: "2026-12-29" } });
+    expect((within(form).getByRole("button", { name: "Extend" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(within(form).getByLabelText("New last day"), { target: { value: "2026-12-31" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Extend" }));
+    await screen.findByText(/extended to 31 Dec/);
+    expect(JSON.parse(String(sent[0].init?.body))).toEqual({ to: "2026-12-31", version: 1 });
+  });
+
+  it("without rooms.block there is nothing to block, release or cancel", async () => {
+    show(api(gets), ["rooms.read"]);
+    await screen.findByRole("row", { name: /C1/ });
+    expect(screen.queryByRole("button", { name: /^Block / })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Blocks" }));
+    await screen.findByRole("row", { name: /C1.*Out of order/ });
+    expect(screen.queryByRole("button", { name: /Release|Cancel block|Extend/ })).toBeNull();
+  });
+
+  it("the edit drawer lists the room's blocks", async () => {
+    show(api(gets));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit C1" }));
+    const list = await screen.findByRole("list", { name: "Blocks of this room" });
+    expect(list.textContent).toMatch(/Out of order.*27 Dec.*29 Dec.*Running/);
+  });
+});
