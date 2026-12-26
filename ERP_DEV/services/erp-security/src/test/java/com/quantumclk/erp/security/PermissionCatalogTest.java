@@ -102,8 +102,8 @@ class PermissionCatalogTest {
 
     @Test
     void menusForTheRealBundlesAreTodays() {   // D-429, same as MeModulesTest in access-service
-        assertThat(catalog.modulesFor(ADMIN)).containsExactly("employees", "memberships", "audit");
-        assertThat(catalog.modulesFor(MANAGER)).containsExactly("dashboard", "employees", "leads", "memberships");
+        assertThat(catalog.modulesFor(ADMIN)).containsExactly("employees", "memberships", "audit", "rooms");   // rooms: 2.3-M2 (D-465)
+        assertThat(catalog.modulesFor(MANAGER)).containsExactly("dashboard", "employees", "leads", "memberships", "rooms");
         assertThat(catalog.modulesFor(SALES_EXECUTIVE)).containsExactly("memberships");
         assertThat(catalog.modulesFor(SALES_ADMIN)).containsExactly("employees", "memberships");   // 2.2-R5 plan §3.1
         assertThat(catalog.modulesFor(MEMBERSHIP)).containsExactly("memberships");

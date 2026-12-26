@@ -19,6 +19,8 @@ export interface ApiErrorBody {
   code: string;
   message: string;
   correlationId?: string;
+  /** Field or room number → reason (400 VALIDATION_FAILED, 409 DUPLICATE_NUMBER; api.md §1). */
+  fields?: Record<string, string>;
 }
 
 export class ApiError extends Error {

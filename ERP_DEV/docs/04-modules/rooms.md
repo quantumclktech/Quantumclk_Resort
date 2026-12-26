@@ -1,6 +1,6 @@
 # Module: Rooms (SOW ERP-01 Property Management: room master)
 
-Status: **2.3-M2 slice 2, room master API built** (2026-12-26). Next: slice 3, the guided setup and the Rooms page in the web app. Plan: [2.3-M2](../03-phases/phase-2/2.3-M2-pms-skeleton-room-setup-PLAN.md). API: [api.md §4a](../02-architecture/api.md). Service: [pms-service](../../services/pms-service/README.md) (:8096, `pms_db`, schema `rooms`). Decisions: D-152 (the five room types), D-463 (guided setup), D-464 (zones list, archive guard, empty database), D-465 (permissions).
+Status: **2.3-M2 slices 2–3 built** (2026-12-26): room master API, guided setup and Rooms page. Next: slice 4, dev seed and end-to-end test. Plan: [2.3-M2](../03-phases/phase-2/2.3-M2-pms-skeleton-room-setup-PLAN.md). API: [api.md §4a](../02-architecture/api.md). Service: [pms-service](../../services/pms-service/README.md) (:8096, `pms_db`, schema `rooms`). Decisions: D-152 (the five room types), D-463 (guided setup), D-464 (zones list, archive guard, empty database), D-465 (permissions).
 
 ## What it holds
 
@@ -16,9 +16,18 @@ Nothing is ever deleted. **Archive** hides an entry from new choices and keeps h
 
 ## How rooms get in (for admins)
 
-1. On a new system there are no rooms (the database starts empty, D-464). Users with `rooms.configure` (ADMIN) see the **guided setup**: start from the Golden Hills template (the five types of D-152, editable) or from scratch; then types, zones and features, then rooms (a range like 101–114, a count like 12 rooms from C1, or a list), then review and save. *(Web screens: slice 3.)*
-2. The save is all or nothing. If anything is wrong, nothing is saved and the screen points at the exact field.
-3. After that, the **Rooms** page adds more rooms in batches (up to 200 at a time), edits and archives them.
+Open **Rooms** in the menu (you need `rooms.read` to see it, `rooms.configure` to change anything).
+
+**The first time (no rooms yet): the guided setup.**
+1. **Start.** Choose **Start from the Golden Hills room mix** (Premium Queen, Premium Twin, Suite, Wooden Cottage, Private Pool Cottage, filled in from D-152 and marked "to be confirmed": check each row) or **Start from scratch**.
+2. **Room types.** One box per type: name, category (type a new one or pick one you used), beds, guests included, max adults, max children, max guests, extra bed, rooms planned. A problem shows under its field, and **Next** waits until all are fixed.
+3. **Zones and features.** Add at least one zone (a building or area, e.g. "Cottage zone"). Features are optional ("Garden view"). Click an idea to add it, or type your own.
+4. **Rooms.** For each room type, give the numbers one of three ways: **a range** (From 101 To 114; letters go in Prefix, so Prefix C, From 1 To 12 gives C1…C12), **a count** (first number C1, how many 12) or **a list** (type or paste 101, 102, 205). Pick the zone, floor and features for that batch. The tiles show the numbers; a red tile has a problem (hover for why: twice, already used by another type, wrong characters). Click **Add these rooms**. The badge counts against the plan ("12 of 12 rooms").
+5. **Review.** Totals per type and zone. **Save rooms** saves everything at once. If the server refuses, nothing is saved and you are taken to the step with the problem.
+
+You can stop at any time: the draft stays in this browser, and **Resume setup** brings it back. It is never sent anywhere before Save.
+
+**Afterwards: the Rooms page.** Tabs **Rooms** (find, filter by type, show archived; **Add rooms** with the same three ways; edit a room; archive or restore with a reason), **Room types** ("2 of 12" rooms against the plan; add, edit, archive), **Zones & features** and **Categories** (add, rename, archive). An archive that would break something is refused with the reason (for example "This room type still has 2 rooms").
 
 ## Rules the server keeps (and why)
 
@@ -37,4 +46,5 @@ Nothing is ever deleted. **Archive** hides an entry from new choices and keeps h
 - Room-number writes take one advisory lock, so the duplicate check before a save is final; the unique index is the backstop.
 - **Event**: `RoomTypeCapacityChanged` v1 on `rooms.events` through the outbox (ADR-008): `{ roomTypeId, roomTypeCode, activeRooms, effectiveFrom }`, one per type per transaction. Its JSON Schema lives in `src/main/resources/events/rooms.events/`; `EventSchemaTest` checks every event the service writes against it (Q-220, D-466). Consumer: inventory (2.1-A4).
 - To block archiving a room from another module: add a bean implementing `RoomUsageCheck` that returns a reason in plain words.
-- Tests: `RoomSetupTest` (API contract, 15), `EventSchemaTest`, `PermissionRulesTest` (generated allow/deny per endpoint), `ModuleRulesTest`.
+- Tests: `RoomSetupTest` (API contract, 15), `EventSchemaTest`, `PermissionRulesTest` (generated allow/deny per endpoint), `ModuleRulesTest`; web `src/rooms/numbers.test.ts` (7) and `Rooms.test.tsx` (10).
+- Web: `web/src/rooms/` (`RoomSetup.tsx` the wizard, `Rooms.tsx` the page, `shared.tsx` the batch input and type fields, `numbers.ts`). The menu entry comes from the catalogue module `rooms` (any of `rooms.read`).

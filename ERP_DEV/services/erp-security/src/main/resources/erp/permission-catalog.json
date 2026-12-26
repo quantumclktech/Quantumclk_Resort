@@ -51,6 +51,7 @@
     { "key": "employees", "label": "Employees", "anyOf": ["employees.read"] },
     { "key": "leads", "label": "Leads", "anyOf": ["leads.read_team"], "unlessAnyOf": ["leads.report"] },
     { "key": "memberships", "label": "Memberships", "anyOf": ["memberships.register", "memberships.read_all"] },
-    { "key": "audit", "label": "Audit log", "anyOf": ["audit.read"] }
+    { "key": "audit", "label": "Audit log", "anyOf": ["audit.read"] },
+    { "key": "rooms", "label": "Rooms", "anyOf": ["rooms.read"] }
   ]
 }

@@ -1,0 +1,186 @@
+// 2.3-M2 plan §4 test 9: the guided room setup (D-463) and the Rooms page (§3.3).
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { PermissionsProvider } from "../permissions";
+import { ApiError } from "../api";
+import { Rooms } from "./Rooms";
+import { DRAFT_KEY } from "./RoomSetup";
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); });
+
+type Req = <T>(path: string, init?: RequestInit) => Promise<T>;
+type Sent = { path: string; init?: RequestInit };
+
+const EMPTY = { empty: true, rooms: 0, types: [] };
+const ADMIN = ["rooms.read", "rooms.configure"];
+
+function api(gets: Record<string, unknown>, posts: Record<string, unknown | Error> = {}, sent: Sent[] = []): Req {
+  return vi.fn(async (path: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    const table = method === "GET" ? gets : posts;
+    if (method !== "GET") sent.push({ path, init });
+    const hit = Object.entries(table).sort((a, b) => b[0].length - a[0].length).find(([p]) => path.startsWith(p));
+    if (!hit) throw new Error(`unexpected ${method} ${path}`);
+    if (hit[1] instanceof Error) throw hit[1];
+    return hit[1];
+  }) as unknown as Req;
+}
+
+function show(req: Req, perms = ADMIN) {
+  return render(<PermissionsProvider permissions={perms}><Rooms request={req} /></PermissionsProvider>);
+}
+
+const next = () => fireEvent.click(screen.getByRole("button", { name: "Next" }));
+const field = (scope: HTMLElement, label: string) => within(scope).getByLabelText(label) as HTMLInputElement;
+
+/** A from-scratch draft: one type, one zone, ready for step 3. */
+async function scratchToRooms() {
+  fireEvent.click(await screen.findByRole("button", { name: /Start from scratch/ }));
+  const row = screen.getByRole("group", { name: "Room type 1" });
+  fireEvent.change(field(row, "Name"), { target: { value: "Wooden Cottage" } });
+  fireEvent.change(field(row, "Category"), { target: { value: "Cottage" } });
+  fireEvent.change(field(row, "Rooms planned"), { target: { value: "3" } });
+  next();
+  fireEvent.change(screen.getByLabelText("New zone"), { target: { value: "Cottage zone" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add zone" }));
+  next();
+}
+
+describe("the guided room setup", () => {
+  it("an admin with no rooms is offered the Golden Hills mix or a fresh start", async () => {
+    show(api({ "/api/v1/rooms/setup-status": EMPTY }));
+    expect(await screen.findByRole("heading", { name: /No rooms yet/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Golden Hills room mix/ }));
+    for (const name of ["Premium Queen", "Premium Twin", "Suite", "Wooden Cottage", "Private Pool Cottage"]) {
+      expect(screen.getAllByDisplayValue(name).length).toBeGreaterThan(0);   // "Suite" is also a category
+    }
+    expect(screen.getByText(/to be confirmed/i)).toBeTruthy();
+    expect(screen.getByRole("listitem", { current: "step" }).textContent).toMatch(/Room types/);
+  });
+
+  it("someone who can only look is told an administrator sets rooms up", async () => {
+    show(api({ "/api/v1/rooms/setup-status": EMPTY }), ["rooms.read"]);
+    expect(await screen.findByText(/No rooms are set up yet/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Start from scratch/ })).toBeNull();
+  });
+
+  it("shows a problem next to the field and holds Next until it is fixed", async () => {
+    show(api({ "/api/v1/rooms/setup-status": EMPTY }));
+    fireEvent.click(await screen.findByRole("button", { name: /Start from scratch/ }));
+    const row = screen.getByRole("group", { name: "Room type 1" });
+    fireEvent.change(field(row, "Name"), { target: { value: "Suite" } });
+    fireEvent.change(field(row, "Category"), { target: { value: "Suite" } });
+    fireEvent.change(field(row, "Guests included"), { target: { value: "3" } });
+    fireEvent.change(field(row, "Max guests"), { target: { value: "2" } });
+    expect(within(row).getByText(/at least the guests included/i)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(field(row, "Max guests"), { target: { value: "3" } });
+    expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("previews a range as tiles, counts against the plan and marks numbers used twice", async () => {
+    show(api({ "/api/v1/rooms/setup-status": EMPTY }));
+    await scratchToRooms();
+    const type = screen.getByRole("region", { name: "Wooden Cottage" });
+    fireEvent.change(field(type, "From"), { target: { value: "C1" } });
+    expect(within(type).getByText(/digits/i)).toBeTruthy();
+    fireEvent.click(within(type).getByRole("radio", { name: "A count" }));
+    fireEvent.change(field(type, "First number"), { target: { value: "C1" } });
+    fireEvent.change(field(type, "How many"), { target: { value: "3" } });
+    expect(within(type).getAllByRole("listitem").map((t) => t.textContent)).toEqual(["C1", "C2", "C3"]);
+    fireEvent.click(within(type).getByRole("button", { name: "Add these rooms" }));
+    expect(within(type).getByText("3 of 3 rooms")).toBeTruthy();
+
+    fireEvent.click(within(type).getByRole("radio", { name: "A list" }));
+    fireEvent.change(field(type, "Numbers"), { target: { value: "c2, C4" } });
+    const tile = within(type).getByTitle(/already in this setup/i);
+    expect(tile.textContent).toBe("c2");
+    expect((within(type).getByRole("button", { name: "Add these rooms" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("keeps the draft in the browser and offers to resume it", async () => {
+    const first = show(api({ "/api/v1/rooms/setup-status": EMPTY }));
+    await scratchToRooms();
+    first.unmount();
+    expect(localStorage.getItem(DRAFT_KEY)).toContain("Wooden Cottage");
+    show(api({ "/api/v1/rooms/setup-status": EMPTY }));
+    fireEvent.click(await screen.findByRole("button", { name: /Resume setup/ }));
+    expect(screen.getByRole("region", { name: "Wooden Cottage" })).toBeTruthy();
+  });
+
+  it("saves everything in one request with an Idempotency-Key and says what was set up", async () => {
+    const sent: Sent[] = [];
+    show(api({ "/api/v1/rooms/setup-status": EMPTY },
+      { "/api/v1/rooms/setup": { categories: 1, types: 1, zones: 1, features: 0, rooms: 3 } }, sent));
+    await scratchToRooms();
+    const type = screen.getByRole("region", { name: "Wooden Cottage" });
+    fireEvent.change(field(type, "From"), { target: { value: "1" } });
+    fireEvent.change(field(type, "To"), { target: { value: "3" } });
+    fireEvent.change(field(type, "Prefix"), { target: { value: "C" } });
+    fireEvent.click(within(type).getByRole("button", { name: "Add these rooms" }));
+    next();
+    expect(screen.getByText(/3 rooms in 1 room type/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save rooms" }));
+    expect(await screen.findByRole("heading", { name: "Rooms are set up" })).toBeTruthy();
+
+    expect(sent).toHaveLength(1);
+    expect(new Headers(sent[0].init?.headers).get("Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/);
+    const body = JSON.parse(String(sent[0].init?.body));
+    expect(body.categories).toEqual([{ ref: "c1", name: "Cottage" }]);
+    expect(body.types[0]).toMatchObject({ ref: "t1", name: "Wooden Cottage", categoryRef: "c1", plannedRooms: 3 });
+    expect(body.rooms.map((r: { number: string }) => r.number)).toEqual(["C1", "C2", "C3"]);
+    expect(body.rooms[0]).toMatchObject({ typeRef: "t1", zoneRef: "z1" });
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it("a refusal from the server opens the step it is about", async () => {
+    show(api({ "/api/v1/rooms/setup-status": EMPTY }, { "/api/v1/rooms/setup": new ApiError(409, {
+      code: "DUPLICATE_NUMBER", message: "Some room numbers are already used.", fields: { C1: "DUPLICATE_IN_BATCH" } }) }));
+    await scratchToRooms();
+    const type = screen.getByRole("region", { name: "Wooden Cottage" });
+    fireEvent.click(within(type).getByRole("radio", { name: "A list" }));
+    fireEvent.change(field(type, "Numbers"), { target: { value: "C1" } });
+    fireEvent.click(within(type).getByRole("button", { name: "Add these rooms" }));
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "Save rooms" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/C1/);
+    expect(screen.getByRole("listitem", { current: "step" }).textContent).toMatch(/Rooms/);
+  });
+});
+
+describe("the Rooms page", () => {
+  const TYPES = [{ id: "t1", code: "WOODEN_COTTAGE", name: "Wooden Cottage", categoryId: "c1", categoryName: "Cottage", bedConfig: null,
+    baseOccupancy: 2, maxAdults: 2, maxChildren: 1, maxOccupancy: 3, extraBedAllowed: true, plannedRooms: 12, activeRooms: 2, sort: 0,
+    status: "ACTIVE", version: 0 }];
+  const ZONES = [{ id: "z1", code: "COTTAGE_ZONE", name: "Cottage zone", sort: 0, status: "ACTIVE", version: 0 }];
+  const room = (number: string, over = {}) => ({ id: `r-${number}`, number, roomTypeId: "t1", roomTypeCode: "WOODEN_COTTAGE",
+    roomTypeName: "Wooden Cottage", zoneId: "z1", zoneName: "Cottage zone", floor: "G", features: [], accessible: false, notes: null,
+    status: "ACTIVE", version: 0, ...over });
+  const gets = {
+    "/api/v1/rooms/setup-status": { empty: false, rooms: 2, types: [] }, "/api/v1/rooms": [room("C1"), room("C2")],
+    "/api/v1/room-types": TYPES, "/api/v1/room-zones": ZONES, "/api/v1/room-features": [], "/api/v1/room-categories": [],
+  };
+
+  it("lists rooms with tabs for the lists they are built from", async () => {
+    show(api(gets));
+    expect(await screen.findByRole("row", { name: /C1.*Wooden Cottage.*Cottage zone/ })).toBeTruthy();
+    for (const tab of ["Rooms", "Room types", "Zones & features", "Categories"]) expect(screen.getByRole("tab", { name: tab })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Room types" }));
+    expect(await screen.findByRole("row", { name: /Wooden Cottage.*2 of 12/ })).toBeTruthy();
+  });
+
+  it("archiving asks for a reason and shows why the server refused", async () => {
+    vi.spyOn(window, "prompt").mockReturnValue("closing for repairs");
+    const sent: Sent[] = [];
+    show(api(gets, { "/api/v1/rooms/r-C1/archive": new ApiError(409, { code: "IN_USE", message: "Room has a future stay" }) }, sent));
+    fireEvent.click(await screen.findByRole("button", { name: "Archive C1" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/future stay/);
+    expect(JSON.parse(String(sent[0].init?.body))).toEqual({ reason: "closing for repairs" });
+  });
+
+  it("without rooms.configure there are no buttons that change anything", async () => {
+    show(api(gets), ["rooms.read"]);
+    await screen.findByRole("row", { name: /C1/ });
+    expect(screen.queryByRole("button", { name: /Archive|Edit|Add rooms/ })).toBeNull();
+  });
+});
