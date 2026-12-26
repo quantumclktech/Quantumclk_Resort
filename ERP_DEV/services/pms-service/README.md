@@ -5,7 +5,7 @@ Rooms, reservations, front office and housekeeping as **modules of one service**
 ## Modules
 | Package | Schema | Holds | Built from |
 |---|---|---|---|
-| `rooms` | `rooms` | categories, types, zones, features, rooms (then status, blocks); API in [api.md §4a](../../docs/02-architecture/api.md), guide [rooms.md](../../docs/04-modules/rooms.md) | 2.3-M2 |
+| `rooms` | `rooms` | categories, types, zones, features, rooms; room status, history, check-in/out for front office (2.3-M3; blocks next); API in [api.md §4a](../../docs/02-architecture/api.md), guide [rooms.md](../../docs/04-modules/rooms.md) | 2.3-M2 |
 | `reservations` | `reservations` | rate plans, rates, inventory, bookings | 2.1-A2 |
 | `frontoffice` | `frontoffice` | business date, stays, night audit | 2.4-F1 |
 | `housekeeping` | `housekeeping` | tasks, inspection, minibar, lost and found | 2.4-H1 |
