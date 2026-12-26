@@ -82,3 +82,9 @@ Design and test columns get filled in as increments are built. "TBD" means not b
 | REQ-ROOM-004 | ADR-008 §5; Q-220 / D-466 | `RoomTypeCapacityChanged` v1 on `rooms.events` through the outbox, JSON Schema | `RoomSetupTest`, `EventSchemaTest` ✅ |
 | REQ-ROOM-005 | D-465 | `rooms.read` (ADMIN, MANAGER), `rooms.configure` (ADMIN), menu module `rooms` | pms `PermissionRulesTest` (generated), `PermissionCatalogTest`, `MeModulesTest`, Auth0 config tests ✅; tenant deploy waits for Q-217 |
 | REQ-ROOM-006 | D-464; plan §3.8 | Dev seed `PMS_DEV_SEED=true`: D-152 mix, 36 made-up numbers, empty database only | `DevSeedTest` ✅ |
+| REQ-ROOM-007 | SOW ERP-03 Front Office (room status), ERP-04 Housekeeping; D-467, D-468 | Three-part room status and derived code (READY, VC, VD, OC, OD, OOS, OOO); rooms start VACANT·DIRTY; `V3__room_status.sql` | `RoomStatusTest` (48 combinations) ✅ |
+| REQ-ROOM-008 | D-467, D-469, D-470, D-471 | Housekeeping change table as data (`StatusRules`), per permission, inspection setting, reasons, audited override; `POST /rooms/{id}/status`, `allowedChanges` | `StatusRulesTest` ✅, `RoomStatusApiTest` ✅, pms `PermissionRulesTest` (generated) ✅ |
+| REQ-ROOM-009 | D-467 | Append-only status history (trigger), `statusVersion` with 409 STALE, status summary | `RoomStatusApiTest` ✅ |
+| REQ-ROOM-010 | D-467; ADR-008 | Events `RoomStatusChanged`, `RoomReady`, `CleaningRequired` v1 with JSON Schemas | `EventSchemaTest` ✅ |
+| REQ-ROOM-011 | D-467 | `RoomsApi.checkIn/checkOut` (READY or GM override, idempotent by stay; check-out → DIRTY + CleaningRequired); occupied room can't be archived | `RoomsApiTest` ✅ |
+| REQ-ROOM-012 | D-469, D-471 | Permissions `housekeeping.tasks_complete`, `housekeeping.inspect`, `rooms.status_update`, `rooms.status_override` (ADMIN, MANAGER) in catalogue, bundles, tenant.yaml | `PermissionCatalogTest`, `RoleBundlesTest`, `MeModulesTest`, `PermissionsEndpointTest`, Auth0 config ✅ |

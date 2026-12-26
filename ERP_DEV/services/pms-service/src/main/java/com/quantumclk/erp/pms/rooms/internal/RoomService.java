@@ -1,6 +1,11 @@
 package com.quantumclk.erp.pms.rooms.internal;
 
+import com.quantumclk.erp.pms.rooms.RoomStatus;
+import com.quantumclk.erp.pms.rooms.RoomStatus.Housekeeping;
+import com.quantumclk.erp.pms.rooms.RoomStatus.Occupancy;
+import com.quantumclk.erp.pms.rooms.RoomStatus.Service;
 import com.quantumclk.erp.pms.rooms.RoomUsageCheck;
+import com.quantumclk.erp.pms.rooms.internal.RoomDtos.AllowedChange;
 import com.quantumclk.erp.pms.rooms.internal.RoomDtos.BulkRequest;
 import com.quantumclk.erp.pms.rooms.internal.RoomDtos.BulkResult;
 import com.quantumclk.erp.pms.rooms.internal.RoomDtos.DryRun;
@@ -21,7 +26,6 @@ import com.quantumclk.erp.pms.shared.AuditLog;
 import com.quantumclk.erp.pms.shared.Idempotency;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.ResultSet;
@@ -44,7 +48,7 @@ import java.util.UUID;
  * restore. Every write is one transaction with its audit row and its capacity event. Room numbers are written under
  * one advisory lock, so the duplicate check before a save is the final word (the unique index is the backstop).
  */
-@Service
+@org.springframework.stereotype.Service
 class RoomService {
     private static final long NUMBER_LOCK = 0x524f4f4dL;   // "ROOM"
 
@@ -389,13 +393,21 @@ class RoomService {
         return Timestamp.from(clock.instant());
     }
 
-    private RoomView view(UUID id) {
+    static boolean inspectionRequired(JdbcTemplate jdbc) {
+        Boolean on = jdbc.queryForObject("SELECT inspection_required FROM rooms.room_setting WHERE id = 1", Boolean.class);
+        return on == null || on;
+    }
+
+    RoomView view(UUID id) {
         List<RoomView> v = views("WHERE r.id = ?", List.of(id));
         if (v.isEmpty()) throw ApiException.notFound("Room");
         return v.getFirst();
     }
 
-    private List<RoomView> views(String where, List<Object> args) {
+    /** Rooms as the API shows them, with the status code and the changes the signed-in caller may make. */
+    List<RoomView> views(String where, List<Object> args) {
+        boolean inspection = inspectionRequired(jdbc);
+        Set<String> held = Held.now();
         Map<UUID, List<FeatureRef>> features = new HashMap<>();
         jdbc.query("""
                 SELECT l.room_id, f.id, f.code, f.name FROM rooms.room_feature_link l
@@ -406,18 +418,26 @@ class RoomService {
                 });
         return jdbc.query("""
                 SELECT r.id, r.number, r.room_type_id, t.code AS type_code, t.name AS type_name, r.zone_id, z.name AS zone_name,
-                       r.floor, r.accessible, r.notes, r.status, r.version
+                       r.floor, r.accessible, r.notes, r.status, r.version, r.occupancy, r.housekeeping, r.service, r.status_version
                 FROM rooms.room r JOIN rooms.room_type t ON t.id = r.room_type_id JOIN rooms.room_zone z ON z.id = r.zone_id
                 """ + where + " ORDER BY lower(r.number)",
-                (rs, i) -> room(rs, features), args.toArray());
+                (rs, i) -> room(rs, features, inspection, held), args.toArray());
     }
 
-    private static RoomView room(ResultSet rs, Map<UUID, List<FeatureRef>> features) throws SQLException {
+    private static RoomView room(ResultSet rs, Map<UUID, List<FeatureRef>> features, boolean inspection, Set<String> held)
+            throws SQLException {
         UUID id = rs.getObject("id", UUID.class);
+        Occupancy occupancy = Occupancy.valueOf(rs.getString("occupancy"));
+        Housekeeping housekeeping = Housekeeping.valueOf(rs.getString("housekeeping"));
+        Service service = Service.valueOf(rs.getString("service"));
+        boolean active = "ACTIVE".equals(rs.getString("status"));
+        List<AllowedChange> allowed = !active ? List.of() : StatusRules.allowed(housekeeping, inspection, held).stream()
+                .map(c -> new AllowedChange(c.to().name(), c.reasonRequired())).toList();
         return new RoomView(id, rs.getString("number"), rs.getObject("room_type_id", UUID.class), rs.getString("type_code"),
                 rs.getString("type_name"), rs.getObject("zone_id", UUID.class), rs.getString("zone_name"), rs.getString("floor"),
                 features.getOrDefault(id, List.of()), rs.getBoolean("accessible"), rs.getString("notes"), rs.getString("status"),
-                rs.getInt("version"));
+                rs.getInt("version"), occupancy.name(), housekeeping.name(), service.name(),
+                RoomStatus.derive(occupancy, housekeeping, service, inspection).name(), rs.getInt("status_version"), allowed);
     }
 
     static ApiException duplicateNumbers(Map<String, String> numbers) {

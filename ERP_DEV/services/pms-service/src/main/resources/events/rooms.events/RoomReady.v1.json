@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://goldenhills.erp/events/rooms.events/RoomReady.v1.json",
+  "title": "RoomReady v1",
+  "description": "A room became READY (vacant, in service, inspected or clean with inspection off). Front office tells a waiting guest (2.3 plan §9).",
+  "type": "object",
+  "required": ["roomId", "roomTypeId", "at"],
+  "additionalProperties": false,
+  "properties": {
+    "roomId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "roomTypeId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "at": { "type": "string", "format": "date-time" }
+  }
+}

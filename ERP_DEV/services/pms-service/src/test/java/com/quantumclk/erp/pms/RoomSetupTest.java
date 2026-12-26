@@ -64,6 +64,9 @@ class RoomSetupTest {
 
     @BeforeEach
     void empty() {
+        jdbc.execute("ALTER TABLE rooms.room_status_history DISABLE TRIGGER USER");
+        jdbc.update("DELETE FROM rooms.room_status_history");
+        jdbc.execute("ALTER TABLE rooms.room_status_history ENABLE TRIGGER USER");
         jdbc.update("DELETE FROM rooms.room_feature_link");
         jdbc.update("DELETE FROM rooms.room");
         jdbc.update("DELETE FROM rooms.room_feature");

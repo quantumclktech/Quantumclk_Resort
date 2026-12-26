@@ -48,6 +48,14 @@ resourceServers:
         description: See rooms, room types, zones and features (ADMIN, MANAGER; 2.3-M2, D-465)
       - value: rooms.configure
         description: Set up rooms, room types, categories, zones and features (ADMIN; 2.3-M2, D-465)
+      - value: housekeeping.tasks_complete
+        description: Start and finish cleaning a room (ADMIN, MANAGER; 2.3-M3, D-469)
+      - value: housekeeping.inspect
+        description: Pass a clean room or send it back with a reason (ADMIN, MANAGER; 2.3-M3, D-469)
+      - value: rooms.status_update
+        description: Send a clean or inspected room back to DIRTY with a reason (ADMIN, MANAGER; 2.3-M3, D-469)
+      - value: rooms.status_override
+        description: Set any housekeeping status with a reason, audited (ADMIN, MANAGER; 2.3-M3, D-469)
       - value: guests.provision
         description: Create website accounts for members (service-to-service)
       - value: leads.read_queue
@@ -280,6 +288,14 @@ roles:
         resource_server_identifier: erp-api
       - permission_name: rooms.configure
         resource_server_identifier: erp-api
+      - permission_name: housekeeping.tasks_complete
+        resource_server_identifier: erp-api
+      - permission_name: housekeeping.inspect
+        resource_server_identifier: erp-api
+      - permission_name: rooms.status_update
+        resource_server_identifier: erp-api
+      - permission_name: rooms.status_override
+        resource_server_identifier: erp-api
   - name: MANAGER
     description: "Resort Manager (GM) with Sales Supervisor permissions"
     permissions:
@@ -308,6 +324,14 @@ roles:
       - permission_name: roles.request
         resource_server_identifier: erp-api
       - permission_name: rooms.read
+        resource_server_identifier: erp-api
+      - permission_name: housekeeping.tasks_complete
+        resource_server_identifier: erp-api
+      - permission_name: housekeeping.inspect
+        resource_server_identifier: erp-api
+      - permission_name: rooms.status_update
+        resource_server_identifier: erp-api
+      - permission_name: rooms.status_override
         resource_server_identifier: erp-api
   - name: SALES_ADMIN
     description: "Sales Admin (CR-001, D-221/D-431): Sales Performance, leads oversight, manages Sales Executives only"

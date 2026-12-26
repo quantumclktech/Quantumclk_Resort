@@ -18,11 +18,11 @@ class PermissionCatalogTest {
             "leads.read_queue", "leads.read_team", "leads.reassign", "leads.report", "memberships.read_all", "memberships.read_own",
             "memberships.register", "memberships.report", "memberships.verify", "roles.assign",
             "grants.manage",   // grants.manage added in 2.2-R6b (D-453)
-            "rooms.read", "rooms.configure");   // 2.3-M2 (D-465)
+            "rooms.read", "rooms.configure", "housekeeping.tasks_complete", "housekeeping.inspect", "rooms.status_update", "rooms.status_override");   // 2.3-M2 (D-465); status: 2.3-M3 (D-469)
     static final List<String> MANAGER = List.of("employees.read", "leads.assign", "leads.claim", "leads.read_assigned", "leads.read_queue",
             "leads.read_team", "leads.reassign", "memberships.read_all", "memberships.read_own", "memberships.register", "memberships.verify",
             "roles.request",   // roles.request added in 2.2-R6a (D-441)
-            "rooms.read");   // 2.3-M2 (D-465)
+            "rooms.read", "housekeeping.tasks_complete", "housekeeping.inspect", "rooms.status_update", "rooms.status_override");   // 2.3-M2 (D-465); status: 2.3-M3 (D-469)
     static final List<String> SALES_EXECUTIVE = List.of("leads.claim", "leads.read_assigned", "leads.read_queue", "memberships.read_own",
             "memberships.register");
     /** Added in 2.2-R5 (D-431, D-432). */
@@ -35,7 +35,7 @@ class PermissionCatalogTest {
 
     @Test
     void theRealFileLoadsWithTodaysTwentyPermissions() {   // 17 + employees.manage_sales (2.2-R5) + roles.request (2.2-R6a) + grants.manage (2.2-R6b)
-        assertThat(catalog.all()).hasSize(22);   // + rooms.read, rooms.configure (2.3-M2, D-465)
+        assertThat(catalog.all()).hasSize(26);   // + rooms.read, rooms.configure (2.3-M2, D-465); + 4 status permissions (2.3-M3, D-469)
         assertThat(catalog.find("employees.manage")).get().satisfies(p -> {
             assertThat(p.status()).isEqualTo(Status.ENFORCED);
             assertThat(p.services()).containsExactly("access-service");

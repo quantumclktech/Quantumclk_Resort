@@ -216,6 +216,16 @@ All under the gateway, staff token only. Read = `rooms.read` (ADMIN, MANAGER); e
 | `GET·POST /api/v1/room-types`, `PUT /api/v1/room-types/{id}` | `{ name, code?, categoryId, bedConfig, baseOccupancy, maxAdults, maxChildren, maxOccupancy, extraBedAllowed, plannedRooms, sort?, version }` → `{ …, categoryName, activeRooms, status, version }` | 400 `maxOccupancy`: `BELOW_BASE_OCCUPANCY` / `BELOW_MAX_ADULTS`; 409 `STALE`, `DUPLICATE_NAME` |
 | `POST /api/v1/room-types/{id}/archive` · `/restore` | `{ reason }` → 200 | 409 `IN_USE` ("still has 2 rooms") |
 
+**Room status (2.3-M3; D-467…D-471).** Each room in `GET /api/v1/rooms` also carries `occupancy`, `housekeeping`, `service`, `roomStatus` (READY, VC, VD, OC, OD, OOS, OOO), `statusVersion` and `allowedChanges: [{ to, reasonRequired }]` (only the changes the caller may make; empty for archived rooms).
+
+| Method & path | Body → result | Refusals |
+|---|---|---|
+| `POST /api/v1/rooms/{id}/status` (any of `housekeeping.tasks_complete`, `housekeeping.inspect`, `rooms.status_update`, `rooms.status_override`) | `{ dimension: "HOUSEKEEPING", to, expectedVersion, reasonCode?, note? }` → 200 room | 400 `VALIDATION_FAILED` (`fields.dimension` NOT_HERE for OCCUPANCY/SERVICE, `fields.note` REQUIRED when the rule needs a reason); 409 `INVALID_TRANSITION` (`fields`: each allowed target → `ALLOWED`), `STALE` (names who changed it), `ARCHIVED` |
+| `GET /api/v1/rooms/{id}/status-history?limit=50` (`rooms.read`) | `[{ id, dimension, from, to, derivedBefore, derivedAfter, source, override, reasonCode, note, actor, at }]`, newest first, at most 200 | 404 |
+| `GET /api/v1/rooms/status-summary` (`rooms.read`) | `{ total, counts: { READY, VC, VD, OC, OD, OOS, OOO } }`, active rooms only | |
+
+Occupancy changes only through `RoomsApi.checkIn/checkOut` inside pms-service (no REST): `NOT_READY`, `ROOM_OCCUPIED`, `STAY_MISMATCH`, `NOT_OCCUPIED`; idempotent by `stayRef`. Archiving an occupied room → 409 `IN_USE`.
+
 Room numbers: letters, digits and dashes, up to 10 (`101`, `C1`, `PV-2`); unique for ever ignoring case, archived rooms included. The web turns a range, a count or a list into explicit numbers; the server only checks them. Every change writes an audit row (`pms.audit_event`, before/after, reason).
 
 ## 5. Events (increment 2)
@@ -225,5 +235,8 @@ Room numbers: letters, digits and dashes, up to 10 (`101`, `C1`, `PV-2`); unique
 | `leads.v1` | `LeadCreated` v1 | lead-service | `leadId, publicReference, source, createdAt`. No guest contact data; consumers fetch it if they're allowed |
 | `leads.v1` | `LeadClaimed` v1 | lead-service | `leadId, claimedBy (employee id), claimedAt` |
 | `rooms.events` | `RoomTypeCapacityChanged` v1 | pms-service (2.3-M2, ADR-008) | `roomTypeId, roomTypeCode, activeRooms, effectiveFrom` (resort date). One per type per transaction, after setup, bulk add, archive, restore, a type change of a room, a new type. Schema: `pms-service/src/main/resources/events/rooms.events/RoomTypeCapacityChanged.v1.json`, checked by `EventSchemaTest` |
+| `rooms.events` | `RoomStatusChanged` v1 | pms-service (2.3-M3) | `roomId, number, dimension, from, to, derived, source (USER, SYSTEM, FRONT_OFFICE), at`. Every status change; no guest data |
+| `rooms.events` | `RoomReady` v1 | pms-service (2.3-M3) | `roomId, roomTypeId, at`. When the derived code becomes READY |
+| `rooms.events` | `CleaningRequired` v1 | pms-service (2.3-M3) | `roomId, reason (CHECKOUT, FAILED_INSPECTION, MANUAL; DAILY, AFTER_BLOCK later), at`. When a room becomes DIRTY |
 
 Envelope: `eventId, eventType, eventVersion, occurredAt, producer, correlationId, aggregateId` (Blueprint §5).

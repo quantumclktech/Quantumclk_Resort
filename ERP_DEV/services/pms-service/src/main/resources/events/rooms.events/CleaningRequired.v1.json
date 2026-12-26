@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://goldenhills.erp/events/rooms.events/CleaningRequired.v1.json",
+  "title": "CleaningRequired v1",
+  "description": "A room became DIRTY and needs cleaning; 2.4 housekeeping turns it into a task. DAILY (2.3-M6) and AFTER_BLOCK (2.3-M4) come later.",
+  "type": "object",
+  "required": ["roomId", "reason", "at"],
+  "additionalProperties": false,
+  "properties": {
+    "roomId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "reason": { "enum": ["CHECKOUT", "FAILED_INSPECTION", "MANUAL", "DAILY", "AFTER_BLOCK"] },
+    "at": { "type": "string", "format": "date-time" }
+  }
+}

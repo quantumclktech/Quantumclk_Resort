@@ -25,6 +25,9 @@
 | **Room type** | What a guest books and what is priced, e.g. Premium Queen: base and maximum guests, beds, planned number of rooms (pms `rooms.room_type`, D-152, 2.3-M2) |
 | **Room category** | A group of room types for the website and reports, e.g. Premium, Cottage (pms `rooms.room_category`) |
 | **Zone** | Where a room is (a building or area), an admin-managed list; groups the room board and housekeeping (pms `rooms.room_zone`, D-464) |
+| **Room status** | The code shown for a room, made from occupancy, housekeeping and service (2.3-M3): **READY** (vacant, inspected, or clean when inspection is off), **VC** vacant clean (waiting for inspection), **VD** vacant dirty, **OC/OD** occupied clean/dirty, **OOS** out of service (not sold, can still be shown), **OOO** out of order (broken, not sold) |
+| **Inspection** | A supervisor's check of a cleaned room before it is sold (CLEAN → INSPECTED, or back to DIRTY with a reason); a setting, on by default (D-470, Q-059) |
+| **Status override** | A change outside the usual order (`rooms.status_override`): needs a reason, audited, marked in the room's history (D-469, D-471) |
 | **Room feature** | Something a room has, e.g. Garden view, Private pool (pms `rooms.room_feature`) |
 | **Guided room setup** | The 4-step wizard an admin uses when no rooms exist: types, zones and features, rooms (range, count or list), review; saved all at once (D-463) |
 | **Role bundles** | `erp-security` `erp/role-bundles.json`: which permissions each Auth0 role holds, generated from and checked against `tenant.yaml` (2.2-R6a, D-446) |

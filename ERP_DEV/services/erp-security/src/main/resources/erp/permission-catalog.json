@@ -44,7 +44,15 @@
     { "code": "rooms.read", "module": "rooms", "control": "VIEW", "label": "See rooms and room setup",
       "description": "Room list, room types, zones and features (2.3-M2, D-465)", "sensitive": false, "status": "ENFORCED", "services": ["pms-service"] },
     { "code": "rooms.configure", "module": "rooms", "control": "CONFIGURE", "label": "Set up rooms",
-      "description": "Add, edit, archive rooms, room types, categories, zones and features; the guided room setup (2.3-M2, D-463, D-465)", "sensitive": false, "status": "ENFORCED", "services": ["pms-service"] }
+      "description": "Add, edit, archive rooms, room types, categories, zones and features; the guided room setup (2.3-M2, D-463, D-465)", "sensitive": false, "status": "ENFORCED", "services": ["pms-service"] },
+    { "code": "housekeeping.tasks_complete", "module": "housekeeping", "control": "EDIT", "label": "Clean rooms",
+      "description": "Start and finish cleaning a room: DIRTY to CLEANING to CLEAN (2.3-M3, D-469)", "sensitive": false, "status": "ENFORCED", "services": ["pms-service"] },
+    { "code": "housekeeping.inspect", "module": "housekeeping", "control": "APPROVE", "label": "Inspect rooms",
+      "description": "Pass a clean room (INSPECTED) or send it back to DIRTY with a reason (2.3-M3, D-469, D-470)", "sensitive": false, "status": "ENFORCED", "services": ["pms-service"] },
+    { "code": "rooms.status_update", "module": "rooms", "control": "EDIT", "label": "Mark rooms dirty",
+      "description": "Send a clean or inspected room back to DIRTY with a reason (2.3-M3, D-469)", "sensitive": false, "status": "ENFORCED", "services": ["pms-service"] },
+    { "code": "rooms.status_override", "module": "rooms", "control": "EDIT", "label": "Override room status",
+      "description": "Set any housekeeping status outside the usual order, with a reason; audited (2.3-M3, D-469). No OVERRIDE control exists, so EDIT; not sensitive so MANAGER stays a non-sensitive role (D-471), but every use needs a reason and writes an audit row", "sensitive": false, "status": "ENFORCED", "services": ["pms-service"] }
   ],
   "modules": [
     { "key": "dashboard", "label": "Dashboard", "anyOf": ["employees.read"], "unlessAnyOf": ["leads.report"] },
