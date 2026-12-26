@@ -30,6 +30,9 @@ erp:
     zone: Asia/Kolkata
     # Dev-only: PMS_DEV_SEED=true loads the D-152 room mix with made-up numbers into an EMPTY pms_db (plan §3.8, D-464).
     dev-seed: ${PMS_DEV_SEED:false}
+    # Room block job (2.3-M4, D-474): starts and ends blocks on their dates, every 5 minutes.
+    block-job:
+      enabled: true
   # Outbox tables live in schema pms (ADR-008, erp-events README).
   events:
     schema: pms

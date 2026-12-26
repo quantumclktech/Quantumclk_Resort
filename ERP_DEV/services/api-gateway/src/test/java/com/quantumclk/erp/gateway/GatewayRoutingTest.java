@@ -122,11 +122,12 @@ class GatewayRoutingTest {
         assertThat(GatewayTestSupport.DOWNSTREAM_HITS.get()).isZero();
     }
 
-    /** pms-service rooms module (2.3-M2, ADR-009 §4): rooms and the room setup lists. */
+    /** pms-service rooms module (2.3-M2, ADR-009 §4): rooms and the room setup lists; room blocks (2.3-M4). */
     @Test
     void roomPathsAreRoutedToPms() {
         for (String path : new String[] {"/api/v1/rooms", "/api/v1/rooms/setup-status", "/api/v1/room-types",
-                "/api/v1/room-categories", "/api/v1/room-zones", "/api/v1/room-features"}) {
+                "/api/v1/room-categories", "/api/v1/room-zones", "/api/v1/room-features",
+                "/api/v1/room-blocks", "/api/v1/room-blocks/job"}) {
             web.get().uri(path).header(HttpHeaders.AUTHORIZATION, "Bearer " + GatewayTestSupport.token("erp-api"))
                     .exchange().expectStatus().isOk().expectBody().jsonPath("$.path").isEqualTo(path);
         }

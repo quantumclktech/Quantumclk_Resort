@@ -418,7 +418,8 @@ class RoomService {
                 });
         return jdbc.query("""
                 SELECT r.id, r.number, r.room_type_id, t.code AS type_code, t.name AS type_name, r.zone_id, z.name AS zone_name,
-                       r.floor, r.accessible, r.notes, r.status, r.version, r.occupancy, r.housekeeping, r.service, r.status_version
+                       r.floor, r.accessible, r.notes, r.status, r.version, r.occupancy, r.housekeeping, r.service, r.status_version,
+                       (SELECT max(b.to_date) FROM rooms.room_block b WHERE b.room_id = r.id AND b.state = 'ACTIVE') AS blocked_until
                 FROM rooms.room r JOIN rooms.room_type t ON t.id = r.room_type_id JOIN rooms.room_zone z ON z.id = r.zone_id
                 """ + where + " ORDER BY lower(r.number)",
                 (rs, i) -> room(rs, features, inspection, held), args.toArray());
@@ -437,7 +438,8 @@ class RoomService {
                 rs.getString("type_name"), rs.getObject("zone_id", UUID.class), rs.getString("zone_name"), rs.getString("floor"),
                 features.getOrDefault(id, List.of()), rs.getBoolean("accessible"), rs.getString("notes"), rs.getString("status"),
                 rs.getInt("version"), occupancy.name(), housekeeping.name(), service.name(),
-                RoomStatus.derive(occupancy, housekeeping, service, inspection).name(), rs.getInt("status_version"), allowed);
+                RoomStatus.derive(occupancy, housekeeping, service, inspection).name(), rs.getInt("status_version"), allowed,
+                rs.getObject("blocked_until", java.time.LocalDate.class));
     }
 
     static ApiException duplicateNumbers(Map<String, String> numbers) {

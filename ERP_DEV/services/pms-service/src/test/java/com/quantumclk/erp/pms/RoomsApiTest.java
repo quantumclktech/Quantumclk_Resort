@@ -49,7 +49,7 @@ class RoomsApiTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        for (String t : List.of("rooms.room_status_history", "rooms.room_feature_link", "rooms.room", "rooms.room_feature",
+        for (String t : List.of("rooms.room_block", "rooms.room_status_history", "rooms.room_feature_link", "rooms.room", "rooms.room_feature",
                 "rooms.room_zone", "rooms.room_type", "rooms.room_category", "pms.outbox_event", "pms.idempotency_key")) {
             if (t.equals("rooms.room_status_history")) jdbc.execute("ALTER TABLE rooms.room_status_history DISABLE TRIGGER USER");
             jdbc.update("DELETE FROM " + t);

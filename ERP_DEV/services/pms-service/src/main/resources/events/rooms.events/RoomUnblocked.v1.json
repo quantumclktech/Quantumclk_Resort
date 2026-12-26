@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://goldenhills.erp/events/rooms.events/RoomUnblocked.v1.json",
+  "title": "RoomUnblocked v1",
+  "description": "A room block ended: RELEASED (early or after its last day) or CANCELLED before it started (2.3-M4 plan §3.5). freedFrom = the first date the room is free again. No free text.",
+  "type": "object",
+  "required": ["blockId", "roomId", "roomTypeId", "kind", "from", "to", "reason", "freedFrom", "at"],
+  "additionalProperties": false,
+  "properties": {
+    "blockId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "roomId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "roomTypeId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "kind": { "enum": ["OOO", "OOS"] },
+    "from": { "type": "string", "format": "date" },
+    "to": { "type": "string", "format": "date" },
+    "reason": { "enum": ["RELEASED", "CANCELLED"] },
+    "freedFrom": { "type": "string", "format": "date" },
+    "at": { "type": "string", "format": "date-time" }
+  }
+}

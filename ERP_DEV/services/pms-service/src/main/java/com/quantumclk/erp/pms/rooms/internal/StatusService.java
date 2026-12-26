@@ -158,6 +158,27 @@ class StatusService {
         return state(id);
     }
 
+    // ---------------------------------------------------------------- blocks (2.3-M4)
+
+    /**
+     * Sets the service part for a room block (D-472, D-476). Coming back IN_SERVICE the room needs cleaning: housekeeping
+     * becomes DIRTY (or stays DIRTY) and {@code CleaningRequired(AFTER_BLOCK)} goes out. Runs in the caller's transaction.
+     */
+    void service(UUID id, Service to, Actor actor, String source, String reasonCode, String note) {
+        Row row = lock(id);
+        if (row.service == to) return;
+        boolean inspection = RoomService.inspectionRequired(jdbc);
+        apply(row, Dimension.SERVICE, row.service.name(), to.name(), source, false, reasonCode, note, null, actor, inspection, null);
+        if (to != Service.IN_SERVICE) return;
+        Row back = lock(id);
+        if (back.housekeeping != Housekeeping.DIRTY) {
+            apply(back, Dimension.HOUSEKEEPING, back.housekeeping.name(), Housekeeping.DIRTY.name(), source, false, "AFTER_BLOCK",
+                    null, null, actor, inspection, "AFTER_BLOCK");
+        } else {
+            cleaningRequired(id, "AFTER_BLOCK");
+        }
+    }
+
     // ---------------------------------------------------------------- reads
 
     @Transactional(readOnly = true)
@@ -192,13 +213,17 @@ class StatusService {
         Occupancy occupancy = dimension == Dimension.OCCUPANCY ? Occupancy.valueOf(to) : row.occupancy;
         Housekeeping housekeeping = dimension == Dimension.HOUSEKEEPING ? Housekeeping.valueOf(to) : row.housekeeping;
         RoomStatus before = row.derived(inspection);
-        RoomStatus after = RoomStatus.derive(occupancy, housekeeping, row.service, inspection);
+        Service service = dimension == Dimension.SERVICE ? Service.valueOf(to) : row.service;
+        RoomStatus after = RoomStatus.derive(occupancy, housekeeping, service, inspection);
         Instant at = clock.instant();
         Timestamp ts = Timestamp.from(at);
         if (dimension == Dimension.OCCUPANCY) {
             jdbc.update("""
                     UPDATE rooms.room SET occupancy = ?, stay_ref = ?, status_version = status_version + 1, status_changed_at = ?
                     WHERE id = ?""", to, occupancy == Occupancy.OCCUPIED ? stayRef : null, ts, row.id);
+        } else if (dimension == Dimension.SERVICE) {
+            jdbc.update("UPDATE rooms.room SET service = ?, status_version = status_version + 1, status_changed_at = ? WHERE id = ?",
+                    to, ts, row.id);
         } else {
             jdbc.update("UPDATE rooms.room SET housekeeping = ?, status_version = status_version + 1, status_changed_at = ? WHERE id = ?",
                     to, ts, row.id);

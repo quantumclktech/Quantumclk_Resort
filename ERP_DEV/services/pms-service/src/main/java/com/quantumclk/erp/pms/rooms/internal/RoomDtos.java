@@ -27,7 +27,8 @@ public final class RoomDtos {
     public record RoomView(UUID id, String number, UUID roomTypeId, String roomTypeCode, String roomTypeName, UUID zoneId,
                            String zoneName, String floor, List<FeatureRef> features, boolean accessible, String notes,
                            String status, int version, String occupancy, String housekeeping, String service, String roomStatus,
-                           int statusVersion, List<AllowedChange> allowedChanges) {}
+                           int statusVersion, List<AllowedChange> allowedChanges,
+                           /** last day of the room's running block (2.3-M4); null when not blocked */ java.time.LocalDate blockedUntil) {}
     public record AllowedChange(String to, boolean reasonRequired) {}
 
     // ---- status (2.3-M3) ----

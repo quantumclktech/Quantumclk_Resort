@@ -12,10 +12,12 @@ import java.util.UUID;
 class RoomsApiImpl implements RoomsApi {
     private final JdbcTemplate jdbc;
     private final StatusService status;
+    private final BlockService blocks;
 
-    RoomsApiImpl(JdbcTemplate jdbc, StatusService status) {
+    RoomsApiImpl(JdbcTemplate jdbc, StatusService status, BlockService blocks) {
         this.jdbc = jdbc;
         this.status = status;
+        this.blocks = blocks;
     }
 
     @Override
@@ -32,5 +34,10 @@ class RoomsApiImpl implements RoomsApi {
     @Override
     public RoomState checkOut(UUID roomId, String stayRef, Actor actor) {
         return status.checkOut(roomId, stayRef, actor);
+    }
+
+    @Override
+    public java.util.List<com.quantumclk.erp.pms.rooms.RoomBlock> openOutOfOrderBlocks(java.time.LocalDate from, java.time.LocalDate to) {
+        return blocks.openOutOfOrder(from, to);
     }
 }
