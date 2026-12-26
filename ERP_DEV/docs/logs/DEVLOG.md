@@ -1407,3 +1407,8 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
   - Pushed feature/2.2-R6b-temporary-grants (new remote branch).
   - Opened PR #36 into feature/2.0-auth0: https://github.com/quantumclktech/Quantumclk_Resort/pull/36. The description lists the verification table and what is not verified live (Q-217/Q-218). Not merged.
 - 2026-12-26T09:33:26+05:30: Ashish: "yes wait for CI and push the logs" → CI on PR #36 at 924084d: all 18 checks pass (9 jobs × push and pull_request runs: auth0-config, landing-page, secret-scan, access-service, api-gateway, erp-security, guest-service, lead-service, web). Logs committed and pushed to the PR branch. Not merged.
+- 2026-12-26T09:53:48+05:30: Ashish: "merge the PR and stop the docker containers".
+  - CI on c6bd984: 18/18 pass; PR #36 mergeable and clean.
+  - Merged into feature/2.0-auth0 as d29ab9c ("Merge #36: …", same style as #35). The remote branch feature/2.2-R6b-temporary-grants was kept.
+  - The local checkout is feature/2.0-auth0, fast-forwarded to d29ab9c.
+  - Docker containers proxy, postgres, redis and mailpit stopped with `docker compose stop` (not removed); volume golden-hills-erp_pgdata kept, with the dev access_db at V12. No services running.
