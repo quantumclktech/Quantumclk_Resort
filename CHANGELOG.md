@@ -31,6 +31,10 @@ All notable changes to the Golden Hills Resort ERP. Format: [Keep a Changelog](h
   - Role requests: `POST /api/v1/admin/employees/{id}/role-requests`, `GET /api/v1/admin/role-requests`, approve (step-up OTP) / reject / cancel; the requester can't approve their own request; four-eyes for ADMIN, refused while only one usable Administrator exists (D-443); requests expire after 7 days. `GET /api/v1/admin/role-rules`, `GET /api/v1/admin/permissions`.
   - Web: Employees tabs *Role requests* and *Permissions*, a staff page per employee (role, permissions, open request, access history), *Change role* options marked "needs approval" / "needs a second Administrator".
   - Browser E2E `four-eyes.spec.ts` and a second E2E Admin (`npm run create-admin2`, D-445).
+- **Temporary grants** (2.2-R6b, D-453…D-456; D-148, D-224): one extra permission for one employee for 1 hour to 7 days, with a reason.
+  - Auth0: permission `grants.manage` (ADMIN, sensitive).
+  - access_db Flyway V12 `temporary_grant`; grants copied to Auth0 as user-level permissions on erp-api; a sensitive permission needs a second Administrator; revoke removes it in Auth0 first; the identity repair also sets user-level permissions.
+  - `POST /api/v1/admin/employees/{id}/grants`, `GET /api/v1/admin/grants`, `GET /api/v1/admin/employees/{id}/grants`, approve, reject, cancel, revoke.
 
 ### Fixed
 - **Half-applied Auth0 changes** (2.2-R6a-F1, Q-219, D-448…D-452): when Auth0 refused a later call (e.g. ending sessions), a role or department change rolled back in the ERP but stayed in Auth0, so a person could get a role the ERP didn't show. Now sessions end first, a later failure puts earlier changes back, and an `identity_repair` row (access_db Flyway V11) lets the sync job set Auth0's job role and scope back to access_db. Reset OTP ends sessions before removing the authenticator. Deactivate completes when only ending the sessions is refused, and the audit says so.

@@ -69,6 +69,8 @@ erp:
     validity: ${MEMBERSHIP_VALIDITY:P12M}   # Loyalty validity from verification (membership-data.ts: 12 months)
   guest-service:   # customer accounts + welcome email (D-120); internal API, not via the gateway
     url: ${GUEST_SERVICE_URL:http://localhost:8092}
+  grants:   # temporary grants (2.2-R6b, D-454): longest grant; P7D is a placeholder until the client answers Q-056
+    max-duration: ${ERP_GRANTS_MAX_DURATION:P7D}
   sync:
     interval: ${ACCOUNT_SYNC_INTERVAL:PT5M}
   bootstrap-admin:   # used only while no ADMIN exists (access-service README)

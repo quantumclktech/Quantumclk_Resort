@@ -322,6 +322,15 @@ public class AssignmentService {
                 EmployeeScope scope = scopeOf(id);
                 identity.replaceJobRole(sub, e.getJobRole(), JOB_ROLES);
                 if (scope.property() != null) identity.setScope(sub, scope.property(), scope.departments());
+                // Temporary grants (2.2-R6b, D-455): Auth0's direct permissions become exactly the ACTIVE grants;
+                // the strays are removed first (protective, D-448). The ERP is the only writer of direct permissions.
+                java.util.Set<String> want = new java.util.TreeSet<>(jdbc.queryForList(
+                        "SELECT permission FROM temporary_grant WHERE employee_id = ? AND status = 'ACTIVE'", String.class, id));
+                java.util.Set<String> have = identity.directPermissions(sub);
+                List<String> stray = have.stream().filter(p -> !want.contains(p)).sorted().toList();
+                List<String> missing = want.stream().filter(p -> !have.contains(p)).toList();
+                if (!stray.isEmpty()) identity.removePermissions(sub, stray);
+                if (!missing.isEmpty()) identity.addPermissions(sub, missing);
                 boolean ended = true;
                 try {
                     identity.logout(sub);
@@ -335,6 +344,7 @@ public class AssignmentService {
                 pushed.put("jobRole", e.getJobRole());
                 pushed.put("property", scope.property());
                 pushed.put("departments", scope.departments());
+                pushed.put("grants", List.copyOf(want));
                 pushed.put("sessionsEnded", ended);
                 audit.record(Actor.SYNC_JOB, "IDENTITY_REPAIRED", id, null, pushed, reason, true);
             });

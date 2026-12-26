@@ -34,13 +34,15 @@ curl -s localhost:8091/api/v1/me              # ✅ 401 {"code":"AUTH_REQUIRED",
 | `AUTH0_ACCESS_SVC_CLIENT_ID` / `AUTH0_ACCESS_SVC_CLIENT_SECRET` | empty | Auth0 machine app `access-service`: employee accounts (Management API) and the token for guest-service `/internal` (2.0-I4) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS`, `SMTP_FROM` | Gmail SMTP for now (2.0 plan §2A; resort domain later, Q-093) | Invite email |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | `localhost` / `6379` / empty | Gateway blocklist write on deactivation (D-370) |
+| `ERP_GRANTS_MAX_DURATION` | `P7D` | Longest temporary grant (2.2-R6b, D-454; placeholder until the client answers Q-056) |
 | `PORT` | `8091` |
 
 ## S5: employee onboarding (built on Keycloak; history, replaced in 2.0-I4)
 - `POST /api/v1/admin/employees` (`employees.manage`, `Idempotency-Key` required): saves the row, then provisions Keycloak (create or adopt user → map role → setup email). 201 `INVITED`, 202 if still pending, `INVITE_EMAIL_FAILED` if SMTP failed.
 - `GET /api/v1/admin/employees[?status&role&q&page&size]`, `GET /{id}` (`employees.read`); `POST /{id}/retry-provisioning` (`employees.manage`).
-- `AccountJobs`: every `ACCOUNT_SYNC_INTERVAL` (default 5 min) retries pending provisioning, syncs INVITED/ACTIVE from Keycloak, pushes changed scopes, repairs Auth0 job role and scope for `identity_repair` rows older than 1 minute (2.2-R6a-F1, D-449; audited `IDENTITY_REPAIRED`), deletes idempotency keys older than 24 h; on start invites the bootstrap ADMIN while no ADMIN exists.
+- `AccountJobs`: every `ACCOUNT_SYNC_INTERVAL` (default 5 min) retries pending provisioning, syncs INVITED/ACTIVE from Keycloak, pushes changed scopes, repairs Auth0 job role, scope and user-level permissions (= the ACTIVE temporary grants, 2.2-R6b) for `identity_repair` rows older than 1 minute (2.2-R6a-F1, D-449; audited `IDENTITY_REPAIRED`), deletes idempotency keys older than 24 h; on start invites the bootstrap ADMIN while no ADMIN exists.
 - `IdentitySteps` / `IdentityRepairs` (2.2-R6a-F1, Q-219, D-448…D-452): an action's Auth0 calls run with the one that removes access first; a later failure puts earlier changes back; when that fails too (or the service stops halfway) an `identity_repair` row is left for the sync job. Deactivate completes when only ending the sessions is refused (D-450).
+- `GrantService` / `GrantController` (2.2-R6b, D-453…D-456): temporary grants in `temporary_grant` (V12), copied to Auth0 as user-level permissions on erp-api; rules and order in [AUTHENTICATION §3](../../docs/02-architecture/identity/AUTHENTICATION.md).
 - Keycloak Admin API via `KeycloakAdminClient` (plain RestClient, client credentials, 3 s connect / 15 s read timeouts). Needs `KC_ACCESS_SERVICE_CLIENT_SECRET`; optional `BOOTSTRAP_ADMIN_*`, `ERP_WEB_ORIGIN`.
 - Tests: 18 (`EmployeeOnboardingTest` starts real Keycloak 26.8.2 with `infra/keycloak/gh-staff-realm.json` + Mailpit; about 40 s).
 

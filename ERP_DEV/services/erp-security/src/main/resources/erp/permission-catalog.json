@@ -14,7 +14,7 @@
     { "code": "roles.request", "module": "roles", "control": "EDIT", "label": "Request job roles",
       "description": "Ask for a job role for an employee, see and cancel your own requests; an Admin approves or rejects (MANAGER, D-441)", "sensitive": false, "status": "ENFORCED", "services": ["access-service"] },
     { "code": "grants.manage", "module": "grants", "control": "CONFIGURE", "label": "Manage temporary access",
-      "description": "Give one employee one extra permission for a limited time with a reason; approve, reject, revoke. Sensitive (D-453)", "sensitive": true, "status": "RESERVED", "plannedIn": "2.2-R6b slice 2 (temporary grants)", "services": ["access-service"] },
+      "description": "Give one employee one extra permission for a limited time with a reason; approve, reject, revoke. Sensitive (D-453)", "sensitive": true, "status": "ENFORCED", "services": ["access-service"] },
     { "code": "guests.provision", "module": "guests", "control": "CREATE", "label": "Create guest accounts",
       "description": "access-service creates a member's guest record and website account (machine app only)", "sensitive": false, "status": "ENFORCED", "services": ["guest-service"], "machineOnly": true },
     { "code": "leads.read_queue", "module": "leads", "control": "VIEW", "label": "View the lead queue",

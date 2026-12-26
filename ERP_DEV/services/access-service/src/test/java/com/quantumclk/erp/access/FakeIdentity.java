@@ -12,10 +12,12 @@ public class FakeIdentity implements IdentityAdmin {
     public final Map<String, String> names = new ConcurrentHashMap<>();
     /** app_metadata.erp_scope per user: property then department codes, as pushed (2.2-R3). */
     public final Map<String, List<String>> scopes = new ConcurrentHashMap<>();
+    /** User-level (direct) permissions on erp-api per user (2.2-R6b): the Auth0 copy of active temporary grants. */
+    public final Map<String, Set<String>> direct = new ConcurrentHashMap<>();
     public final List<String> loggedOut = Collections.synchronizedList(new ArrayList<>());
     /**
      * Order of the account calls, e.g. "replaceJobRole:auth0|…", "setEnabled:auth0|…", "setScope:auth0|…",
-     * "resetMfa:auth0|…", "logout:auth0|…". A refused call is not recorded.
+     * "resetMfa:auth0|…", "logout:auth0|…", "addPermissions:auth0|…", "removePermissions:auth0|…". A refused call is not recorded.
      */
     public final List<String> calls = Collections.synchronizedList(new ArrayList<>());
     public volatile boolean down;
@@ -25,7 +27,7 @@ public class FakeIdentity implements IdentityAdmin {
     public volatile boolean replaceStopsHalfway;
 
     public void reset() {
-        users.clear(); roles.clear(); names.clear(); scopes.clear(); loggedOut.clear(); calls.clear();
+        users.clear(); roles.clear(); names.clear(); scopes.clear(); direct.clear(); loggedOut.clear(); calls.clear();
         down = false; failOn.clear(); replaceStopsHalfway = false;
     }
 
@@ -90,5 +92,19 @@ public class FakeIdentity implements IdentityAdmin {
         }
         roles.put(userId, new ArrayList<>(List.of(role)));
         calls.add("replaceJobRole:" + userId);
+    }
+    @Override public void addPermissions(String userId, Collection<String> permissions) {
+        check("addPermissions");
+        direct.computeIfAbsent(userId, k -> ConcurrentHashMap.newKeySet()).addAll(permissions);
+        calls.add("addPermissions:" + userId);
+    }
+    @Override public void removePermissions(String userId, Collection<String> permissions) {
+        check("removePermissions");
+        direct.computeIfAbsent(userId, k -> ConcurrentHashMap.newKeySet()).removeAll(permissions);
+        calls.add("removePermissions:" + userId);
+    }
+    @Override public Set<String> directPermissions(String userId) {
+        check("directPermissions");
+        return Set.copyOf(direct.getOrDefault(userId, Set.of()));
     }
 }

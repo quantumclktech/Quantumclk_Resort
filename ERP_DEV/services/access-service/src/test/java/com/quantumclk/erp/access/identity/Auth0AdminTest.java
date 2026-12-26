@@ -197,4 +197,44 @@ class Auth0AdminTest {
                 .withBody("{\"statusCode\":403,\"error\":\"Forbidden\",\"message\":\"Insufficient scope\"}")));
         assertThatThrownBy(() -> admin.getUser("auth0|abc")).isInstanceOf(IdentityAdmin.Unavailable.class);
     }
+
+    // ---- 2.2-R6b (D-455): user-level permissions, the Auth0 copy of temporary grants. Same calls as the slice 1 spike
+    // on the dev tenant (DEVLOG 2026-12-25): POST 201, DELETE 204, with the app's existing read:users / update:users.
+
+    @Test
+    void addsADirectPermissionOnTheErpApi() {
+        auth0.stubFor(post(urlPathMatching("/api/v2/users/.+/permissions")).willReturn(aResponse().withStatus(201)));
+        admin.addPermissions("auth0|abc", List.of("memberships.read_all"));
+        auth0.verify(postRequestedFor(urlPathMatching("/api/v2/users/auth0(%7C|.)abc/permissions"))
+                .withHeader("Authorization", equalTo("Bearer mgmt-token"))
+                .withRequestBody(equalToJson("""
+                        {"permissions":[{"resource_server_identifier":"erp-api","permission_name":"memberships.read_all"}]}""")));
+    }
+
+    @Test
+    void removesADirectPermissionWithTheSameBody() {
+        auth0.stubFor(delete(urlPathMatching("/api/v2/users/.+/permissions")).willReturn(aResponse().withStatus(204)));
+        admin.removePermissions("auth0|abc", List.of("memberships.read_all", "audit.read"));
+        auth0.verify(deleteRequestedFor(urlPathMatching("/api/v2/users/auth0(%7C|.)abc/permissions"))
+                .withRequestBody(equalToJson("""
+                        {"permissions":[{"resource_server_identifier":"erp-api","permission_name":"memberships.read_all"},
+                                        {"resource_server_identifier":"erp-api","permission_name":"audit.read"}]}""")));
+    }
+
+    @Test
+    void directPermissionsAreOnlyTheErpApiOnesWithADirectSource() {
+        auth0.stubFor(get(urlPathMatching("/api/v2/users/.+/permissions")).willReturn(okJson("""
+                [{"permission_name":"memberships.register","resource_server_identifier":"erp-api","sources":[{"source_type":"ROLE"}]},
+                 {"permission_name":"memberships.read_all","resource_server_identifier":"erp-api","sources":[{"source_type":"DIRECT"}]},
+                 {"permission_name":"audit.read","resource_server_identifier":"erp-api","sources":[{"source_type":"ROLE"},{"source_type":"DIRECT"}]},
+                 {"permission_name":"guest.read","resource_server_identifier":"guest-api","sources":[{"source_type":"DIRECT"}]}]""")));
+        assertThat(admin.directPermissions("auth0|abc")).containsExactlyInAnyOrder("memberships.read_all", "audit.read");
+        auth0.verify(getRequestedFor(urlPathMatching("/api/v2/users/.+/permissions")).withQueryParam("per_page", equalTo("100")));
+    }
+
+    @Test
+    void aRefusedPermissionCallIsUnavailable() {   // e.g. a missing grant or a plan limit (Q-217): 502 for the caller
+        auth0.stubFor(post(urlPathMatching("/api/v2/users/.+/permissions")).willReturn(aResponse().withStatus(403)));
+        assertThatThrownBy(() -> admin.addPermissions("auth0|abc", List.of("audit.read"))).isInstanceOf(IdentityAdmin.Unavailable.class);
+    }
 }

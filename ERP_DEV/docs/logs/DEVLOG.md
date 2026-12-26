@@ -1334,3 +1334,22 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
   - `npm run deploy` on goldenhills-dev: erp-api and guest-api, the clients, the guardian factors and guardian settings were updated; then it stopped at attackProtection with 400 "Please upgrade your subscription to enforce breached password detection" (Q-217, same as R6a slice 1). The roles stage didn't run.
   - `npm run drift` (exit 1) found two differences, both roles: ADMIN lacks `grants.manage` (new) and MANAGER lacks `roles.request` (left over from R6a). No API-permission drift, so `grants.manage` now exists on erp-api.
   - Effect: none for now. `grants.manage` is RESERVED and nothing checks it until slice 2; the slice 5 live check needs the ADMIN role updated after Q-217 is settled. No workaround tried.
+- 2026-12-25T20:41:51+05:30: Ashish: "yes commit the logs and start slice 2" → logs committed as 44b4a9a. R6b slice 2 built (uncommitted).
+  - Tests first, red run recorded: erp-security 1 of 29 failed (grants.manage now expected ENFORCED). Against signature-only stubs: V12MigrationTest 4/4 failed (no table), Auth0AdminTest the 4 new tests failed (UnsupportedOperationException), TemporaryGrantTest 17/17 failed (no endpoints).
+  - Built:
+    - access_db V12 `temporary_grant`: an FK to employee; one open grant (PENDING/FAILED/ACTIVE) per employee and permission; requester ≠ decider CHECK; an ACTIVE grant needs its period.
+    - IdentityAdmin `addPermissions` / `removePermissions` / `directPermissions` (Auth0Admin: POST/DELETE/GET /users/{id}/permissions on erp-api, as the spike); FakeIdentity has the same.
+    - GrantService + GrantController: give (DIRECT active at once / FOUR_EYES pending), approve (FAILED on a 502, can be approved again), reject, cancel, revoke (Auth0 removal first, marker, logout best effort), lists, undecided expiry after 7 days.
+    - AccountService.upstream made package-visible so the 502 messages are shared.
+    - AssignmentService.repairIdentity also sets Auth0's direct permissions to the ACTIVE grants (strays removed first); audit `grants`.
+    - Config `erp.grants.max-duration` (ERP_GRANTS_MAX_DURATION, P7D).
+    - Catalogue: grants.manage ENFORCED.
+  - Choices within the plan:
+    - FAILED counts as open (as R6a's role requests, it can be approved again), so the unique index covers PENDING, FAILED and ACTIVE.
+    - The D-443 count leaves out both the requester and the employee (the employee can't approve their own grant).
+    - Approving also requires the approver to hold the permission (subset rule for whoever makes it effective).
+    - Step-up on give for both kinds (plan §3.8).
+    - Reason 10–500 characters, as role requests.
+  - Green: access-service 313/313 (274 + V12 4 + Auth0Admin 4 + TemporaryGrant 17 + 14 generated permission checks for the 7 new endpoints); erp-security 29; erp-security-test 15; guest 36; lead 41; gateway 36; infra/auth0 75; web 138.
+  - Docs: api.md (7 endpoints), ARCHITECTURE (table), AUTHENTICATION §3 (Temporary grants), SECURITY-TESTS row, access-service README (variable, jobs, classes), DAY-ONE count, GLOSSARY, TRACEABILITY REQ-RBAC-017, CHANGELOG, OPEN_QUESTIONS note on Q-056.
+  - Not done: V12 on the dev access_db (needs approval; Flyway applies it at the next access-service start); a live Auth0 run of the grant endpoints (slice 5).

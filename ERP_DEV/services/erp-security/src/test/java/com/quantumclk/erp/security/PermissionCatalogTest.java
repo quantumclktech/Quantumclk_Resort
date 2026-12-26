@@ -62,10 +62,9 @@ class PermissionCatalogTest {
     }
 
     @Test
-    void grantsManageIsReservedUntilTheGrantEndpointsExist() {   // 2.2-R6b slice 1, D-453: ENFORCED from slice 2
+    void grantsManageIsEnforcedByAccessService() {   // 2.2-R6b, D-453: RESERVED in slice 1, endpoints from slice 2
         assertThat(catalog.find("grants.manage")).get().satisfies(p -> {
-            assertThat(p.status()).isEqualTo(Status.RESERVED);
-            assertThat(p.plannedIn()).contains("2.2-R6b");
+            assertThat(p.status()).isEqualTo(Status.ENFORCED);
             assertThat(p.services()).containsExactly("access-service");
             assertThat(p.module()).isEqualTo("grants");
             assertThat(p.control()).isEqualTo(PermissionCatalog.Control.CONFIGURE);

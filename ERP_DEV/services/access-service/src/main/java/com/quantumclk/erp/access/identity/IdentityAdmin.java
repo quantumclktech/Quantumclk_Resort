@@ -49,6 +49,18 @@ public interface IdentityAdmin {
     /** Leaves exactly one of the given job roles: removes the others, adds {@code role}. */
     void replaceJobRole(String userId, String role, Collection<String> jobRoles);
 
+    /**
+     * Adds user-level (direct) permissions on the ERP API, the Auth0 copy of active temporary grants (2.2-R6b, D-455).
+     * With RBAC on, Auth0 puts them in the token's {@code permissions} claim next to the role's. Already held is fine.
+     */
+    void addPermissions(String userId, Collection<String> permissions);
+
+    /** Removes user-level permissions on the ERP API; ones the user doesn't hold directly are ignored. Role permissions stay. */
+    void removePermissions(String userId, Collection<String> permissions);
+
+    /** The user's user-level (direct) permissions on the ERP API, without those that come only from a role. */
+    java.util.Set<String> directPermissions(String userId);
+
     /** The provider can't be reached or answered 5xx/401: nothing to blame on the request; retry later. */
     class Unavailable extends RuntimeException {
         public Unavailable(String message, Throwable cause) { super(message, cause); }
