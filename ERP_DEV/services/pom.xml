@@ -18,6 +18,7 @@
   <modules>
     <module>erp-security</module>
     <module>erp-security-test</module>
+    <module>erp-events</module>
     <module>access-service</module>
     <module>guest-service</module>
     <module>lead-service</module>

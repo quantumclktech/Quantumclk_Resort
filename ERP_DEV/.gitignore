@@ -18,6 +18,9 @@ backups/
 !**/src/main/resources/db/migration/*.sql
 !**/src/main/resources/db/dev-seed/*.sql
 !scripts/dev/*.sql
+# erp-events table template and its test schema (code, not data; 2.1-A1)
+!services/erp-events/src/main/resources/erp-events/*.sql
+!services/erp-events/src/test/resources/*.sql
 *.csv
 *.xlsx
 

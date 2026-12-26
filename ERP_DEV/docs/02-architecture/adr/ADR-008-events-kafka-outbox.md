@@ -26,7 +26,9 @@ The guarantee we need: **a committed change always produces its event, exactly o
 
 ### 3. Relay
 - A scheduled job in each service: select unsent rows ordered by `occurred_at` with `FOR UPDATE SKIP LOCKED` (batch 100, every 500 ms; `erp.events.relay.*`), publish each with **key = aggregate id**, wait for the broker's acknowledgement (`acks=all`, idempotent producer), set `sent_at`.
-- Delivery is **at least once**. Two instances never send the same row at the same time (SKIP LOCKED); a crash between publish and `sent_at` re-sends it, and consumers absorb that (§4).
+- **One relay at a time per service:** each run first takes a transaction-scoped Postgres advisory lock for its outbox table and skips the run if another instance holds it. So order per aggregate holds even with two instances; `SKIP LOCKED` is a second guard.
+- A failed send ends the run (the row keeps `attempts` and `last_error`), so no later event overtakes it.
+- Delivery is **at least once**. A crash between publish and `sent_at` re-sends the row, and consumers absorb that (§4).
 - Order is kept per aggregate (same key → same partition). There is no order across aggregates.
 - A publish failure increments `attempts` and keeps the row; the relay retries on the next run. Rows that keep failing show in the service's health and metrics.
 - Sent rows are deleted after **7 days** (`erp.events.outbox-retention`). The outbox isn't an audit log; `audit_event` is.
@@ -48,7 +50,7 @@ The guarantee we need: **a committed change always produces its event, exactly o
 ```
 - **Ids and codes only, never personal data** (no names, phones, emails, ID numbers; ADR-004 §B.6). A consumer that needs more asks the owner's API.
 - Money in paise as integers; times in UTC.
-- One JSON Schema per event type and version: `services/<service>/src/main/resources/events/<topic>/<Type>.v<n>.json`. The producing service has a contract test that every event it writes matches its schema. A breaking change is a new version; producers send the old one until every consumer reads the new one. **No schema registry** for now.
+- One JSON Schema per event type and version: `services/<service>/src/main/resources/events/<topic>/<Type>.v<n>.json`. The producing service has a contract test that every event it writes matches its schema. The envelope itself is checked in `erp-events` (exact field list). The payload check needs a JSON Schema validator library, which is not approved yet (Q-220); it is added with the first producer (2.3-M2). A breaking change is a new version; producers send the old one until every consumer reads the new one. **No schema registry** for now.
 
 ### 6. Topics
 - One topic per domain, created from `infra/kafka/topics.txt` by a one-shot init container. **Auto-create is off**, so a misspelt topic fails at once.

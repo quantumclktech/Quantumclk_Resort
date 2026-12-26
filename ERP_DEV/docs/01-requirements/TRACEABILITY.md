@@ -63,3 +63,11 @@ Design and test columns get filled in as increments are built. "TBD" means not b
 | REQ-RBAC-011 | CR-002 (pending, Q-050); SRS §11.1 | ADR-007: HOUSEKEEPER | TBD (2.3-M5) |
 | REQ-RBAC-012 | CR-002 (pending, Q-050); SOW §18 | ADR-007: MAINTENANCE | TBD (2.8-O2) |
 | REQ-RBAC-013 | CR-001 note (pending, Q-027); D-221 | ADR-007: SALES_ADMIN; its permissions `leads.report`, `memberships.report` exist since 2.2-R2 (ADMIN for now, D-420) | Sales Performance on permissions ✅ (2.2-R2, live check by Ashish 2026-12-15); role ✅ 2.2-R5 (D-431, D-433): `employees.manage_sales` limited to Sales Executives (access `SalesAdminTest`, generated `PermissionRulesTest` with `hasAnyAuthority`, web `Employees.test.tsx`); instant permission changes D-434 (access `PermChangeMarkerTest`, gateway `StaffBlocklistFilterTest`/`StaffBlocklistTest`); live check by Ashish passed 2026-12-22 |
+
+## Platform (ADR-008…010)
+
+| REQ | Source | Design | Test |
+|---|---|---|---|
+| REQ-PLAT-001 | ADR-004 §A, §B.5; D-212 (Kafka from the start); SOW ERP-02/03/07/09 need events between services | ADR-008: outbox + relay + idempotent consumers + `.dlq`; `services/erp-events`; Kafka 4.4.0 in `infra/docker-compose.yml` | ✅ 2.1-A1: `EventsIntegrationTest` (12: commit/rollback, order, SKIP LOCKED, Kafka down, duplicate, DLQ, envelope, cleanup, runner); payload schema checks with 2.3-M2 (Q-220) |
+| REQ-PLAT-002 | D-232 (one pms-service) | ADR-009: port 8096, `pms_db`, schema per module, ArchUnit module rules | TBD (2.3-M2: ArchUnit rule first) |
+| REQ-PLAT-003 | D-158, D-159, D-253, D-255; SOW ERP-07 | ADR-010: port 8095, Money/TaxEngine, adapter contracts, settlement line, OpenPDF | TBD (2.5-B2 onwards) |
