@@ -1402,3 +1402,8 @@ History before 2026-11-15 is in `archive/hotel-draft:ERP_DEV/docs/logs/DEVLOG.md
   - **Not verified live:** giving, revoking and approving a grant in Auth0 (Q-217); the four-eyes approval (Q-218); a direct permission appearing in a user's token (Auth0 documents it; slice 1 spike verified the Management API calls only).
   - Stopped what I started (access 73801, gateway 73802, web 73804, guest 76688, lead 76689 and their children); ports free. Docker containers left running.
   - Docs: DAY-ONE counts (access-service 319, E2E 14).
+- 2026-12-26T09:19:34+05:30: Ashish: "yes commit all three, push and open the PR" → commits e209c9a (slice 3), 6e09c34 (slice 4), 924084d (slice 5 + verification logs).
+  - Base checked: origin/feature/2.0-auth0 = 78feaa9, not ahead of us; 8 commits in the branch (8701e4d plan … 924084d); no secret-like files or values in the diff.
+  - Pushed feature/2.2-R6b-temporary-grants (new remote branch).
+  - Opened PR #36 into feature/2.0-auth0: https://github.com/quantumclktech/Quantumclk_Resort/pull/36. The description lists the verification table and what is not verified live (Q-217/Q-218). Not merged.
+- 2026-12-26T09:33:26+05:30: Ashish: "yes wait for CI and push the logs" → CI on PR #36 at 924084d: all 18 checks pass (9 jobs × push and pull_request runs: auth0-config, landing-page, secret-scan, access-service, api-gateway, erp-security, guest-service, lead-service, web). Logs committed and pushed to the PR branch. Not merged.
