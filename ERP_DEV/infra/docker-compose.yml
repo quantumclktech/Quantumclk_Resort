@@ -2,7 +2,7 @@
 # Run from the repo root:
 #   docker compose --env-file ERP_DEV/.env -f ERP_DEV/infra/docker-compose.yml up -d
 # Every secret comes from the env file (names listed in ERP_DEV/.env.example). Ports bind to 127.0.0.1 only.
-# Kafka is added in increment 2, when lead-service first produces events.
+# Kafka (ADR-008, 2.1-A1): one KRaft node, heap 512 MB, container limit 1 GB; topics from kafka/topics.txt.
 name: golden-hills-erp
 
 services:
@@ -41,6 +41,51 @@ services:
       - "127.0.0.1:1025:1025"   # SMTP (dev test inbox)
       - "127.0.0.1:8025:8025"   # web UI: http://localhost:8025
 
+  # Events between services (ADR-008). Not a system of record and not backed up: the outbox tables are the truth.
+  # Host apps use localhost:9092; containers use kafka:19092.
+  kafka:
+    image: apache/kafka:4.4.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: HOST://:9092,DOCKER://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: HOST://localhost:9092,DOCKER://kafka:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: HOST:PLAINTEXT,DOCKER:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: DOCKER
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: "-Xms512m -Xmx512m"
+    mem_limit: 1g
+    ports:
+      - "127.0.0.1:9092:9092"
+    volumes:
+      - kafkadata:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  # One-shot: creates the topics, then exits 0.
+  kafka-init:
+    image: apache/kafka:4.4.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/create-topics.sh"]
+    environment:
+      KAFKA_TOPIC_PARTITIONS: ${KAFKA_TOPIC_PARTITIONS:-1}
+    volumes:
+      - ./kafka/topics.txt:/topics.txt:ro
+      - ./kafka/create-topics.sh:/create-topics.sh:ro
+    restart: "no"
+
   # One public origin for all apps, split by path (D-124): point the tunnel at http://localhost:8088.
   proxy:
     image: caddy:2.11.7
@@ -57,3 +102,4 @@ services:
 
 volumes:
   pgdata:
+  kafkadata:

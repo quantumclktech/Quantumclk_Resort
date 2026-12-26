@@ -14,7 +14,7 @@ The Golden Hills Resort ERP, built by QuantumCLK Technologies. Phase 1 connects 
 | Node.js | ≥ 20.9 (✅ checked with 24.22.0) | landing page; staff web later |
 | Java | 21 or newer (✅ built with JDK 25; code targets 21) | backend services |
 | Maven | not needed: `ERP_DEV/services/mvnw` and each service's `./mvnw` (Maven 3.10.0, sha256-checked) | backend builds |
-| Docker + Compose v2 | ✅ checked with Docker 29.9 / Compose 5.5 | PostgreSQL, Redis, Mailpit, Caddy proxy (sign-in is on Auth0, hosted; Kafka in increment 2) |
+| Docker + Compose v2 | ✅ checked with Docker 29.9 / Compose 5.5 | PostgreSQL, Redis, Mailpit, Caddy proxy, Kafka (sign-in is on Auth0, hosted) |
 
 ## 2a. Linux notes (Fedora; checked on Fedora 45, D-413)
 - Docker: install Docker CE with the Compose plugin, then `sudo systemctl enable --now docker` and `sudo usermod -aG docker $USER`, then log out and back in once (until then `docker info` says *permission denied*).
@@ -55,10 +55,15 @@ npm run dev           # http://localhost:3000
    ```bash
    docker compose --env-file ERP_DEV/.env -f ERP_DEV/infra/docker-compose.yml up -d --wait
    ```
-   ✅ Expected: `postgres`, `redis`, `mailpit` and `proxy` (Caddy, one public origin split by path) `Healthy` (checked 2026-12-12; `docker compose ps` shows the proxy as `Up` only, because it has no health check of its own). The project name is fixed (`golden-hills-erp`): a second clone on the same machine shares these containers. A missing secret stops compose with `required variable … is missing a value`.
+   ✅ Expected: `postgres`, `redis`, `mailpit`, `kafka` and `proxy` (Caddy, one public origin split by path) `Healthy`, and the one-shot `kafka-init` listed (checked 2026-12-26 with Kafka; first checked 2026-12-12; `docker compose ps` shows the proxy as `Up` only, because it has no health check of its own). The project name is fixed (`golden-hills-erp`): a second clone on the same machine shares these containers. A missing secret stops compose with `required variable … is missing a value`.
 3. Look around:
    - Sign-in (staff and members) runs on the Auth0 dev tenant. Follow [AUTH0-SETUP §A](../02-architecture/identity/AUTH0-SETUP.md): ask Ashish for the `AUTH0_*` values by name, fill `web/.env` and `landing-page/.env.local`, then `npm run drift` in `ERP_DEV/infra/auth0` must say `No drift`.
    - Mailpit (all dev emails land here): http://localhost:8025
+   - Kafka (events between services, [ADR-008](../02-architecture/adr/ADR-008-events-kafka-outbox.md)): `localhost:9092`. `kafka-init` creates the topics from `infra/kafka/topics.txt` and exits; this takes about 30 s after `up` returns. Check:
+     ```bash
+     docker exec golden-hills-erp-kafka-1 /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list | grep -v '^__' | wc -l
+     ```
+     ✅ Expected: `16` (8 topics + their `.dlq` twins; checked 2026-12-26). Kafka uses about 400 MB (`docker stats`; limit 1 GB). It holds no business data: `docker compose … stop kafka` when you don't need it, and deleting the `kafkadata` volume is safe. The `[error][cds] … shared archive file` lines at the top of its log are a harmless JVM start-up message.
    - PostgreSQL: `localhost:5433` (not 5432); databases `access_db` (user `access_svc`), `guest_db` (user `guest_svc`) and `lead_db` (user `lead_svc`). A volume created before 2026-11-16 has no `guest_db`; create it once: `docker exec golden-hills-erp-postgres-1 psql -U postgres -c "CREATE ROLE guest_svc LOGIN PASSWORD '<GUEST_DB_PASSWORD>'" -c "CREATE DATABASE guest_db OWNER guest_svc"`.
 4. Stop: `docker compose --env-file ERP_DEV/.env -f ERP_DEV/infra/docker-compose.yml down`. Add `-v` to also delete the dev data, (the init script then recreates the databases on the next start).
 
