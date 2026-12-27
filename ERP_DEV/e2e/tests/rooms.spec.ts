@@ -1,7 +1,8 @@
 // Room setup, clicked through in a real browser against the Auth0 dev tenant (2.3-M2 plan §4 test 10; D-463…D-465).
 // The E2E Admin opens Rooms. On an empty pms_db they run the guided setup from scratch; when rooms already exist they
 // use Add rooms instead. Either way they see the new rooms and archive one with a reason; then (2.3-M3) they clean and
-// inspect the other until it shows Ready, and see its status history. Numbers carry a random part
+// inspect the other until it shows Ready, and see its status history; then (2.3-M4) block it out of service for today
+// and release it, and it comes back dirty. Numbers carry a random part
 // so a rerun never collides (numbers are unique for ever). Clean-up archives what the test made (nothing is deleted).
 //
 // Needs pms-service running and the ADMIN role holding rooms.read and rooms.configure on the tenant: until the roles
@@ -85,7 +86,40 @@ test("the Admin cleans and inspects a new room until it is Ready, and sees the h
   await admin.getByRole("dialog", { name: `Edit room ${n}` }).getByRole("button", { name: "Cancel" }).click();
 });
 
+test("the Admin blocks a room out of service for today and releases it", async () => {   // 2.3-M4 plan §4 test 10
+  test.skip(!ready, "skipped with the first step (Q-217 or a failure there)");
+  const n = numbers[1];
+  const row = () => admin.getByRole("row").filter({ hasText: n });
+  await admin.getByRole("button", { name: `Block ${n}` }).click();
+  const form = admin.getByRole("form", { name: `Block room ${n}` });
+  await form.getByRole("radio", { name: /Out of service/ }).check();   // from and to default to today
+  await form.getByRole("button", { name: "Block room" }).click();
+  await expect(admin.getByRole("status")).toContainText(`Room ${n} blocked`);
+  await expect(row()).toContainText("Out of service until");
+
+  await admin.getByRole("tab", { name: "Blocks" }).click();
+  await expect(admin.getByRole("row").filter({ hasText: n })).toContainText("Running");
+  answerPrompt(admin, "E2E: AC checked, fine");
+  await admin.getByRole("button", { name: `Release block ${n}` }).click();
+  await expect(admin.getByRole("status")).toContainText(`Block on ${n} released`);
+  await admin.getByRole("tab", { name: "Rooms" }).click();
+  await expect(row()).toContainText("Vacant dirty");   // back in service, needs cleaning (D-476)
+});
+
 test.afterAll(async () => {
+  // Release any block this run left running, so the room can be archived (2.3-M4 archive guard).
+  if (ready && admin) {
+    await admin.getByRole("tab", { name: "Blocks" }).click().catch(() => undefined);
+    for (const n of numbers) {
+      const release = admin.getByRole("button", { name: `Release block ${n}` });
+      if (await release.isVisible().catch(() => false)) {
+        answerPrompt(admin, "E2E clean-up");
+        await release.click();
+        await expect(admin.getByRole("status")).toContainText("released");
+      }
+    }
+    await admin.getByRole("tab", { name: "Rooms" }).click().catch(() => undefined);
+  }
   // Archive what is left of this run's rooms, also when a step failed.
   for (const n of numbers.slice(1)) {
     const archive = admin?.getByRole("button", { name: `Archive ${n}` });
