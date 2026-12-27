@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://goldenhills.erp/events/rooms.events/RoomBlocked.v1.json",
+  "title": "RoomBlocked v1",
+  "description": "A room block was made or extended (2.3-M4 plan §3.5). Dates are resort dates, both included. Planned blocks are announced too, because channel stock needs the future dates. No free text.",
+  "type": "object",
+  "required": ["blockId", "roomId", "roomTypeId", "kind", "from", "to", "at"],
+  "additionalProperties": false,
+  "properties": {
+    "blockId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "roomId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "roomTypeId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "kind": { "enum": ["OOO", "OOS"] },
+    "from": { "type": "string", "format": "date" },
+    "to": { "type": "string", "format": "date" },
+    "at": { "type": "string", "format": "date-time" }
+  }
+}

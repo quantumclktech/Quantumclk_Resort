@@ -27,6 +27,7 @@ class DevSeedTest {
 
     @BeforeEach
     void empty() {
+        jdbc.update("DELETE FROM rooms.room_block");   // 2.3-M4
         jdbc.execute("ALTER TABLE rooms.room_status_history DISABLE TRIGGER USER");
         jdbc.update("DELETE FROM rooms.room_status_history");
         jdbc.execute("ALTER TABLE rooms.room_status_history ENABLE TRIGGER USER");

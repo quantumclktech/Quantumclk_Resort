@@ -226,6 +226,17 @@ All under the gateway, staff token only. Read = `rooms.read` (ADMIN, MANAGER); e
 
 Occupancy changes only through `RoomsApi.checkIn/checkOut` inside pms-service (no REST): `NOT_READY`, `ROOM_OCCUPIED`, `STAY_MISMATCH`, `NOT_OCCUPIED`; idempotent by `stayRef`. Archiving an occupied room → 409 `IN_USE`.
 
+**Room blocks (2.3-M4; D-472…D-476).** Read = `rooms.read`; change = `rooms.block` (ADMIN, MANAGER). Dates `YYYY-MM-DD`, resort dates, both included. The room list also carries `blockedUntil`.
+
+| Method & path | Body → result | Refusals |
+|---|---|---|
+| `GET /api/v1/room-blocks?state=&roomId=&from=&to=` | `[{ id, roomId, number, roomTypeId, roomTypeName, kind, from, to, reasonCode, note, state, createdBy, createdAt, endedBy, endedAt, endReason, waitingForJob, version }]`; default SCHEDULED + ACTIVE, `state=ALL` for all | |
+| `POST /api/v1/room-blocks` + `Idempotency-Key` | `{ roomId, kind: OOO\|OOS, from, to, reasonCode: MAINTENANCE\|DEEP_CLEAN\|RENOVATION\|OWNER_USE\|OTHER, note? }` → 201 block (ACTIVE when it starts today, else SCHEDULED) | 400 `VALIDATION_FAILED` (`from` PAST, `to` REQUIRED/BEFORE_FROM, `note` REQUIRED for OTHER); 404; 409 `BLOCK_OVERLAP` (`fields`: blockId, from, to), `ROOM_OCCUPIED` (from today), `ARCHIVED` |
+| `POST /api/v1/room-blocks/{id}/extend` | `{ to, version }` → 200 | 400 `to` NOT_LATER; 409 `STALE`, `BLOCK_OVERLAP`, `NOT_OPEN` |
+| `POST /api/v1/room-blocks/{id}/release` | `{ reason, version }` → 200 (room IN_SERVICE, housekeeping DIRTY) | 409 `STALE`, `NOT_ACTIVE` |
+| `POST /api/v1/room-blocks/{id}/cancel` | `{ reason, version }` → 200 | 409 `STALE`, `ALREADY_STARTED` (release it instead), `NOT_OPEN` |
+| `GET /api/v1/room-blocks/job` | `{ lastRunAt, activated, released, lastError }` (this instance's last run) | |
+
 Room numbers: letters, digits and dashes, up to 10 (`101`, `C1`, `PV-2`); unique for ever ignoring case, archived rooms included. The web turns a range, a count or a list into explicit numbers; the server only checks them. Every change writes an audit row (`pms.audit_event`, before/after, reason).
 
 ## 5. Events (increment 2)
@@ -237,6 +248,8 @@ Room numbers: letters, digits and dashes, up to 10 (`101`, `C1`, `PV-2`); unique
 | `rooms.events` | `RoomTypeCapacityChanged` v1 | pms-service (2.3-M2, ADR-008) | `roomTypeId, roomTypeCode, activeRooms, effectiveFrom` (resort date). One per type per transaction, after setup, bulk add, archive, restore, a type change of a room, a new type. Schema: `pms-service/src/main/resources/events/rooms.events/RoomTypeCapacityChanged.v1.json`, checked by `EventSchemaTest` |
 | `rooms.events` | `RoomStatusChanged` v1 | pms-service (2.3-M3) | `roomId, number, dimension, from, to, derived, source (USER, SYSTEM, FRONT_OFFICE), at`. Every status change; no guest data |
 | `rooms.events` | `RoomReady` v1 | pms-service (2.3-M3) | `roomId, roomTypeId, at`. When the derived code becomes READY |
-| `rooms.events` | `CleaningRequired` v1 | pms-service (2.3-M3) | `roomId, reason (CHECKOUT, FAILED_INSPECTION, MANUAL; DAILY, AFTER_BLOCK later), at`. When a room becomes DIRTY |
+| `rooms.events` | `CleaningRequired` v1 | pms-service (2.3-M3) | `roomId, reason (CHECKOUT, FAILED_INSPECTION, MANUAL, AFTER_BLOCK since 2.3-M4; DAILY later), at`. When a room becomes DIRTY |
+| `rooms.events` | `RoomBlocked` v1 | pms-service (2.3-M4) | `blockId, roomId, roomTypeId, kind (OOO, OOS), from, to, at`. On create (planned blocks too) and on extend; no free text |
+| `rooms.events` | `RoomUnblocked` v1 | pms-service (2.3-M4) | `blockId, roomId, roomTypeId, kind, from, to, reason (RELEASED, CANCELLED), freedFrom, at` |
 
 Envelope: `eventId, eventType, eventVersion, occurredAt, producer, correlationId, aggregateId` (Blueprint §5).

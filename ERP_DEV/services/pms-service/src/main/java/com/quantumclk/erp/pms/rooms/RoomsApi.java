@@ -25,4 +25,10 @@ public interface RoomsApi {
      * CHECKOUT). Idempotent by {@code stayRef}; a different stay → 409 STAY_MISMATCH.
      */
     RoomState checkOut(UUID roomId, String stayRef, Actor actor);
+
+    /**
+     * Out-of-order blocks still SCHEDULED or ACTIVE that touch {@code from..to} (both included). 2.1-A4 seeds
+     * {@code inventory_day.out_of_service} from these when it creates the stock (2.3-M4 plan §3.6, D-473).
+     */
+    java.util.List<RoomBlock> openOutOfOrderBlocks(java.time.LocalDate from, java.time.LocalDate to);
 }

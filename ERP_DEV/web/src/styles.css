@@ -1199,3 +1199,6 @@ td.is-empty { color: var(--muted); }
 .room-history { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 12px; }
 .room-history h3 { font-size: 15px; margin: 0 0 8px; }
 .room-history ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 14px; }
+/* Room blocks (2.3-M4): the kind choice in the Block drawer. */
+.block-kinds { border: 0; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; }
+.block-kinds legend { font-weight: 600; margin-bottom: 4px; }

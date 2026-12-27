@@ -52,7 +52,9 @@
     { "code": "rooms.status_update", "module": "rooms", "control": "EDIT", "label": "Mark rooms dirty",
       "description": "Send a clean or inspected room back to DIRTY with a reason (2.3-M3, D-469)", "sensitive": false, "status": "ENFORCED", "services": ["pms-service"] },
     { "code": "rooms.status_override", "module": "rooms", "control": "EDIT", "label": "Override room status",
-      "description": "Set any housekeeping status outside the usual order, with a reason; audited (2.3-M3, D-469). No OVERRIDE control exists, so EDIT; not sensitive so MANAGER stays a non-sensitive role (D-471), but every use needs a reason and writes an audit row", "sensitive": false, "status": "ENFORCED", "services": ["pms-service"] }
+      "description": "Set any housekeeping status outside the usual order, with a reason; audited (2.3-M3, D-469). No OVERRIDE control exists, so EDIT; not sensitive so MANAGER stays a non-sensitive role (D-471), but every use needs a reason and writes an audit row", "sensitive": false, "status": "ENFORCED", "services": ["pms-service"] },
+    { "code": "rooms.block", "module": "rooms", "control": "EDIT", "label": "Block rooms",
+      "description": "Take a room out of order or out of service for set dates; extend, release, cancel with a reason (2.3-M4, D-472, D-476)", "sensitive": false, "status": "ENFORCED", "services": ["pms-service"] }
   ],
   "modules": [
     { "key": "dashboard", "label": "Dashboard", "anyOf": ["employees.read"], "unlessAnyOf": ["leads.report"] },

@@ -47,7 +47,7 @@ spring:
             - id: pms-rooms
               uri: ${PMS_SERVICE_URL:http://localhost:8096}
               predicates:
-                - Path=/api/v1/rooms,/api/v1/rooms/**,/api/v1/room-types/**,/api/v1/room-types,/api/v1/room-categories/**,/api/v1/room-categories,/api/v1/room-zones/**,/api/v1/room-zones,/api/v1/room-features/**,/api/v1/room-features
+                - Path=/api/v1/rooms,/api/v1/rooms/**,/api/v1/room-types/**,/api/v1/room-types,/api/v1/room-categories/**,/api/v1/room-categories,/api/v1/room-zones/**,/api/v1/room-zones,/api/v1/room-features/**,/api/v1/room-features,/api/v1/room-blocks/**,/api/v1/room-blocks
               filters:
                 - name: RequestSize
                   args:

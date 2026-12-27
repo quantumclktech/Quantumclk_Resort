@@ -1,6 +1,6 @@
 # Module: Rooms (SOW ERP-02 "Multiple room categories", ERP-03 Front Office: the room master)
 
-Status: **2.3-M2 merged** (PR #38); **2.3-M3 room status engine** slices 1 (API) and 2 (web: status column, filter, menu, history) built 2026-12-26, E2E next ([plan](../03-phases/phase-2/2.3-M3-room-status-engine-PLAN.md)). Plan: [2.3-M2](../03-phases/phase-2/2.3-M2-pms-skeleton-room-setup-PLAN.md). API: [api.md §4a](../02-architecture/api.md). Service: [pms-service](../../services/pms-service/README.md) (:8096, `pms_db`, schema `rooms`). Decisions: D-152 (the five room types), D-463 (guided setup), D-464 (zones list, archive guard, empty database), D-465 (permissions).
+Status: **2.3-M2 merged** (PR #38); **2.3-M3 room status engine** merged (PR #39); **2.3-M4 room blocks** slices 1 (API) and 2 (web) built 2026-12-26 ([plan](../03-phases/phase-2/2.3-M3-room-status-engine-PLAN.md)). Plan: [2.3-M2](../03-phases/phase-2/2.3-M2-pms-skeleton-room-setup-PLAN.md). API: [api.md §4a](../02-architecture/api.md). Service: [pms-service](../../services/pms-service/README.md) (:8096, `pms_db`, schema `rooms`). Decisions: D-152 (the five room types), D-463 (guided setup), D-464 (zones list, archive guard, empty database), D-465 (permissions).
 
 ## What it holds
 
@@ -61,6 +61,21 @@ Code: **OOO** out of order, **OOS** out of service, **OC/OD** occupied clean/dir
 
 Inspection is on by default (`rooms.room_setting.inspection_required`, D-470; the client confirms under Q-059). Every change writes one history row (append-only, the database refuses edits) and a `RoomStatusChanged` event; reaching READY adds `RoomReady`, becoming DIRTY adds `CleaningRequired`. A stale tap gets 409 `STALE` ("changed by {name}, check again"). Check-in needs READY unless a GM override reason is given (audited `ROOM_CHECKIN_OVERRIDE`); check-out makes the room DIRTY. Both are idempotent by stay reference. A room with a guest can't be archived.
 
+## Room blocks (2.3-M4, D-472…D-476)
+
+A block takes a room out of use for set dates, with a reason. Both dates are included; dates are resort dates (India).
+
+| Kind | Means | Effect |
+|---|---|---|
+| **Out of order (OOO)** | Broken, under repair or renovation | Not sold for those dates (room stock, once it exists in 2.1-A4); no check-in |
+| **Out of service (OOS)** | A short problem, e.g. the AC is being checked today | Still sold; no check-in until it ends |
+
+- **Make one** (`rooms.block`: ADMIN, MANAGER until the client answers Q-061): room, kind, from, to (always required), a reason (Maintenance, Deep clean, Renovation, Owner use, Other — Other needs a note). It can start today, but not in the past. A room with a guest in it today can only be blocked from a later date.
+- **What happens:** on the first day the room shows OOO or OOS. After the last day it comes back by itself, **dirty**, and housekeeping is asked to clean it (both kinds, D-476). The block job checks every 5 minutes and catches up if the service was down.
+- **Change it:** **Extend** moves the last day later. **Release** ends a running block early (with a reason), and the room comes back dirty. **Cancel** drops a block that hasn't started (with a reason). To change a planned block's dates, cancel it and make a new one. To shorten a running one, release it.
+- **On the Rooms page:** a **Block** button per room opens a short form (kind, from, to, reason, note); the status column then says, for example, "Out of order until 29 Dec". The **Blocks** tab lists planned and running blocks (**Show ended** for the rest) with **Extend** (pick a later last day), **Release** (running) and **Cancel** (planned), each asking for a reason, and says when the block job last ran. **Edit** on a room lists its blocks.
+- **Refused:** a block that overlaps another on the same room (touching dates overlap, because both ends count); a check-in to a blocked room; archiving a room with a planned or running block.
+
 ## For developers
 
 - **Sample rooms for local work:** set `PMS_DEV_SEED=true` in `ERP_DEV/.env` before pms-service starts on an **empty** `pms_db`: it loads the D-152 mix (Premium Queen 101–114, Premium Twin 201–205, Suite 301, Wooden Cottage C1–C12, Private Pool Cottage PV1–PV4; zones Main building and Cottage zone). **The numbers are made up.** It goes through the same setup save (audit actor `system:dev-seed`, five events) and never touches a database that already has rooms or types. Leave it empty to see the guided setup.
@@ -71,6 +86,7 @@ Inspection is on by default (`rooms.room_setting.inspection_required`, D-470; th
 - Room-number writes take one advisory lock, so the duplicate check before a save is final; the unique index is the backstop.
 - **Event**: `RoomTypeCapacityChanged` v1 on `rooms.events` through the outbox (ADR-008): `{ roomTypeId, roomTypeCode, activeRooms, effectiveFrom }`, one per type per transaction. Its JSON Schema lives in `src/main/resources/events/rooms.events/`; `EventSchemaTest` checks every event the service writes against it (Q-220, D-466). Consumer: inventory (2.1-A4).
 - **Status engine** (2.3-M3): `rooms.RoomStatus` (the code and `derive()`), `RoomState`, `RoomsApi.checkIn/checkOut`; `rooms.internal.StatusRules` (the rule table, data), `StatusService` (the one place a status changes: row lock, `status_version`, history row, events, audit), `OccupiedRoomCheck`, `Held` (the caller's permissions for `allowedChanges`). Tables in `V3__room_status.sql`: room columns `occupancy, housekeeping, service, stay_ref, status_version, status_changed_at`; `rooms.room_status_history` (append-only trigger); `rooms.room_setting`. Tests: `RoomStatusTest`, `StatusRulesTest`, `RoomStatusApiTest`, `RoomsApiTest`, `EventSchemaTest`.
+- **Blocks** (2.3-M4): `rooms.RoomBlock`, `RoomBlockListener` (stock hook, called inside the block's transaction; may refuse; none registered until 2.1-A4), `RoomsApi.openOutOfOrderBlocks`; `rooms.internal.BlockRules` (pure rules), `BlockService` (one transaction per action, lock order block → room), `BlockJob` (every 5 min, session advisory lock, one transaction per block; `erp.pms.block-job.enabled`), `RoomBlocksController`, `OpenBlockCheck`. Table `rooms.room_block` (`V4__room_blocks.sql`). Tests: `BlockRulesTest`, `RoomBlocksApiTest`, `BlockJobTest` (calls `job.run(date)`), `BlockListenerTest`, `EventSchemaTest`.
 - To block archiving a room from another module: add a bean implementing `RoomUsageCheck` that returns a reason in plain words.
-- Tests: `RoomSetupTest` (API contract, 15), `DevSeedTest` (3), E2E `e2e/tests/rooms.spec.ts`, `EventSchemaTest`, `PermissionRulesTest` (generated allow/deny per endpoint), `ModuleRulesTest`; web `src/rooms/numbers.test.ts` (7) and `Rooms.test.tsx` (15; status column, filter, menu, reason, stale tap, history: 2.3-M3).
+- Tests: `RoomSetupTest` (API contract, 15), `DevSeedTest` (3), E2E `e2e/tests/rooms.spec.ts`, `EventSchemaTest`, `PermissionRulesTest` (generated allow/deny per endpoint), `ModuleRulesTest`; web `src/rooms/numbers.test.ts` (7) and `Rooms.test.tsx` (22; status column, filter, menu, reason, stale tap, history: 2.3-M3; Block form, Blocks tab, until, drawer list: 2.3-M4). Blocks UI in `web/src/rooms/Blocks.tsx`.
 - Web: `web/src/rooms/` (`RoomSetup.tsx` the wizard, `Rooms.tsx` the page, `shared.tsx` the batch input and type fields, `numbers.ts`). The menu entry comes from the catalogue module `rooms` (any of `rooms.read`).

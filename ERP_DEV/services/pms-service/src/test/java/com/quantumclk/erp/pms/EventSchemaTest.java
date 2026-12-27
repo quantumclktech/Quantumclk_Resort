@@ -43,6 +43,7 @@ class EventSchemaTest {
 
     @BeforeEach
     void empty() {
+        jdbc.update("DELETE FROM rooms.room_block");   // 2.3-M4
         jdbc.execute("ALTER TABLE rooms.room_status_history DISABLE TRIGGER USER");
         jdbc.update("DELETE FROM rooms.room_status_history");
         jdbc.execute("ALTER TABLE rooms.room_status_history ENABLE TRIGGER USER");
@@ -96,6 +97,32 @@ class EventSchemaTest {
             assertThat(errors).as(r.get("type") + " " + r.get("payload")).isEmpty();
         }
         for (String type : List.of("RoomStatusChanged", "RoomReady", "CleaningRequired")) {
+            assertThat(schema("rooms.events", type, 1).validate(JSON.readTree("{\"roomId\":\"" + UUID.randomUUID() + "\"}")))
+                    .as(type + " without its fields").isNotEmpty();
+        }
+    }
+
+    @Test
+    void blockEventsMatchTheirSchemas() throws Exception {   // 2.3-M4 plan §3.5, §4 test 7
+        everyWrittenEventMatchesItsSchema();
+        String id = jdbc.queryForObject("SELECT id::text FROM rooms.room WHERE number = '101'", String.class);
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+        String body = "{\"roomId\":\"" + id + "\",\"kind\":\"OOO\",\"from\":\"" + today + "\",\"to\":\"" + today.plusDays(1)
+                + "\",\"reasonCode\":\"MAINTENANCE\"}";
+        String json = mvc.perform(post("/api/v1/room-blocks").header("Authorization", "Bearer " + RoomBlocksApiTest.MANAGER)
+                        .header("Idempotency-Key", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String blockId = JSON.readTree(json).get("id").asString();
+        mvc.perform(post("/api/v1/room-blocks/" + blockId + "/release").header("Authorization", "Bearer " + RoomBlocksApiTest.MANAGER)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"done\",\"version\":1}")).andExpect(status().isOk());
+        var rows = jdbc.queryForList("SELECT topic, type, version, payload::text AS payload FROM pms.outbox_event");
+        assertThat(rows).extracting(r -> r.get("type")).contains("RoomBlocked", "RoomUnblocked", "RoomStatusChanged", "CleaningRequired");
+        for (var r : rows) {
+            List<Error> errors = schema((String) r.get("topic"), (String) r.get("type"), (Integer) r.get("version"))
+                    .validate(JSON.readTree((String) r.get("payload")));
+            assertThat(errors).as(r.get("type") + " " + r.get("payload")).isEmpty();
+        }
+        for (String type : List.of("RoomBlocked", "RoomUnblocked")) {
             assertThat(schema("rooms.events", type, 1).validate(JSON.readTree("{\"roomId\":\"" + UUID.randomUUID() + "\"}")))
                     .as(type + " without its fields").isNotEmpty();
         }
