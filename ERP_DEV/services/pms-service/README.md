@@ -5,7 +5,7 @@ Rooms, reservations, front office and housekeeping as **modules of one service**
 ## Modules
 | Package | Schema | Holds | Built from |
 |---|---|---|---|
-| `rooms` | `rooms` | categories, types, zones, features, rooms; room status, history, check-in/out for front office (2.3-M3); out-of-order / out-of-service blocks and their job (2.3-M4); API in [api.md §4a](../../docs/02-architecture/api.md), guide [rooms.md](../../docs/04-modules/rooms.md) | 2.3-M2 |
+| `rooms` | `rooms` | categories, types, zones, features, rooms; room status, history, check-in/out for front office (2.3-M3); out-of-order / out-of-service blocks and their job (2.3-M4); room board, live stream, inspection queue and housekeeper phone list (2.3-M5); API in [api.md §4a](../../docs/02-architecture/api.md), guide [rooms.md](../../docs/04-modules/rooms.md) | 2.3-M2 |
 | `reservations` | `reservations` | rate plans, rates, inventory, bookings | 2.1-A2 |
 | `frontoffice` | `frontoffice` | business date, stays, night audit | 2.4-F1 |
 | `housekeeping` | `housekeeping` | tasks, inspection, minibar, lost and found | 2.4-H1 |
@@ -16,7 +16,7 @@ Rooms, reservations, front office and housekeeping as **modules of one service**
 ## Run
 1. `ERP_DEV/.env` needs `PMS_DB_PASSWORD` (see `.env.example`), and Postgres needs `pms_db` (a fresh volume creates it; an older volume once by hand, DAY-ONE).
 2. `ERP_DEV/run-pms-service.sh` (Linux/macOS) or `run-pms-service.ps1` (Windows): installs erp-security, erp-security-test and erp-events, then `spring-boot:run` on :8096.
-3. Through the gateway: `/api/v1/rooms/**`, `/api/v1/room-types|room-categories|room-zones|room-features/**`.
+3. Through the gateway: `/api/v1/rooms/**` (including the live stream `/api/v1/rooms/stream`), `/api/v1/housekeeping/**`, `/api/v1/room-blocks/**`, `/api/v1/room-types|room-categories|room-zones|room-features/**`.
 
 `PMS_DEV_SEED=true` (dev only) loads 36 sample rooms with made-up numbers into an empty `pms_db` at start-up; see [rooms.md](../../docs/04-modules/rooms.md).
 

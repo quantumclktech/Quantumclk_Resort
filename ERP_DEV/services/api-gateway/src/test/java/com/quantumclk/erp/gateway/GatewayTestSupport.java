@@ -38,6 +38,10 @@ public class GatewayTestSupport {
     static final DisposableServer DOWNSTREAM = HttpServer.create().port(0)
             .handle((req, res) -> {
                 DOWNSTREAM_HITS.incrementAndGet();
+                if (req.uri().startsWith("/api/v1/rooms/stream")) {   // the live board (2.3-M5): one event now, one 1.5 s later
+                    return res.header("Content-Type", "text/event-stream").sendString(reactor.core.publisher.Flux.just("event:ready\ndata:{}\n\n")
+                            .concatWith(reactor.core.publisher.Mono.delay(java.time.Duration.ofMillis(1500)).thenReturn("event:room\ndata:{\"n\":1}\n\n")));
+                }
                 String auth = req.requestHeaders().get("Authorization", "");
                 String cid = req.requestHeaders().get("X-Correlation-Id", "");
                 return res.header("Content-Type", "application/json")

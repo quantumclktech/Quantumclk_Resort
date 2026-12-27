@@ -29,6 +29,9 @@
 | **Inspection** | A supervisor's check of a cleaned room before it is sold (CLEAN → INSPECTED, or back to DIRTY with a reason); a setting, on by default (D-470, Q-059) |
 | **Status override** | A change outside the usual order (`rooms.status_override`): needs a reason, audited, marked in the room's history (D-469, D-471) |
 | **Room block** | A room taken out of use for set dates with a reason (2.3-M4): **out of order** (OOO, broken: not sold) or **out of service** (OOS, short problem: sold but no check-in). Planned → running → released, or cancelled before it starts; the room comes back dirty |
+| **Room board** | One screen with every room as a coloured tile (with its status in words) and a count per status; updates live (2.3-M5) |
+| **Inspection queue** | Vacant rooms marked clean and waiting for a supervisor to pass or fail them, oldest first (2.3-M5) |
+| **Server-sent events (SSE)** | A web connection the server keeps open to push small messages (here: room changes) to the browser as they happen |
 | **Room feature** | Something a room has, e.g. Garden view, Private pool (pms `rooms.room_feature`) |
 | **Guided room setup** | The 4-step wizard an admin uses when no rooms exist: types, zones and features, rooms (range, count or list), review; saved all at once (D-463) |
 | **Role bundles** | `erp-security` `erp/role-bundles.json`: which permissions each Auth0 role holds, generated from and checked against `tenant.yaml` (2.2-R6a, D-446) |

@@ -37,7 +37,13 @@ public class TestSupport {
 
     /** A staff token from the ERP (erp-web, aud erp-api) with one job role and its permissions. */
     public static String staff(String role, String... permissions) {
-        return TestTokens.sign(TestTokens.claims("auth0|" + UUID.randomUUID(), SecurityConfig.STAFF_AUDIENCE, STAFF_APP)
+        return staffAs("auth0|" + UUID.randomUUID(), 300, role, permissions);
+    }
+
+    /** As {@link #staff}, for one user ({@code sub}) and a token that expires after {@code seconds} (2.3-M5 stream tests). */
+    public static String staffAs(String sub, long seconds, String role, String... permissions) {
+        return TestTokens.sign(TestTokens.claims(sub, SecurityConfig.STAFF_AUDIENCE, STAFF_APP)
+                .expirationTime(java.util.Date.from(java.time.Instant.now().plusSeconds(seconds)))
                 .claim(SecurityConfig.ROLES_CLAIM, List.of(role))
                 .claim("permissions", List.of(permissions)).build(), KEY);
     }

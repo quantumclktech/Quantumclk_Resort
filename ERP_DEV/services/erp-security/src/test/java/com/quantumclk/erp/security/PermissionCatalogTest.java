@@ -35,7 +35,7 @@ class PermissionCatalogTest {
 
     @Test
     void theRealFileLoadsWithTodaysTwentyPermissions() {   // 17 + employees.manage_sales (2.2-R5) + roles.request (2.2-R6a) + grants.manage (2.2-R6b)
-        assertThat(catalog.all()).hasSize(27);   // + rooms.read, rooms.configure (2.3-M2, D-465); + 4 status permissions (2.3-M3, D-469); + rooms.block (2.3-M4, D-476)
+        assertThat(catalog.all()).hasSize(28);   // + rooms.read, rooms.configure (2.3-M2, D-465); + 4 status permissions (2.3-M3, D-469); + rooms.block (2.3-M4, D-476); + housekeeping.tasks_read_own (2.3-M5, D-481)
         assertThat(catalog.find("employees.manage")).get().satisfies(p -> {
             assertThat(p.status()).isEqualTo(Status.ENFORCED);
             assertThat(p.services()).containsExactly("access-service");

@@ -43,11 +43,13 @@ spring:
                 - name: RequestSize
                   args:
                     maxSize: ${MAX_REQUEST_SIZE:1MB}
-            # pms-service rooms module (2.3-M2, ADR-009 §4): rooms and the room setup lists.
+            # pms-service rooms module (2.3-M2, ADR-009 §4): rooms and the room setup lists, blocks (M4), board, live
+            # stream and housekeeping lists (M5). The stream (/api/v1/rooms/stream, server-sent events) passes event by
+            # event; there is no response timeout on routes (GatewayRoutingTest.theRoomStreamIsNotBuffered).
             - id: pms-rooms
               uri: ${PMS_SERVICE_URL:http://localhost:8096}
               predicates:
-                - Path=/api/v1/rooms,/api/v1/rooms/**,/api/v1/room-types/**,/api/v1/room-types,/api/v1/room-categories/**,/api/v1/room-categories,/api/v1/room-zones/**,/api/v1/room-zones,/api/v1/room-features/**,/api/v1/room-features,/api/v1/room-blocks/**,/api/v1/room-blocks
+                - Path=/api/v1/rooms,/api/v1/rooms/**,/api/v1/room-types/**,/api/v1/room-types,/api/v1/room-categories/**,/api/v1/room-categories,/api/v1/room-zones/**,/api/v1/room-zones,/api/v1/room-features/**,/api/v1/room-features,/api/v1/room-blocks/**,/api/v1/room-blocks,/api/v1/housekeeping/**,/api/v1/housekeeping
               filters:
                 - name: RequestSize
                   args:

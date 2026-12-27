@@ -14,6 +14,7 @@ import com.quantumclk.erp.pms.shared.ApiException;
 import com.quantumclk.erp.pms.shared.AuditLog;
 import com.quantumclk.erp.pms.shared.CorrelationIdFilter;
 import com.quantumclk.erp.pms.shared.Idempotency;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,9 +48,11 @@ class BlockService {
     private final Idempotency idempotency;
     private final List<RoomBlockListener> listeners;
     private final Clock clock;
+    private final ApplicationEventPublisher publisher;
 
     BlockService(JdbcTemplate jdbc, StatusService status, AuditLog audit, OutboxWriter outbox, Idempotency idempotency,
-                 List<RoomBlockListener> listeners, Clock clock) {
+                 List<RoomBlockListener> listeners, Clock clock, ApplicationEventPublisher publisher) {
+        this.publisher = publisher;
         this.jdbc = jdbc;
         this.status = status;
         this.audit = audit;
@@ -323,6 +326,7 @@ class BlockService {
 
     private void event(UUID roomId, String type, Map<String, Object> payload) {
         outbox.write(new NewEvent(CapacityEvents.TOPIC, "Room", roomId.toString(), type, 1, payload, CorrelationIdFilter.current()));
+        publisher.publishEvent(new RoomChanged(roomId));   // next/current block on the live board (2.3-M5)
     }
 
     private static Service service(String kind) {

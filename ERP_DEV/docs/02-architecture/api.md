@@ -237,6 +237,18 @@ Occupancy changes only through `RoomsApi.checkIn/checkOut` inside pms-service (n
 | `POST /api/v1/room-blocks/{id}/cancel` | `{ reason, version }` → 200 | 409 `STALE`, `ALREADY_STARTED` (release it instead), `NOT_OPEN` |
 | `GET /api/v1/room-blocks/job` | `{ lastRunAt, activated, released, lastError }` (this instance's last run) | |
 
+**Room board and housekeeping (2.3-M5; D-478…D-481).**
+
+| Method & path | Result | Permission |
+|---|---|---|
+| `GET /api/v1/rooms/board?zoneId=&floor=&roomTypeId=&roomStatus=` | `{ total, counts: {READY, VC, VD, OC, OD, OOS, OOO}, rooms: [{ id, number, roomTypeId, roomTypeCode, roomTypeName, zoneId, zoneName, floor, roomStatus, occupancy, housekeeping, service, statusVersion, allowedChanges, blockedUntil, since, nextBlock: {kind, from, to} \| null }] }`. Active rooms; zone order, floor, number. `total`/`counts` after zone, floor, type filters, before `roomStatus`. 400 `roomStatus` INVALID | `rooms.read` |
+| `GET /api/v1/rooms/{id}/blocks-summary` | `{ last30, last90, upcoming }` (blocks not cancelled touching the last 30/90 days; planned ones to come). 404 | `rooms.read` |
+| `GET /api/v1/rooms/stream` (`text/event-stream`) | Messages: `ready` `{at, view: board\|phone}`; `room` (a board tile as above, with the subscriber's own `allowedChanges`; or for phone subscribers `{id, number, roomTypeName, zoneName, floor, housekeeping, occupied, statusVersion, listed}`); `removed` `{id}` (archived); `reload` `{}` (many rooms changed); `ping` `{}` every 25 s. Sent after commit only. Ends when the token expires (reconnect with a new token, then reload once). 5 streams per user, the oldest closes. Send the bearer token in the `Authorization` header (read with `fetch`, not `EventSource`) | `rooms.read` (board) or `housekeeping.tasks_read_own` (phone) |
+| `GET /api/v1/housekeeping/inspection-queue` | `{ inspectionRequired, rooms: [{ id, number, roomTypeName, zoneName, floor, since, cleanedBy, statusVersion }] }`: vacant, in service, CLEAN, oldest first; empty when inspection is off | `housekeeping.inspect` |
+| `GET /api/v1/housekeeping/rooms` | `[{ id, number, roomTypeName, zoneName, floor, housekeeping, occupied, statusVersion, listed: true }]`: in service, DIRTY or CLEANING, CLEANING first; no guest data. Every such room until 2.4 assigns tasks (D-480) | `housekeeping.tasks_read_own` or `housekeeping.tasks_complete` |
+
+Start, Finish, Pass and Fail all use `POST /api/v1/rooms/{id}/status` (§4a, M3).
+
 Room numbers: letters, digits and dashes, up to 10 (`101`, `C1`, `PV-2`); unique for ever ignoring case, archived rooms included. The web turns a range, a count or a list into explicit numbers; the server only checks them. Every change writes an audit row (`pms.audit_event`, before/after, reason).
 
 ## 5. Events (increment 2)

@@ -16,6 +16,7 @@ import com.quantumclk.erp.pms.shared.Actor;
 import com.quantumclk.erp.pms.shared.ApiException;
 import com.quantumclk.erp.pms.shared.AuditLog;
 import com.quantumclk.erp.pms.shared.CorrelationIdFilter;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,8 +41,11 @@ class StatusService {
     private final OutboxWriter outbox;
     private final RoomService rooms;
     private final Clock clock;
+    private final ApplicationEventPublisher publisher;
 
-    StatusService(JdbcTemplate jdbc, AuditLog audit, OutboxWriter outbox, RoomService rooms, Clock clock) {
+    StatusService(JdbcTemplate jdbc, AuditLog audit, OutboxWriter outbox, RoomService rooms, Clock clock,
+                  ApplicationEventPublisher publisher) {
+        this.publisher = publisher;
         this.jdbc = jdbc;
         this.audit = audit;
         this.outbox = outbox;
@@ -245,6 +249,7 @@ class StatusService {
         changed.put("source", source);
         changed.put("at", at.toString());
         event(row.id, "RoomStatusChanged", changed);
+        publisher.publishEvent(new RoomChanged(row.id));   // the live board, after commit (2.3-M5, D-479)
         if (after == RoomStatus.READY && before != RoomStatus.READY) {
             Map<String, Object> ready = new LinkedHashMap<>();
             ready.put("roomId", row.id.toString());

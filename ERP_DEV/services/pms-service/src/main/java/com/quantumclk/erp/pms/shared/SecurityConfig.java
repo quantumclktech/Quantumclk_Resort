@@ -3,6 +3,7 @@ package com.quantumclk.erp.pms.shared;
 import com.quantumclk.erp.security.Authorities;
 import com.quantumclk.erp.security.SecurityErrors;
 import com.quantumclk.erp.security.TokenRules;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -39,6 +40,8 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/actuator/health/**", "/actuator/health").permitAll()
+                // The live board stream (2.3-M5) finishes on an async dispatch; the request itself was already checked.
+                .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(o -> o
                 .jwt(j -> j.decoder(decoder).jwtAuthenticationConverter(Authorities.converter()))
