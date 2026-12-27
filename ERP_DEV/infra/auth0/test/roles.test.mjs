@@ -46,6 +46,12 @@ test("employees.manage_sales belongs to SALES_ADMIN only; audit, employee and ro
   for (const p of ["audit.read", "employees.manage", "roles.assign"]) assert.deepEqual(holders(p), ["ADMIN"], p);
 });
 
+test("the housekeeping roles hold only their M5 permissions (2.3-M5, D-481; ADR-007 §5)", () => {
+  assert.deepEqual([...roles.HOUSEKEEPING_SUPERVISOR].sort(), ["housekeeping.inspect", "housekeeping.tasks_complete", "rooms.read"]);
+  assert.deepEqual([...roles.HOUSEKEEPER].sort(), ["housekeeping.tasks_complete", "housekeeping.tasks_read_own"]);
+  assert.deepEqual(holders("housekeeping.tasks_read_own"), ["HOUSEKEEPER"]);
+});
+
 test("roles.request belongs to MANAGER only (2.2-R6a, D-441)", () => {
   assert.deepEqual(holders("roles.request"), ["MANAGER"]);
 });

@@ -16,8 +16,12 @@ class RoleBundlesTest {
     final RoleBundles bundles = RoleBundles.load();
 
     @Test
-    void theRealFileHasTodaysFiveRolesWithTheTenantBundles() {   // same lists as PermissionCatalogTest (tenant.yaml)
-        assertThat(bundles.roles()).containsExactly("ADMIN", "MANAGER", "SALES_ADMIN", "MEMBERSHIP", "SALES_EXECUTIVE");
+    void theRealFileHasTodaysSevenRolesWithTheTenantBundles() {   // same lists as PermissionCatalogTest (tenant.yaml)
+        assertThat(bundles.roles()).containsExactly("ADMIN", "MANAGER", "SALES_ADMIN", "MEMBERSHIP", "SALES_EXECUTIVE",
+                "HOUSEKEEPING_SUPERVISOR", "HOUSEKEEPER");   // housekeeping: 2.3-M5, D-481
+        assertThat(bundles.permissionsOf("HOUSEKEEPING_SUPERVISOR")).containsExactlyInAnyOrder("rooms.read", "housekeeping.tasks_complete",
+                "housekeeping.inspect");
+        assertThat(bundles.permissionsOf("HOUSEKEEPER")).containsExactlyInAnyOrder("housekeeping.tasks_read_own", "housekeeping.tasks_complete");
         assertThat(bundles.permissionsOf("ADMIN")).containsExactlyInAnyOrderElementsOf(PermissionCatalogTest.ADMIN);
         assertThat(bundles.permissionsOf("MANAGER")).containsExactlyInAnyOrderElementsOf(PermissionCatalogTest.MANAGER);
         assertThat(bundles.permissionsOf("SALES_ADMIN")).containsExactlyInAnyOrderElementsOf(PermissionCatalogTest.SALES_ADMIN);

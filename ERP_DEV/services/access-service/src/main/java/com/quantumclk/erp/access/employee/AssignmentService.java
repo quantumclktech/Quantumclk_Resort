@@ -61,12 +61,14 @@ public class AssignmentService {
     static final Map<String, Set<JobRole>> ROLES_FOR_PRIMARY = Map.of(
             "ADMIN", Set.of(JobRole.ADMIN, JobRole.MANAGER),
             "SALES", Set.of(JobRole.SALES_EXECUTIVE, JobRole.SALES_ADMIN),   // SALES_ADMIN and MEMBERSHIP: 2.2-R5, D-433
-            "MEMBERSHIP", Set.of(JobRole.MEMBERSHIP));
+            "MEMBERSHIP", Set.of(JobRole.MEMBERSHIP),
+            "HOUSEKEEPING", Set.of(JobRole.HOUSEKEEPING_SUPERVISOR, JobRole.HOUSEKEEPER));   // 2.3-M5, D-481
 
     /** Primary department when none is given (the V8 backfill rule, plan §9 point 1). */
     static final Map<JobRole, String> DEFAULT_PRIMARY = Map.of(
             JobRole.ADMIN, "ADMIN", JobRole.MANAGER, "ADMIN", JobRole.SALES_EXECUTIVE, "SALES",
-            JobRole.SALES_ADMIN, "SALES", JobRole.MEMBERSHIP, "MEMBERSHIP");
+            JobRole.SALES_ADMIN, "SALES", JobRole.MEMBERSHIP, "MEMBERSHIP",
+            JobRole.HOUSEKEEPING_SUPERVISOR, "HOUSEKEEPING", JobRole.HOUSEKEEPER, "HOUSEKEEPING");
 
     private static final List<String> JOB_ROLES = java.util.Arrays.stream(JobRole.values()).map(Enum::name).toList();
 
@@ -408,6 +410,8 @@ public class AssignmentService {
             case SALES_ADMIN -> "Sales Admin";
             case MEMBERSHIP -> "Membership";
             case SALES_EXECUTIVE -> "Sales Executive";
+            case HOUSEKEEPING_SUPERVISOR -> "Housekeeping Supervisor";
+            case HOUSEKEEPER -> "Housekeeper";
         };
     }
 

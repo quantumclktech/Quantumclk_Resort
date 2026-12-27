@@ -10,6 +10,10 @@
     { "name": "MEMBERSHIP",
       "permissions": ["memberships.read_all", "memberships.verify"] },
     { "name": "SALES_EXECUTIVE",
-      "permissions": ["leads.claim", "leads.read_assigned", "leads.read_queue", "memberships.read_own", "memberships.register"] }
+      "permissions": ["leads.claim", "leads.read_assigned", "leads.read_queue", "memberships.read_own", "memberships.register"] },
+    { "name": "HOUSEKEEPING_SUPERVISOR",
+      "permissions": ["rooms.read", "housekeeping.tasks_complete", "housekeeping.inspect"] },
+    { "name": "HOUSEKEEPER",
+      "permissions": ["housekeeping.tasks_read_own", "housekeeping.tasks_complete"] }
   ]
 }

@@ -37,11 +37,11 @@ On 2026-12-15 Ashish approved nine roles for the target design (D-415). This ADR
 | `RECEPTION` | SOW §22 Reception | **approved 2026-12-15** | pending Q-050 | 2.1-A5 |
 | `MEMBERSHIP` | SOW §22 Membership | **approved 2026-12-15** | pending Q-050 | **created 2.2-R5** (D-432; the membership module exists since Phase 1) |
 | `ACCOUNTS` | SOW §22 Accounts | **approved 2026-12-15** | pending Q-050 | 2.5-B2 |
-| `HOUSEKEEPING_SUPERVISOR` | SOW §22 Housekeeping | **approved 2026-12-15** | pending Q-050 | 2.3-M5 |
+| `HOUSEKEEPING_SUPERVISOR` | SOW §22 Housekeeping | **approved 2026-12-15** | pending Q-050 | **created 2.3-M5** (D-481; `rooms.read`, `housekeeping.tasks_complete`, `housekeeping.inspect`; tenant deploy waits on Q-217) |
 | `SPA_FACILITIES` | SOW §22 Spa/Facilities | **approved 2026-12-15** | pending Q-050 | 2.8-O8 |
 | `OWNER` | split of Super Admin | **approved 2026-12-15** | pending CR-002 + Q-050 | 2.9-P6 |
 | `RESERVATIONS_MANAGER` | split of Reception | **approved 2026-12-15** | pending CR-002 + Q-050 | 2.1-A3 |
-| `HOUSEKEEPER` | split of Housekeeping | **approved 2026-12-15** | pending CR-002 + Q-050 | 2.3-M5 |
+| `HOUSEKEEPER` | split of Housekeeping | **approved 2026-12-15** | pending CR-002 + Q-050 | **created 2.3-M5** (D-481; `housekeeping.tasks_read_own`, `housekeeping.tasks_complete`; tenant deploy waits on Q-217) |
 | `MAINTENANCE` | SOW §18 maintenance | **approved 2026-12-15** | pending CR-002 + Q-050 | 2.8-O2 |
 | `DINING_MANAGER`, `DINING_STAFF`, `HR`, `MARKETING` | SOW §22, paid add-ons ERP-11/14/12 | **not approved** (optional) | add-on purchase | only if the client buys the add-on |
 

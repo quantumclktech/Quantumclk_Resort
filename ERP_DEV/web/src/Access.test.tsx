@@ -122,7 +122,7 @@ describe("Change role with approvals (D-222, D-224)", () => {
     render(<Employees request={api({ "/api/v1/admin/employees?": page([]), "/api/v1/admin/departments": DEPTS,
       "/api/v1/admin/role-rules": DEFAULT_RULES })} canManage canAssignRoles />);
     const picker = await screen.findByLabelText("Job role");
-    expect(within(picker).getAllByRole("option").map((o) => o.textContent)).toEqual(["Sales executive", "Sales Admin", "Membership", "Manager"]);
+    expect(within(picker).getAllByRole("option").map((o) => o.textContent)).toEqual(["Sales executive", "Sales Admin", "Membership", "Housekeeper", "Housekeeping supervisor", "Manager"]);   // housekeeping: 2.3-M5
     fireEvent.change(picker, { target: { value: "MANAGER" } });
     expect(screen.getByText("Administration", { selector: "strong" })).toBeTruthy();
   });

@@ -98,3 +98,4 @@ Design and test columns get filled in as increments are built. "TBD" means not b
 | REQ-ROOM-020 | D-240 | Room drawer block counts (last 30/90 days, upcoming) | `BoardApiTest` ✅ |
 | REQ-HK-001 | SOW §19 "Supervisor monitoring", workflow "inspection/ready"; D-469 | Inspection queue: vacant clean rooms oldest first with who cleaned | `BoardApiTest` ✅ |
 | REQ-HK-002 | SOW §19 "Cleaning progress tracking"; ADR-007 §3; D-480, D-481 | Housekeeper phone list (no guest data), permission `housekeeping.tasks_read_own`; a housekeeper can start/finish only | `BoardApiTest`, `PermissionCatalogTest`, `PermissionRulesTest` ✅ |
+| REQ-HK-003 | SOW §22 Housekeeping; ADR-007 §2, §5; D-481 | Roles HOUSEKEEPING_SUPERVISOR and HOUSEKEEPER: given by `roles.assign` only, main department Housekeeping, invite names the role, OTP remembered 7 days | `HousekeepingRolesTest`, `V13MigrationTest`, `RoleBundlesTest`, `roles.test.mjs`, `staff-login.test.mjs`, web `roles.test.ts` ✅ |

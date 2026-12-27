@@ -26,7 +26,7 @@ class V10MigrationTest {
         PG.start();
         var ds = new DriverManagerDataSource(PG.getJdbcUrl(), PG.getUsername(), PG.getPassword());
         jdbc = new JdbcTemplate(ds);
-        Flyway.configure().dataSource(ds).load().migrate();
+        Flyway.configure().dataSource(ds).target("10").load().migrate();   // the V10 seed as it was; later versions add rows (V13)
     }
 
     @AfterAll

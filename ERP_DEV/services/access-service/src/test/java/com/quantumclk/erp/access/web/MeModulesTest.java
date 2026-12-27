@@ -53,6 +53,20 @@ class MeModulesTest {
         assertThat(MeController.modules(List.of("MEMBERSHIP"), MEMBERSHIP)).containsExactly("memberships");
     }
 
+    /** 2.3-M5 bundles (D-481). The Housekeeping menu entry arrives with its screens (M5 slice 4). */
+    static final List<String> HOUSEKEEPING_SUPERVISOR = List.of("rooms.read", "housekeeping.tasks_complete", "housekeeping.inspect");
+    static final List<String> HOUSEKEEPER = List.of("housekeeping.tasks_read_own", "housekeeping.tasks_complete");
+
+    @Test
+    void housekeepingSupervisorGetsRooms() {
+        assertThat(MeController.modules(List.of("HOUSEKEEPING_SUPERVISOR"), HOUSEKEEPING_SUPERVISOR)).containsExactly("rooms");
+    }
+
+    @Test
+    void housekeeperHasNoMenuUntilTheHousekeepingScreensExist() {
+        assertThat(MeController.modules(List.of("HOUSEKEEPER"), HOUSEKEEPER)).isEmpty();
+    }
+
     @Test
     void theRoleNameNoLongerChangesTheMenu() {
         assertThat(MeController.modules(List.of("ADMIN"), MANAGER)).isEqualTo(MeController.modules(List.of("MANAGER"), MANAGER));

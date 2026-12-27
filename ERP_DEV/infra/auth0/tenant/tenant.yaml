@@ -390,6 +390,23 @@ roles:
         resource_server_identifier: erp-api
       - permission_name: memberships.register
         resource_server_identifier: erp-api
+  # Housekeeping (2.3-M5, D-481; ADR-007 §2, §5): created with the room board; more permissions arrive with 2.4 and 2.8.
+  - name: HOUSEKEEPING_SUPERVISOR
+    description: "Housekeeping supervisor (SOW §22): room board, cleaning, inspection"
+    permissions:
+      - permission_name: rooms.read
+        resource_server_identifier: erp-api
+      - permission_name: housekeeping.tasks_complete
+        resource_server_identifier: erp-api
+      - permission_name: housekeeping.inspect
+        resource_server_identifier: erp-api
+  - name: HOUSEKEEPER
+    description: "Housekeeper (CR-002 split of Housekeeping): own rooms to clean on the phone, no guest data"
+    permissions:
+      - permission_name: housekeeping.tasks_read_own
+        resource_server_identifier: erp-api
+      - permission_name: housekeeping.tasks_complete
+        resource_server_identifier: erp-api
 
 # Post-login Action (2.0 §2, §2A): staff app/connection only, disabled and role-less accounts refused, roles claim,
 # OTP per role. Code + tests: actions/staff-login/code.js, test/staff-login.test.mjs.
