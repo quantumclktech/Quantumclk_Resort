@@ -80,6 +80,12 @@ A block takes a room out of use for set dates, with a reason. Both dates are inc
 
 - **What it is:** one screen with every room as a tile, grouped by zone (in the order set up in Room setup), then floor and number, with a count strip (Ready, VC, VD, OC, OD, OOO, OOS). Filters: zone, floor, type, status. Each tile shows its status in words, how long it has been in that status, "blocked until" or the next planned block.
 - **Live:** a change anywhere (a housekeeper taps Finish, a block starts, a room is edited or archived) shows on every open board within about a second. The board says **Live**, or **Updating every 15 s** when the live connection is down (then it asks the server every 15 seconds).
+- **Counts** above the board filter it when clicked. Room type, zone and floor narrow the board and the counts.
+- **A tile** says its status in words with an icon and a colour, how long a clean or dirty room has waited, "Being cleaned", "Until 29 Dec" for a running block and "Block from 5 Jan" for the next one.
+- **Click a tile** for the room drawer: its state, the status changes you may make, **Block room** (with `rooms.block`), the last 20 status changes, its blocks and how many it had in the last 30 and 90 days.
+- **No connection:** the board keeps the last known rooms, says so, and tries again every 15 seconds.
+- **Blocks → Calendar** shows 14 days, a row per room with a block and a bar per block; click a bar to extend, release or cancel it. A block released early ends on the day it was released.
+- **A Manager** lands on the board after sign-in; the dashboard stays in the menu (D-482).
 - **Why it can be trusted:** a change reaches the board only after it is saved (a refused or undone change never shows), and each person's tile carries only the actions their own permissions allow.
 - **Housekeeping:** the **inspection queue** lists vacant, clean rooms waiting for inspection, oldest first, with who cleaned them (`housekeeping.inspect`). The **phone list** lists rooms that need cleaning, the ones being cleaned first, with no guest details; until front-office task assignment arrives (2.4) it is every room that needs cleaning, not only one's own (D-480).
 

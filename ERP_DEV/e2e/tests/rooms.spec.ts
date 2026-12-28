@@ -48,7 +48,9 @@ test("the Admin sets up or adds rooms and sees them", async () => {
     await admin.getByRole("button", { name: "Save rooms" }).click();
     await expect(admin.getByRole("heading", { name: "Rooms are set up" })).toBeVisible();
     await admin.getByRole("button", { name: "Go to rooms" }).click();
+    await page.click();   // the page opens on the board (2.3-M5, D-482); these steps use the list
   } else {
+    await page.click();
     await admin.getByRole("button", { name: "Add rooms" }).click();
     const dialog = admin.getByRole("dialog", { name: "Add rooms" });
     await dialog.getByRole("radio", { name: "A list" }).check();

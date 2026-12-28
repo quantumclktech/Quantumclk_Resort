@@ -1,9 +1,11 @@
 // Room blocks on the Rooms page (SOW §19/§20; 2.3-M4 plan §3.8, D-472…D-476): block a room out of order or out of
-// service for set dates, the Blocks tab (extend, release, cancel with a reason; the block job's last run), and a room's
+// service for set dates, the Blocks tab (list or calendar; extend, release, cancel with a reason; the block job's last run), and a room's
 // blocks in its edit drawer. rooms.read to look, rooms.block to change. UX only: pms-service checks every request.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Ban } from "lucide-react";
-import { Drawer, Field, errorText, newKey, type Request, type RoomView } from "./shared";
+import { BlocksCalendar } from "./BlocksCalendar";
+import { dates, day, today } from "./dates";
+import { Drawer, Field, errorText, newKey, type Request } from "./shared";
 
 export interface BlockView {
   id: string; roomId: string; number: string; roomTypeId: string; roomTypeName: string; kind: string; from: string; to: string;
@@ -17,28 +19,13 @@ const KIND_HINT: Record<string, string> = { OOO: "broken: not sold", OOS: "short
 export const REASON: Record<string, string> = {
   MAINTENANCE: "Maintenance", DEEP_CLEAN: "Deep clean", RENOVATION: "Renovation", OWNER_USE: "Owner use", OTHER: "Other",
 };
-const STATE: Record<string, string> = { SCHEDULED: "Planned", ACTIVE: "Running", RELEASED: "Released", CANCELLED: "Cancelled" };
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** "2026-12-29" → "29 Dec" (a resort date: read as written, no time-zone shift). */
-export function day(iso: string): string {
-  const [, m, d] = iso.split("-").map(Number);
-  return `${d} ${MONTHS[m - 1]}`;
-}
-const dates = (b: { from: string; to: string }) => (b.from === b.to ? day(b.from) : `${day(b.from)} – ${day(b.to)}`);
-
-/** Today as YYYY-MM-DD in this browser (the server checks against the resort date). */
-function today(): string {
-  const t = new Date();
-  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
-}
-
+export const STATE: Record<string, string> = { SCHEDULED: "Planned", ACTIVE: "Running", RELEASED: "Released", CANCELLED: "Cancelled" };
 type Act = (path: string, body: unknown, done: string, method?: string) => Promise<boolean>;
 
 // ---------------------------------------------------------------- block a room
 
 export function BlockForm({ room, request, onClose, onSaved }: {
-  room: RoomView; request: Request; onClose: () => void; onSaved: (text: string) => void;
+  room: { id: string; number: string }; request: Request; onClose: () => void; onSaved: (text: string) => void;
 }) {
   const [kind, setKind] = useState("OOO");
   const [from, setFrom] = useState(today);
@@ -111,6 +98,8 @@ export function BlocksTab({ request, canBlock, act }: { request: Request; canBlo
   const [job, setJob] = useState<JobView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [extending, setExtending] = useState<BlockView | null>(null);
+  const [calendar, setCalendar] = useState(false);
+  const [open, setOpen] = useState<BlockView | null>(null);   // a bar of the calendar
 
   const load = useCallback(() => {
     request<BlockView[]>(`/api/v1/room-blocks${ended ? "?state=ALL" : ""}`).then(setBlocks, (e) => setError(errorText(e)));
@@ -121,15 +110,35 @@ export function BlocksTab({ request, canBlock, act }: { request: Request; canBlo
   const end = async (b: BlockView, what: "release" | "cancel") => {
     const reason = window.prompt(`Why ${what} the block on room ${b.number}? Kept in the audit log.`)?.trim();
     if (!reason) return;
+    setOpen(null);
     if (await act(`/api/v1/room-blocks/${b.id}/${what}`, { reason, version: b.version },
       `Block on ${b.number} ${what === "release" ? "released" : "cancelled"}.`)) load();
   };
+
+  /** What may be done with a block now: the same buttons in the list and in the calendar's drawer. */
+  const actions = (b: BlockView) => (
+    <>
+      {(b.state === "SCHEDULED" || b.state === "ACTIVE") && (
+        <button className="btn-outline" aria-label={`Extend block ${b.number}`} onClick={() => { setOpen(null); setExtending(b); }}>Extend</button>
+      )}
+      {b.state === "ACTIVE" && (
+        <button className="btn-outline" aria-label={`Release block ${b.number}`} onClick={() => void end(b, "release")}>Release</button>
+      )}
+      {b.state === "SCHEDULED" && (
+        <button className="btn-outline" aria-label={`Cancel block ${b.number}`} onClick={() => void end(b, "cancel")}>Cancel</button>
+      )}
+    </>
+  );
 
   return (
     <section className="table-card" aria-label="Room blocks">
       <div className="table-header-bar">
         <div className="table-title-group"><Ban size={18} aria-hidden="true" /><h2>Blocks</h2>
           <span className="count-badge">{blocks?.filter((b) => b.state === "ACTIVE").length ?? 0}</span></div>
+        <div className="seg" role="group" aria-label="Show blocks as">
+          <button type="button" aria-pressed={!calendar} onClick={() => setCalendar(false)}>List</button>
+          <button type="button" aria-pressed={calendar} onClick={() => setCalendar(true)}>Calendar</button>
+        </div>
       </div>
       <div className="mem-filters">
         <label className="checkbox-label"><input type="checkbox" checked={ended} onChange={(e) => setEnded(e.target.checked)} />Show ended</label>
@@ -138,7 +147,7 @@ export function BlocksTab({ request, canBlock, act }: { request: Request; canBlo
           : "The block job hasn't run yet; it runs every 5 minutes."}</p>
       </div>
       {error && <p role="alert">{error}</p>}
-      {!blocks ? <p>Loading…</p> : blocks.length === 0 ? <p className="is-empty">No blocks.</p> : (
+      {!blocks ? <p>Loading…</p> : calendar ? <BlocksCalendar blocks={blocks} onOpen={setOpen} /> : blocks.length === 0 ? <p className="is-empty">No blocks.</p> : (
         <div className="table-container">
           <table className="cards-on-phone">
             <thead><tr><th>Room</th><th>Kind</th><th>Dates</th><th>Reason</th><th>State</th><th>Made by</th>
@@ -155,15 +164,7 @@ export function BlocksTab({ request, canBlock, act }: { request: Request; canBlo
                   <td data-label="Made by">{b.createdBy}</td>
                   {canBlock && (
                     <td className="actions">
-                      {(b.state === "SCHEDULED" || b.state === "ACTIVE") && (
-                        <button className="btn-outline" aria-label={`Extend block ${b.number}`} onClick={() => setExtending(b)}>Extend</button>
-                      )}
-                      {b.state === "ACTIVE" && (
-                        <button className="btn-outline" aria-label={`Release block ${b.number}`} onClick={() => void end(b, "release")}>Release</button>
-                      )}
-                      {b.state === "SCHEDULED" && (
-                        <button className="btn-outline" aria-label={`Cancel block ${b.number}`} onClick={() => void end(b, "cancel")}>Cancel</button>
-                      )}
+                      {actions(b)}
                     </td>
                   )}
                 </tr>
@@ -171,6 +172,14 @@ export function BlocksTab({ request, canBlock, act }: { request: Request; canBlo
             </tbody>
           </table>
         </div>
+      )}
+      {open && (
+        <Drawer title={`Block on ${open.number}`} onClose={() => setOpen(null)}>
+          <p><strong>{KIND[open.kind] ?? open.kind}</strong>, {dates(open)} · {STATE[open.state] ?? open.state}</p>
+          <p>{REASON[open.reasonCode] ?? open.reasonCode}{open.note && ` · ${open.note}`}</p>
+          <p className="row-sub">Made by {open.createdBy}{open.endReason && ` · ended: ${open.endReason}`}</p>
+          {canBlock && <div className="board-actions">{actions(open)}</div>}
+        </Drawer>
       )}
       {extending && <ExtendBlock block={extending} act={act} onClose={(done) => { setExtending(null); if (done) load(); }} />}
     </section>
@@ -210,7 +219,7 @@ function ExtendBlock({ block, act, onClose }: { block: BlockView; act: Act; onCl
 
 // ---------------------------------------------------------------- a room's blocks (edit drawer, part of D-240)
 
-export function RoomBlocks({ room, request }: { room: RoomView; request: Request }) {
+export function RoomBlocks({ room, request }: { room: { id: string }; request: Request }) {
   const [items, setItems] = useState<BlockView[] | null>(null);
   useEffect(() => {
     request<BlockView[]>(`/api/v1/room-blocks?roomId=${room.id}&state=ALL`)

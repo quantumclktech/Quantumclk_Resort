@@ -120,6 +120,24 @@ describe("Dashboard", () => {
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Dashboard", "Employees", "Memberships"]);
   });
 
+  it("a Manager with rooms lands on the room board and keeps the dashboard in the menu (2.3-M5, D-482)", async () => {
+    window.location.hash = "";
+    const manager: Me = {
+      employee: { id: "3", firstName: "Mohan", lastName: "M", email: "m@example.test", username: "mohan", jobRole: "MANAGER", status: "ACTIVE" },
+      roles: ["MANAGER"], permissions: ["employees.read", "rooms.read"], modules: ["dashboard", "employees", "rooms"],
+    };
+    const request = vi.fn(async (path: string) => (path.endsWith("/setup-status") ? { empty: true, rooms: 0, types: [] }
+      : { items: [], page: 0, size: 1, total: 2 })) as never;
+    render(<Dashboard loadMe={() => Promise.resolve(manager)} onSignOut={() => {}} request={request} />);
+    expect(await screen.findByText(/No rooms are set up yet/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Rooms" }).getAttribute("aria-current")).toBe("page");
+    cleanup();
+    window.location.hash = "#dashboard";
+    render(<Dashboard loadMe={() => Promise.resolve(manager)} onSignOut={() => {}} request={request} />);
+    expect(await screen.findByRole("heading", { name: "Welcome, Mohan M" })).toBeTruthy();
+    window.location.hash = "";
+  });
+
   it("roles.request gives a Manager the Role requests tab; roles.assign adds Permissions (2.2-R6a)", async () => {
     window.location.hash = "#employees";
     const manager: Me = {
