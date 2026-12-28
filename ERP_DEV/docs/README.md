@@ -14,6 +14,7 @@ Start here:
 7. [04-modules/leads.md](04-modules/leads.md): website inquiries and leads (2.6a)
 8. [04-modules/rooms.md](04-modules/rooms.md): rooms, room status, blocks, the room board (2.3)
 9. [04-modules/housekeeping.md](04-modules/housekeeping.md): housekeeping roles, inspection queue, phone view (2.3-M5)
+10. [06-user-guides/user-guide.md](06-user-guides/user-guide.md): User Guide for resort staff (draft; room board and housekeeping so far)
 
 | Folder | Contents |
 |---|---|
@@ -21,6 +22,7 @@ Start here:
 | `01-requirements/` | REQUIREMENTS, TRACEABILITY, CHANGE_REQUESTS |
 | `02-architecture/` | ARCHITECTURE, api.md (contracts), `identity/` (AUTHENTICATION, MEMBER-LOGIN, AUTH0-SETUP, SECURITY-TESTS; tool reference: `infra/auth0/README.md`), `adr/` |
 | `04-modules/` | Module behaviour (membership, leads, rooms, housekeeping) |
+| `06-user-guides/` | Client-facing guides (User Guide draft) |
 
 Dev repository only (not part of production releases): `01-requirements/source-extracts/` (text extracts of client documents),
 `03-phases/` (phase and increment plans and reports) and `logs/` (STATE, DEVLOG, DECISIONS, OPEN_QUESTIONS, RISKS, RESOURCES_LOG, **LESSONS**: mistakes made and the rules that prevent them; read it before decisions).
