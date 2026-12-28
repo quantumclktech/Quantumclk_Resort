@@ -8,6 +8,7 @@ import com.quantumclk.erp.pms.shared.Actor;
 import com.quantumclk.erp.pms.shared.ApiException;
 import com.quantumclk.erp.pms.shared.AuditLog;
 import org.springframework.http.HttpStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,8 +60,10 @@ class RoomListService {
     private final AuditLog audit;
     private final CapacityEvents events;
     private final Clock clock;
+    private final ApplicationEventPublisher publisher;
 
-    RoomListService(JdbcTemplate jdbc, AuditLog audit, CapacityEvents events, Clock clock) {
+    RoomListService(JdbcTemplate jdbc, AuditLog audit, CapacityEvents events, Clock clock, ApplicationEventPublisher publisher) {
+        this.publisher = publisher;
         this.jdbc = jdbc;
         this.audit = audit;
         this.events = events;
@@ -104,6 +107,7 @@ class RoomListService {
                 e.name().strip(), e.sort() != null ? e.sort() : before.sort(), now(), id);
         NamedView after = one(kind, id);
         audit.record(actor, kind.entity + "_UPDATED", kind.entity, id, before, after, null);
+        publisher.publishEvent(new RoomChanged(null));   // a renamed zone shows on the boards (2.3-M5)
         return after;
     }
 
@@ -211,6 +215,7 @@ class RoomListService {
                 e.plannedRooms(), e.sort() != null ? e.sort() : before.sort(), now(), id);
         TypeView after = type(id);
         audit.record(actor, "ROOM_TYPE_UPDATED", "ROOM_TYPE", id, before, after, null);
+        publisher.publishEvent(new RoomChanged(null));
         return after;
     }
 

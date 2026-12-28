@@ -67,7 +67,7 @@ class RoleRulesTest extends IdentityStack {
     @Test
     void theTableIsReadableWithEmployeesRead() throws Exception {
         mvc.perform(get("/api/v1/admin/role-rules").header("Authorization", SALES_ADMIN_TOKEN)).andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(10)))
+                .andExpect(jsonPath("$", hasSize(12)))   // + roles.assign GIVE HOUSEKEEPING_SUPERVISOR, HOUSEKEEPER (2.3-M5, D-481)
                 .andExpect(jsonPath("$[?(@.giverPermission == 'roles.assign' && @.targetRole == 'ADMIN')].sensitive").value(true))
                 .andExpect(jsonPath("$[?(@.giverPermission == 'roles.request' && @.targetRole == 'MEMBERSHIP')].mode").value("REQUEST"));
         mvc.perform(get("/api/v1/admin/role-rules").header("Authorization", token(List.of("SALES_EXECUTIVE"), List.of("leads.claim"))))
@@ -101,6 +101,7 @@ class RoleRulesTest extends IdentityStack {
 
     @Test
     void anAdminCanBeLoweredToManagerWhileAnotherAdminRemains() throws Exception {   // lowering needs no four-eyes (plan §3.4)
+        existing("rr.admin.stays", "ADMIN", "ADMIN");   // the other admin: made here, not left by another test (order dependency fixed 2.3-M5)
         String admin = existing("rr.admin.down", "ADMIN", "ADMIN");
         role(admin, "MANAGER").andExpect(status().isOk()).andExpect(jsonPath("$.jobRole").value("MANAGER"));
         assertThat(IDP.roles.get(idpSubject(admin))).containsExactly("MANAGER");

@@ -4,6 +4,7 @@ import { AuditLog, Employees } from "./Employees";
 import { ROLE_LABELS } from "./roles";
 import { Memberships } from "./Memberships";
 import { Rooms } from "./rooms/Rooms";
+import { Housekeeping } from "./housekeeping/Housekeeping";
 import { Can, PermissionsProvider, usePermission } from "./permissions";
 import { useRoute } from "./route";
 import { RolePreviews } from "./dashboards/RolePreviews";
@@ -12,6 +13,7 @@ import {
   ArrowRight,
   Award,
   BedDouble,
+  Brush,
   Inbox,
   LayoutDashboard,
   LogOut,
@@ -30,6 +32,7 @@ export const MODULE_LABELS: Record<string, string> = {
   memberships: "Memberships",
   audit: "Audit log",
   rooms: "Rooms",
+  housekeeping: "Housekeeping",
 };
 
 export const MODULE_ICONS: Record<string, ComponentType<{ size?: number; className?: string }>> = {
@@ -39,6 +42,7 @@ export const MODULE_ICONS: Record<string, ComponentType<{ size?: number; classNa
   audit: ShieldCheck,
   leads: Inbox,
   rooms: BedDouble,
+  housekeeping: Brush,
 };
 
 /** Friendly names for the job roles (REQ-IAM-008; 2.2-R5 names in roles.ts). */
@@ -57,7 +61,8 @@ export const MODULE_LINES: Record<string, string> = {
   memberships: "Register Loyalty members and verify payments",
   audit: "Every access and role change, as it happened",
   leads: "Guest enquiries from the website",
-  rooms: "Room types, zones and room numbers",
+  rooms: "The live room board, room types, zones and blocks",
+  housekeeping: "Rooms to clean and rooms to inspect",
 };
 
 const BRAND = import.meta.env.BASE_URL + "brand/";
@@ -214,7 +219,8 @@ function Console({ me, onSignOut, request }: { me: Me; onSignOut: () => void; re
   const friendlyRole = me.roles.map((r) => ROLE_LABELS[r] ?? r).join(", ") || "no role";
   // Without a "dashboard" module the first module is the home page: Memberships for a Sales Executive (shown as
   // "Dashboard", D-135), Employees for the Sales Admin (keeps its name, D-137).
-  const home = hasDashboard ? "dashboard" : me.modules[0];
+  // A Manager with rooms starts on the room board; the dashboard stays in the menu (2.3-M5, D-482).
+  const home = !hasDashboard ? me.modules[0] : me.modules.includes("rooms") ? "rooms" : "dashboard";
   // A link to a module this account doesn't have (e.g. #audit for a Sales Executive) says so (2.2-R4, D-430);
   // an unknown hash just opens the home page.
   const refused = page && !me.modules.includes(page) && page in MODULE_LABELS ? page : null;
@@ -317,6 +323,8 @@ function Console({ me, onSignOut, request }: { me: Me; onSignOut: () => void; re
             <AuditLog request={request} />
           ) : current === "rooms" && request ? (
             <Rooms request={request} />
+          ) : current === "housekeeping" && request ? (
+            <Housekeeping request={request} />
           ) : (
             <section className="dash">
               <header className="page-head">

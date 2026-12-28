@@ -24,6 +24,13 @@ describe("api request", () => {
     expect(new Headers(init.headers).get("Authorization")).toBe("Bearer t1");
   });
 
+  it("hands an event stream back unread, for the live room board (2.3-M5, D-479)", async () => {
+    const stream = new Response("event:ready\ndata:{}\n\n", { headers: { "Content-Type": "text/event-stream;charset=UTF-8" } });
+    const got = await createApi(fakeSession(), vi.fn().mockResolvedValue(stream))<Response>("/api/v1/rooms/stream");
+    expect(got.bodyUsed).toBe(false);
+    expect(await got.text()).toMatch(/^event:ready/);
+  });
+
   it("refreshes once after a 401 and retries with the new token", async () => {
     const fetchFn = vi.fn().mockResolvedValueOnce(json(401)).mockResolvedValueOnce(json(200, { ok: 1 }));
     const s = fakeSession();

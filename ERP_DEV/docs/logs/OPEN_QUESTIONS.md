@@ -400,3 +400,7 @@ Earlier questions: `archive/hotel-draft:ERP_DEV/docs/logs/OPEN_QUESTIONS.md`.
 | Q-220 | 2026-12-26: approve a JSON Schema validator for event payload contract tests (ADR-008 §5), test scope only, e.g. `com.networknt:json-schema-validator` (version checked on Maven Central when added). | 2.3-M2 payload contract tests | Envelope fields tested in erp-events; payload schemas written but not machine-checked until approved |
 
 **Answer 2026-12-26 (Ashish, D-466):** Q-220 approved: `com.networknt:json-schema-validator`, test scope, added with the first producer (2.3-M2).
+
+| ID | Question | Blocks | Default until answered |
+|---|---|---|---|
+| Q-221 | 2026-12-28 (2.3-M5 verification): staff access tokens carry no name. pms-service takes the name in the room history, "Cleaned by", "Room 104 was changed by …" and its audit rows from the claims `https://goldenhills/username` or `email`; the staff-login Action sets neither, so with real sign-ins people would see the Auth0 ID (`auth0|…`). Since 2.3-M2/M3; tests used tokens with a name. Proposed: the staff-login Action adds `https://goldenhills/username` to the staff access token (tenant deploy, see Q-217). Alternative: pms-service looks names up in access-service | Readable names in rooms and housekeeping before go-live | Auth0 ID shown; history rows are append-only, so rows written before the fix keep it |

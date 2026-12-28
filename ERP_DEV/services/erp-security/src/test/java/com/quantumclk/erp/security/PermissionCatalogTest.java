@@ -35,7 +35,7 @@ class PermissionCatalogTest {
 
     @Test
     void theRealFileLoadsWithTodaysTwentyPermissions() {   // 17 + employees.manage_sales (2.2-R5) + roles.request (2.2-R6a) + grants.manage (2.2-R6b)
-        assertThat(catalog.all()).hasSize(27);   // + rooms.read, rooms.configure (2.3-M2, D-465); + 4 status permissions (2.3-M3, D-469); + rooms.block (2.3-M4, D-476)
+        assertThat(catalog.all()).hasSize(28);   // + rooms.read, rooms.configure (2.3-M2, D-465); + 4 status permissions (2.3-M3, D-469); + rooms.block (2.3-M4, D-476); + housekeeping.tasks_read_own (2.3-M5, D-481)
         assertThat(catalog.find("employees.manage")).get().satisfies(p -> {
             assertThat(p.status()).isEqualTo(Status.ENFORCED);
             assertThat(p.services()).containsExactly("access-service");
@@ -102,8 +102,8 @@ class PermissionCatalogTest {
 
     @Test
     void menusForTheRealBundlesAreTodays() {   // D-429, same as MeModulesTest in access-service
-        assertThat(catalog.modulesFor(ADMIN)).containsExactly("employees", "memberships", "audit", "rooms");   // rooms: 2.3-M2 (D-465)
-        assertThat(catalog.modulesFor(MANAGER)).containsExactly("dashboard", "employees", "leads", "memberships", "rooms");
+        assertThat(catalog.modulesFor(ADMIN)).containsExactly("employees", "memberships", "audit", "rooms", "housekeeping");   // rooms: 2.3-M2 (D-465); housekeeping: 2.3-M5
+        assertThat(catalog.modulesFor(MANAGER)).containsExactly("dashboard", "employees", "leads", "memberships", "rooms", "housekeeping");
         assertThat(catalog.modulesFor(SALES_EXECUTIVE)).containsExactly("memberships");
         assertThat(catalog.modulesFor(SALES_ADMIN)).containsExactly("employees", "memberships");   // 2.2-R5 plan §3.1
         assertThat(catalog.modulesFor(MEMBERSHIP)).containsExactly("memberships");

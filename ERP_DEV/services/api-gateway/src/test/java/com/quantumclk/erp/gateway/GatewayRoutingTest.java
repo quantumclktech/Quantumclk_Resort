@@ -122,15 +122,29 @@ class GatewayRoutingTest {
         assertThat(GatewayTestSupport.DOWNSTREAM_HITS.get()).isZero();
     }
 
-    /** pms-service rooms module (2.3-M2, ADR-009 §4): rooms and the room setup lists; room blocks (2.3-M4). */
+    /** pms-service rooms module (2.3-M2, ADR-009 §4): rooms and the room setup lists; room blocks (2.3-M4); board, housekeeping (2.3-M5). */
     @Test
     void roomPathsAreRoutedToPms() {
         for (String path : new String[] {"/api/v1/rooms", "/api/v1/rooms/setup-status", "/api/v1/room-types",
                 "/api/v1/room-categories", "/api/v1/room-zones", "/api/v1/room-features",
-                "/api/v1/room-blocks", "/api/v1/room-blocks/job"}) {
+                "/api/v1/room-blocks", "/api/v1/room-blocks/job", "/api/v1/rooms/board",
+                "/api/v1/housekeeping/rooms", "/api/v1/housekeeping/inspection-queue"}) {
             web.get().uri(path).header(HttpHeaders.AUTHORIZATION, "Bearer " + GatewayTestSupport.token("erp-api"))
                     .exchange().expectStatus().isOk().expectBody().jsonPath("$.path").isEqualTo(path);
         }
+    }
+
+    /** The live board stream (2.3-M5, D-479) passes event by event: the first arrives long before the second is sent. */
+    @Test
+    void theRoomStreamIsNotBuffered() {
+        long start = System.nanoTime();
+        var result = web.get().uri("/api/v1/rooms/stream").header(HttpHeaders.AUTHORIZATION, "Bearer " + GatewayTestSupport.token("erp-api"))
+                .header(HttpHeaders.ACCEPT, "text/event-stream").exchange().expectStatus().isOk()
+                .expectHeader().contentTypeCompatibleWith("text/event-stream").returnResult(String.class);
+        String first = result.getResponseBody().blockFirst(java.time.Duration.ofSeconds(5));
+        long ms = (System.nanoTime() - start) / 1_000_000;
+        assertThat(first).isEqualTo("{}");
+        assertThat(ms).as("first event before the second is even sent").isLessThan(1200);
     }
 
     @Test

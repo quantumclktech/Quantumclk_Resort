@@ -8,7 +8,7 @@
 // Needs pms-service running and the ADMIN role holding rooms.read and rooms.configure on the tenant: until the roles
 // deploy goes through (Q-217) the test is skipped with that reason, not worked around.
 import { expect, test, type Page } from "@playwright/test";
-import { ADMIN, answerPrompt, staffSignIn } from "./helpers";
+import { ADMIN, addRooms, answerPrompt, staffSignIn } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -26,36 +26,7 @@ test("the Admin sets up or adds rooms and sees them", async () => {
   const rooms = admin.getByRole("link", { name: "Rooms", exact: true });
   await expect(admin.getByRole("button", { name: "Sign out" })).toBeVisible();
   test.skip(!(await rooms.isVisible()), "Q-217: the ADMIN role has no rooms.read on the tenant yet (roles deploy refused)");
-  await rooms.click();
-
-  const fresh = admin.getByRole("button", { name: /Start from scratch/ });
-  const page = admin.getByRole("tab", { name: "Rooms" });
-  await expect(fresh.or(page).first()).toBeVisible();
-  if (await fresh.isVisible()) {
-    await fresh.click();
-    const row = admin.getByRole("group", { name: "Room type 1" });
-    await row.getByLabel("Name").fill(`E2E Cottage ${tag}`);
-    await row.getByLabel("Category").fill("E2E");
-    await admin.getByRole("button", { name: "Next" }).click();
-    await admin.getByLabel("New zone").fill(`E2E zone ${tag}`);
-    await admin.getByRole("button", { name: "Add zone" }).click();
-    await admin.getByRole("button", { name: "Next" }).click();
-    const type = admin.getByRole("region", { name: `E2E Cottage ${tag}` });
-    await type.getByRole("radio", { name: "A list" }).check();
-    await type.getByLabel("Numbers").fill(numbers.join(", "));
-    await type.getByRole("button", { name: "Add these rooms" }).click();
-    await admin.getByRole("button", { name: "Next" }).click();
-    await admin.getByRole("button", { name: "Save rooms" }).click();
-    await expect(admin.getByRole("heading", { name: "Rooms are set up" })).toBeVisible();
-    await admin.getByRole("button", { name: "Go to rooms" }).click();
-  } else {
-    await admin.getByRole("button", { name: "Add rooms" }).click();
-    const dialog = admin.getByRole("dialog", { name: "Add rooms" });
-    await dialog.getByRole("radio", { name: "A list" }).check();
-    await dialog.getByLabel("Numbers").fill(numbers.join(", "));
-    await dialog.getByRole("button", { name: "Add 2 rooms" }).click();
-    await expect(admin.getByRole("status")).toContainText("2 rooms added");
-  }
+  await addRooms(admin, tag, numbers);
   for (const n of numbers) await expect(admin.getByRole("row").filter({ hasText: n })).toBeVisible();
   ready = true;
 });

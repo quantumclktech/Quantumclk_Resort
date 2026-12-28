@@ -24,6 +24,7 @@ import com.quantumclk.erp.pms.shared.Actor;
 import com.quantumclk.erp.pms.shared.ApiException;
 import com.quantumclk.erp.pms.shared.AuditLog;
 import com.quantumclk.erp.pms.shared.Idempotency;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,9 +59,11 @@ class RoomService {
     private final CapacityEvents events;
     private final List<RoomUsageCheck> usageChecks;
     private final Clock clock;
+    private final ApplicationEventPublisher publisher;
 
     RoomService(JdbcTemplate jdbc, AuditLog audit, Idempotency idempotency, CapacityEvents events,
-                List<RoomUsageCheck> usageChecks, Clock clock) {
+                List<RoomUsageCheck> usageChecks, Clock clock, ApplicationEventPublisher publisher) {
+        this.publisher = publisher;
         this.jdbc = jdbc;
         this.audit = audit;
         this.idempotency = idempotency;
@@ -168,6 +171,7 @@ class RoomService {
         SetupResult result = new SetupResult(categories.size(), types.size(), zones.size(), features.size(), rooms.size());
         audit.record(actor, "ROOM_SETUP_COMPLETED", "ROOM_SETUP", null, null, result, null);
         events.changed(typeIds.values());
+        publisher.publishEvent(new RoomChanged(null));   // boards reload (2.3-M5)
         return result;
     }
 
@@ -234,6 +238,7 @@ class RoomService {
             after.put("numbers", req.numbers().stream().map(String::strip).toList());
             audit.record(actor, "ROOMS_ADDED", "ROOM_TYPE", req.roomTypeId(), null, after, null);
             events.changed(List.of(req.roomTypeId()));
+            publisher.publishEvent(new RoomChanged(null));
             return new BulkResult(req.numbers().size());
         });
     }
@@ -310,6 +315,7 @@ class RoomService {
         RoomView after = view(id);
         audit.record(actor, "ROOM_UPDATED", "ROOM", id, before, after, null);
         if (!e.roomTypeId().equals(oldType)) events.changed(List.of(oldType, e.roomTypeId()));
+        publisher.publishEvent(new RoomChanged(id));
         return after;
     }
 
@@ -345,6 +351,7 @@ class RoomService {
         RoomView after = view(id);
         audit.record(actor, action, "ROOM", id, Map.of("status", before.status()), Map.of("status", after.status()), reason);
         events.changed(List.of((UUID) row.get("room_type_id")));
+        publisher.publishEvent(new RoomChanged(id));   // archived: boards drop the tile
         return after;
     }
 

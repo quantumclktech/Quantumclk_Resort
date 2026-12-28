@@ -9,10 +9,12 @@ export const ROLE_LABELS: Record<string, string> = {
   SALES_ADMIN: "Sales Admin",
   MEMBERSHIP: "Membership",
   SALES_EXECUTIVE: "Sales Executive",
+  HOUSEKEEPING_SUPERVISOR: "Housekeeping Supervisor",   // 2.3-M5, D-481
+  HOUSEKEEPER: "Housekeeper",
 };
 
 /** The order pickers show roles in. */
-export const ROLE_ORDER = ["SALES_EXECUTIVE", "SALES_ADMIN", "MEMBERSHIP", "MANAGER", "ADMIN"] as const;
+export const ROLE_ORDER = ["SALES_EXECUTIVE", "SALES_ADMIN", "MEMBERSHIP", "HOUSEKEEPER", "HOUSEKEEPING_SUPERVISOR", "MANAGER", "ADMIN"] as const;
 
 /** One row of the assignable-roles table (GET /api/v1/admin/role-rules). */
 export interface RoleRule {
@@ -23,9 +25,9 @@ export interface RoleRule {
   sensitive: boolean;
 }
 
-/** The V10 seed (D-447), used when the rules can't be loaded. */
+/** The V10 seed (D-447) plus V13 (housekeeping roles, D-481), used when the rules can't be loaded. */
 export const DEFAULT_RULES: RoleRule[] = [
-  ...["ADMIN", "MANAGER", "SALES_ADMIN", "MEMBERSHIP", "SALES_EXECUTIVE"].map((r) => (
+  ...["ADMIN", "MANAGER", "SALES_ADMIN", "MEMBERSHIP", "SALES_EXECUTIVE", "HOUSEKEEPING_SUPERVISOR", "HOUSEKEEPER"].map((r) => (
     { giverPermission: "roles.assign", targetRole: r, mode: "GIVE" as const, sensitive: r === "ADMIN" })),
   { giverPermission: "employees.manage", targetRole: "SALES_EXECUTIVE", mode: "GIVE", sensitive: false },
   { giverPermission: "employees.manage_sales", targetRole: "SALES_EXECUTIVE", mode: "GIVE", sensitive: false },
@@ -59,11 +61,13 @@ export const ROLES_FOR_MAIN: Record<string, string[]> = {
   ADMIN: ["ADMIN", "MANAGER"],
   SALES: ["SALES_EXECUTIVE", "SALES_ADMIN"],
   MEMBERSHIP: ["MEMBERSHIP"],
+  HOUSEKEEPING: ["HOUSEKEEPING_SUPERVISOR", "HOUSEKEEPER"],   // 2.3-M5, D-481
 };
 
 /** The main department a new employee gets for their role (server default, D-433, D-442). */
 export const MAIN_FOR_ROLE: Record<string, string> = {
   SALES_EXECUTIVE: "SALES", SALES_ADMIN: "SALES", MEMBERSHIP: "MEMBERSHIP", MANAGER: "ADMIN",
+  HOUSEKEEPING_SUPERVISOR: "HOUSEKEEPING", HOUSEKEEPER: "HOUSEKEEPING",
 };
 
 /** The roles an Administrator (roles.assign) gives directly with the default rules, in picker order. */

@@ -1,5 +1,5 @@
 // 2.3-M2 plan §4 test 9: the guided room setup (D-463) and the Rooms page (§3.3).
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { PermissionsProvider } from "../permissions";
 import { ApiError } from "../api";
@@ -13,6 +13,7 @@ type Sent = { path: string; init?: RequestInit };
 
 const EMPTY = { empty: true, rooms: 0, types: [] };
 const ADMIN = ["rooms.read", "rooms.configure"];
+const BOARD = { total: 0, counts: {}, rooms: [] };
 
 function api(gets: Record<string, unknown>, posts: Record<string, unknown | Error> = {}, sent: Sent[] = []): Req {
   return vi.fn(async (path: string, init?: RequestInit) => {
@@ -28,6 +29,12 @@ function api(gets: Record<string, unknown>, posts: Record<string, unknown | Erro
 
 function show(req: Req, perms = ADMIN) {
   return render(<PermissionsProvider permissions={perms}><Rooms request={req} /></PermissionsProvider>);
+}
+
+/** The Rooms page opens on the board (2.3-M5, D-482); these tests are about the list tab. */
+async function showList(req: Req, perms = ADMIN) {
+  show(req, perms);
+  fireEvent.click(await screen.findByRole("tab", { name: "Rooms" }));
 }
 
 const next = () => fireEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -158,14 +165,14 @@ describe("the Rooms page", () => {
     status: "ACTIVE", version: 0, occupancy: "VACANT", housekeeping: "DIRTY", service: "IN_SERVICE", roomStatus: "VD", statusVersion: 0,
     allowedChanges: [] as { to: string; reasonRequired: boolean }[], ...over });
   const gets = {
-    "/api/v1/rooms/setup-status": { empty: false, rooms: 2, types: [] }, "/api/v1/rooms": [room("C1"), room("C2")],
+    "/api/v1/rooms/setup-status": { empty: false, rooms: 2, types: [] }, "/api/v1/rooms/board": BOARD, "/api/v1/rooms": [room("C1"), room("C2")],
     "/api/v1/room-types": TYPES, "/api/v1/room-zones": ZONES, "/api/v1/room-features": [], "/api/v1/room-categories": [],
   };
 
   it("lists rooms with tabs for the lists they are built from", async () => {
-    show(api(gets));
+    await showList(api(gets));
     expect(await screen.findByRole("row", { name: /C1.*Wooden Cottage.*Cottage zone/ })).toBeTruthy();
-    for (const tab of ["Rooms", "Room types", "Zones & features", "Categories"]) expect(screen.getByRole("tab", { name: tab })).toBeTruthy();
+    for (const tab of ["Board", "Rooms", "Room types", "Zones & features", "Categories"]) expect(screen.getByRole("tab", { name: tab })).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Room types" }));
     expect(await screen.findByRole("row", { name: /Wooden Cottage.*2 of 12/ })).toBeTruthy();
   });
@@ -173,14 +180,14 @@ describe("the Rooms page", () => {
   it("archiving asks for a reason and shows why the server refused", async () => {
     vi.spyOn(window, "prompt").mockReturnValue("closing for repairs");
     const sent: Sent[] = [];
-    show(api(gets, { "/api/v1/rooms/r-C1/archive": new ApiError(409, { code: "IN_USE", message: "Room has a future stay" }) }, sent));
+    await showList(api(gets, { "/api/v1/rooms/r-C1/archive": new ApiError(409, { code: "IN_USE", message: "Room has a future stay" }) }, sent));
     fireEvent.click(await screen.findByRole("button", { name: "Archive C1" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/future stay/);
     expect(JSON.parse(String(sent[0].init?.body))).toEqual({ reason: "closing for repairs" });
   });
 
   it("without rooms.configure there are no buttons that change anything", async () => {
-    show(api(gets), ["rooms.read"]);
+    await showList(api(gets), ["rooms.read"]);
     await screen.findByRole("row", { name: /C1/ });
     expect(screen.queryByRole("button", { name: /Archive|Edit|Add rooms/ })).toBeNull();
   });
@@ -198,7 +205,7 @@ describe("room status on the Rooms page", () => {
   const C1 = room("C1", { allowedChanges: [{ to: "CLEANING", reasonRequired: false }, { to: "INSPECTED", reasonRequired: true }] });
   const C2 = room("C2", { housekeeping: "INSPECTED", roomStatus: "READY" });
   const gets = (rooms = [C1, C2]) => ({
-    "/api/v1/rooms/setup-status": { empty: false, rooms: 2, types: [] }, "/api/v1/rooms": rooms,
+    "/api/v1/rooms/setup-status": { empty: false, rooms: 2, types: [] }, "/api/v1/rooms/board": BOARD, "/api/v1/rooms": rooms,
     "/api/v1/room-types": TYPES, "/api/v1/room-zones": [], "/api/v1/room-features": [], "/api/v1/room-categories": [],
     "/api/v1/rooms/r-C1/status-history": [
       { id: "h1", dimension: "HOUSEKEEPING", from: "CLEAN", to: "DIRTY", derivedBefore: "VC", derivedAfter: "VD", source: "USER",
@@ -208,7 +215,7 @@ describe("room status on the Rooms page", () => {
   const HK = ["rooms.read", "housekeeping.tasks_complete"];
 
   it("shows each room's status in words and filters by it", async () => {
-    show(api(gets()), ["rooms.read"]);
+    await showList(api(gets()), ["rooms.read"]);
     expect(await screen.findByRole("row", { name: /C1.*Vacant dirty/ })).toBeTruthy();
     expect(screen.getByRole("row", { name: /C2.*Ready/ })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Status"), { target: { value: "READY" } });
@@ -218,7 +225,7 @@ describe("room status on the Rooms page", () => {
 
   it("the status menu offers only the changes the server allows and sends the version it saw", async () => {
     const sent: Sent[] = [];
-    show(api(gets(), { "/api/v1/rooms/r-C1/status": C1 }, sent), HK);
+    await showList(api(gets(), { "/api/v1/rooms/r-C1/status": C1 }, sent), HK);
     fireEvent.click(await screen.findByRole("button", { name: "Change status of C1" }));
     const menu = screen.getByRole("menu", { name: "Status of C1" });
     expect(within(menu).getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Start cleaning", "Pass inspection"]);
@@ -232,7 +239,7 @@ describe("room status on the Rooms page", () => {
   it("asks for a reason when the change needs one, and sends nothing if cancelled", async () => {
     const prompt = vi.spyOn(window, "prompt").mockReturnValueOnce(null).mockReturnValueOnce("checked by GM");
     const sent: Sent[] = [];
-    show(api(gets(), { "/api/v1/rooms/r-C1/status": C1 }, sent), HK);
+    await showList(api(gets(), { "/api/v1/rooms/r-C1/status": C1 }, sent), HK);
     fireEvent.click(await screen.findByRole("button", { name: "Change status of C1" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Pass inspection" }));
     expect(sent).toHaveLength(0);
@@ -246,16 +253,17 @@ describe("room status on the Rooms page", () => {
   it("a stale tap says who changed the room and reloads the list", async () => {
     const req = api(gets(), { "/api/v1/rooms/r-C1/status": new ApiError(409, {
       code: "STALE", message: "Room C1 was changed by Ravi (housekeeping). Check again." }) });
-    show(req, HK);
+    await showList(req, HK);
+    const listLoads = () => (req as unknown as { mock: { calls: [string][] } }).mock.calls.filter(([p]) => p === "/api/v1/rooms").length;
     fireEvent.click(await screen.findByRole("button", { name: "Change status of C1" }));
+    const before = listLoads();
     fireEvent.click(screen.getByRole("menuitem", { name: "Start cleaning" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/changed by Ravi.*Check again/);
-    const listLoads = (req as unknown as { mock: { calls: [string][] } }).mock.calls.filter(([p]) => p === "/api/v1/rooms").length;
-    expect(listLoads).toBe(2);
+    expect(listLoads()).toBe(before + 1);
   });
 
   it("the edit drawer shows the room's recent status changes", async () => {
-    show(api(gets()));
+    await showList(api(gets()));
     fireEvent.click(await screen.findByRole("button", { name: "Edit C1" }));
     const history = await screen.findByRole("list", { name: "Status history" });
     expect(history.textContent).toMatch(/Clean → Dirty/);
@@ -283,7 +291,7 @@ describe("room blocks on the Rooms page", () => {
   const BLOCKS = [block("b1", "C1"), block("b2", "C2", { kind: "OOS", state: "SCHEDULED", from: "2027-01-05", to: "2027-01-05",
     reasonCode: "DEEP_CLEAN", note: null })];
   const gets = {
-    "/api/v1/rooms/setup-status": { empty: false, rooms: 2, types: [] }, "/api/v1/rooms": [C1, C2],
+    "/api/v1/rooms/setup-status": { empty: false, rooms: 2, types: [] }, "/api/v1/rooms/board": BOARD, "/api/v1/rooms": [C1, C2],
     "/api/v1/room-types": TYPES, "/api/v1/room-zones": [], "/api/v1/room-features": [], "/api/v1/room-categories": [],
     "/api/v1/room-blocks/job": { lastRunAt: "2026-12-26T13:50:00Z", activated: 1, released: 0, lastError: null },
     "/api/v1/room-blocks": BLOCKS,
@@ -292,13 +300,13 @@ describe("room blocks on the Rooms page", () => {
   const MANAGER = ["rooms.read", "rooms.block"];
 
   it("the status column says until when a block runs", async () => {
-    show(api(gets), ["rooms.read"]);
+    await showList(api(gets), ["rooms.read"]);
     expect(await screen.findByRole("row", { name: /C1.*Out of order until 29 Dec/ })).toBeTruthy();
   });
 
   it("blocking a room sends the dates, kind and reason once, with an Idempotency-Key", async () => {
     const sent: Sent[] = [];
-    show(api(gets, { "/api/v1/room-blocks": block("b3", "C2", { state: "SCHEDULED" }) }, sent), MANAGER);
+    await showList(api(gets, { "/api/v1/room-blocks": block("b3", "C2", { state: "SCHEDULED" }) }, sent), MANAGER);
     fireEvent.click(await screen.findByRole("button", { name: "Block C2" }));
     const form = screen.getByRole("form", { name: "Block room C2" });
     fireEvent.click(within(form).getByRole("radio", { name: /Out of service/ }));
@@ -317,7 +325,7 @@ describe("room blocks on the Rooms page", () => {
 
   it("a last day before the first is shown at once and nothing is sent", async () => {
     const sent: Sent[] = [];
-    show(api(gets, {}, sent), MANAGER);
+    await showList(api(gets, {}, sent), MANAGER);
     fireEvent.click(await screen.findByRole("button", { name: "Block C2" }));
     const form = screen.getByRole("form", { name: "Block room C2" });
     fireEvent.change(within(form).getByLabelText("From"), { target: { value: "2027-01-10" } });
@@ -330,7 +338,7 @@ describe("room blocks on the Rooms page", () => {
   it("the Blocks tab lists blocks with the job's last run, and release or cancel ask for a reason", async () => {
     vi.spyOn(window, "prompt").mockReturnValue("fixed early");
     const sent: Sent[] = [];
-    show(api(gets, { "/api/v1/room-blocks/b1/release": block("b1", "C1", { state: "RELEASED" }),
+    await showList(api(gets, { "/api/v1/room-blocks/b1/release": block("b1", "C1", { state: "RELEASED" }),
       "/api/v1/room-blocks/b2/cancel": block("b2", "C2", { state: "CANCELLED" }) }, sent), MANAGER);
     fireEvent.click(await screen.findByRole("tab", { name: "Blocks" }));
     expect(await screen.findByRole("row", { name: /C1.*Out of order.*27 Dec.*29 Dec.*Maintenance.*Running/ })).toBeTruthy();
@@ -350,7 +358,7 @@ describe("room blocks on the Rooms page", () => {
 
   it("extending asks for a later last day", async () => {
     const sent: Sent[] = [];
-    show(api(gets, { "/api/v1/room-blocks/b1/extend": block("b1", "C1", { to: "2026-12-31", version: 2 }) }, sent), MANAGER);
+    await showList(api(gets, { "/api/v1/room-blocks/b1/extend": block("b1", "C1", { to: "2026-12-31", version: 2 }) }, sent), MANAGER);
     fireEvent.click(await screen.findByRole("tab", { name: "Blocks" }));
     fireEvent.click(await screen.findByRole("button", { name: "Extend block C1" }));
     const form = screen.getByRole("form", { name: "Extend block C1" });
@@ -363,7 +371,7 @@ describe("room blocks on the Rooms page", () => {
   });
 
   it("without rooms.block there is nothing to block, release or cancel", async () => {
-    show(api(gets), ["rooms.read"]);
+    await showList(api(gets), ["rooms.read"]);
     await screen.findByRole("row", { name: /C1/ });
     expect(screen.queryByRole("button", { name: /^Block / })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Blocks" }));
@@ -372,9 +380,64 @@ describe("room blocks on the Rooms page", () => {
   });
 
   it("the edit drawer lists the room's blocks", async () => {
-    show(api(gets));
+    await showList(api(gets));
     fireEvent.click(await screen.findByRole("button", { name: "Edit C1" }));
     const list = await screen.findByRole("list", { name: "Blocks of this room" });
     expect(list.textContent).toMatch(/Out of order.*27 Dec.*29 Dec.*Running/);
+  });
+
+  // 2.3-M5 plan §3.6 (slice 3): the calendar, 14 days from today.
+  describe("the blocks calendar", () => {
+    beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-28T06:00:00Z")); });
+    afterEach(() => { vi.useRealTimers(); });
+    const calendar = async (perms = MANAGER, posts = {}, sent: Sent[] = [], blocks: unknown[] = BLOCKS) => {
+      await showList(api({ ...gets, "/api/v1/room-blocks": blocks }, posts, sent), perms);
+      fireEvent.click(screen.getByRole("tab", { name: "Blocks" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Calendar" }));
+      return screen.findByRole("list", { name: "Blocks from 28 Dec to 10 Jan" });
+    };
+
+    it("shows a bar per block with its dates in words, one row per room", async () => {
+      const cal = await calendar();
+      expect(within(cal).getAllByRole("listitem")).toHaveLength(2);
+      const c1 = within(cal).getByRole("button", { name: "C1: Out of order, 27 Dec – 29 Dec, Maintenance, Running" });
+      expect(c1.style.gridColumn).toBe("1 / span 2");        // started before the window: 28 and 29 Dec
+      expect(within(cal).getByRole("button", { name: /^C2: Out of service, 5 Jan/ }).style.gridColumn).toBe("9 / span 1");
+    });
+
+    it("moves by a week and says when nothing is blocked", async () => {
+      await calendar();
+      fireEvent.click(screen.getByRole("button", { name: "Later" }));
+      const next = screen.getByRole("list", { name: "Blocks from 4 Jan to 17 Jan" });
+      expect(within(next).queryByRole("button", { name: /^C1/ })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Later" }));
+      expect(screen.getByText("No blocks in these days.")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Today" }));
+      expect(screen.getByRole("list", { name: "Blocks from 28 Dec to 10 Jan" })).toBeTruthy();
+    });
+
+    it("a block released early ends on that day, and cancelled ones are left out", async () => {
+      const cal = await calendar(MANAGER, {}, [], [
+        block("b4", "C1", { state: "RELEASED", from: "2026-12-27", to: "2027-01-08", endedAt: "2026-12-28T05:00:00Z" }),
+        block("b5", "C2", { state: "CANCELLED", from: "2026-12-30", to: "2026-12-31" })]);
+      expect(within(cal).getAllByRole("button")).toHaveLength(1);
+      expect(within(cal).getByRole("button", { name: /^C1/ }).style.gridColumn).toBe("1 / span 1");
+    });
+
+    it("a bar opens the block with its actions; without rooms.block it only shows it", async () => {
+      vi.spyOn(window, "prompt").mockReturnValue("fixed early");
+      const sent: Sent[] = [];
+      const cal = await calendar(MANAGER, { "/api/v1/room-blocks/b1/release": block("b1", "C1", { state: "RELEASED" }) }, sent);
+      fireEvent.click(within(cal).getByRole("button", { name: /^C1/ }));
+      const d = screen.getByRole("dialog", { name: "Block on C1" });
+      expect(d.textContent).toMatch(/AC compressor/);
+      expect(within(d).queryByRole("button", { name: /Cancel block/ })).toBeNull();
+      fireEvent.click(within(d).getByRole("button", { name: "Release block C1" }));
+      await screen.findByRole("status");
+      expect(sent[0].path).toBe("/api/v1/room-blocks/b1/release");
+      cleanup();
+      fireEvent.click(within(await calendar(["rooms.read"])).getByRole("button", { name: /^C1/ }));
+      expect(within(screen.getByRole("dialog", { name: "Block on C1" })).queryByRole("button", { name: /Extend|Release/ })).toBeNull();
+    });
   });
 });

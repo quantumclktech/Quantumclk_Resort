@@ -160,8 +160,8 @@ class AssignmentTest extends IdentityStack {
 
     @Test
     void aMainDepartmentWithoutAnyJobRoleIs409() throws Exception {
-        String id = created("dept.hk", "");
-        change(id, ADMIN_TOKEN, "{\"primaryDepartment\":\"HOUSEKEEPING\",\"reason\":\"x\"}")
+        String id = created("dept.hk", "");   // Accounts: still no job role (Housekeeping has two since 2.3-M5)
+        change(id, ADMIN_TOKEN, "{\"primaryDepartment\":\"ACCOUNTS\",\"reason\":\"x\"}")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("NO_ROLE_FOR_DEPARTMENT"));
     }
 

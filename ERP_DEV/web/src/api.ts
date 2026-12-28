@@ -71,6 +71,8 @@ export function createApi(session: Session, fetchFn: typeof fetch = fetch) {
     }
     if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
     if (res.status === 204) return undefined as T;
+    // The live room board reads its event stream itself (rooms/live.ts, D-479).
+    if ((res.headers.get("Content-Type") ?? "").startsWith("text/event-stream")) return res as T;
     // Images (e.g. a payment screenshot) come back as a Blob; everything else is JSON.
     if ((res.headers.get("Content-Type") ?? "").startsWith("image/")) return (await res.blob()) as T;
     return (await res.json()) as T;

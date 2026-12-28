@@ -53,6 +53,7 @@ export const STATUS_LABELS: Record<string, string> = {
 // Sentence case as the roster has always shown them; names as in roles.ts (2.2-R5).
 const ROLE_LABELS: Record<string, string> = {
   SALES_EXECUTIVE: "Sales executive", SALES_ADMIN: "Sales Admin", MEMBERSHIP: "Membership", MANAGER: "Manager", ADMIN: "Administrator",
+  HOUSEKEEPING_SUPERVISOR: "Housekeeping supervisor", HOUSEKEEPER: "Housekeeper",   // 2.3-M5
 };
 // Without roles.assign the ERP creates Sales Executives only (D-138); with it, the roles the assignable-roles table gives (D-442).
 const EMPTY = { firstName: "", lastName: "", email: "", username: "", mobile: "", pan: "", jobRole: "SALES_EXECUTIVE", whatsappOptIn: false };

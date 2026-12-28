@@ -234,7 +234,8 @@ describe("Departments (2.2-R3)", () => {
     expect(moveCheck("MANAGER", "SALES", name)).toEqual({ newRole: "SALES_EXECUTIVE" });
     expect(moveCheck("SALES_EXECUTIVE", "ADMIN", name)).toEqual({ newRole: "MANAGER" });   // 2.2-R6a D-442: Manager can be given
     expect(moveCheck("SALES_EXECUTIVE", "ADMIN", name, ["SALES_EXECUTIVE"]).problem).toMatch(/can't give/);
-    expect(moveCheck("SALES_EXECUTIVE", "HOUSEKEEPING", name).problem).toMatch(/No job role exists yet for Housekeeping/);
+    expect(moveCheck("SALES_EXECUTIVE", "ACCOUNTS", name).problem).toMatch(/No job role exists yet for Accounts/);
+    expect(moveCheck("SALES_EXECUTIVE", "HOUSEKEEPING", name)).toEqual({ newRole: "HOUSEKEEPER" });   // 2.3-M5, D-481
     // 2.2-R5 (D-433): Sales also allows Sales Admin; Membership allows the Membership role
     expect(moveCheck("SALES_ADMIN", "SALES", name)).toEqual({});
     expect(moveCheck("SALES_EXECUTIVE", "MEMBERSHIP", name)).toEqual({ newRole: "MEMBERSHIP" });
@@ -315,8 +316,8 @@ describe("Departments (2.2-R3)", () => {
     fireEvent.change(within(dialog).getByLabelText("Reason (kept in the audit log)"), { target: { value: "Moves to sales" } });
     const save = within(dialog).getByRole("button", { name: "Save departments" }) as HTMLButtonElement;
 
-    fireEvent.change(within(dialog).getByLabelText("Main department"), { target: { value: "HOUSEKEEPING" } });
-    expect(within(dialog).getByRole("alert").textContent).toMatch(/No job role exists yet for Housekeeping/);
+    fireEvent.change(within(dialog).getByLabelText("Main department"), { target: { value: "ACCOUNTS" } });   // Housekeeping has roles since 2.3-M5
+    expect(within(dialog).getByRole("alert").textContent).toMatch(/No job role exists yet for Accounts/);
     expect(save.disabled).toBe(true);
 
     fireEvent.change(within(dialog).getByLabelText("Main department"), { target: { value: "SALES" } });
@@ -362,7 +363,7 @@ describe("Sales Admin and Membership roles (2.2-R5 slice 4, D-433)", () => {
     });
     render(<Employees request={request} canManage canAssignRoles />);
     const picker = await screen.findByLabelText("Job role");
-    expect(within(picker).getAllByRole("option").map((o) => o.textContent)).toEqual(["Sales executive", "Sales Admin", "Membership", "Manager"]);   // + Manager, D-442
+    expect(within(picker).getAllByRole("option").map((o) => o.textContent)).toEqual(["Sales executive", "Sales Admin", "Membership", "Housekeeper", "Housekeeping supervisor", "Manager"]);   // + Manager, D-442; housekeeping: 2.3-M5
     fireEvent.change(picker, { target: { value: "MEMBERSHIP" } });
     await screen.findByText(/Main department: /);
     expect(screen.getByText("Membership", { selector: "strong" })).toBeTruthy();

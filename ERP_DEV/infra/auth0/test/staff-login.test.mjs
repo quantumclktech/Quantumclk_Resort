@@ -101,6 +101,16 @@ test("SALES_ADMIN and MEMBERSHIP sign in with their role claim and a 7-day remem
   }
 });
 
+test("HOUSEKEEPING_SUPERVISOR and HOUSEKEEPER sign in with their role claim and a 7-day remembered OTP (2.3-M5, D-481)", async () => {
+  for (const role of ["HOUSEKEEPING_SUPERVISOR", "HOUSEKEEPER"]) {
+    const r = await run(event({ roles: [role] }));
+    assert.equal(r.denied, null, role);
+    assert.deepEqual(r.accessClaims[ROLES], [role]);
+    assert.deepEqual(r.idClaims[ROLES], [role]);
+    assert.equal(r.mfa.allowRememberBrowser, true, role);
+  }
+});
+
 test("ADMIN's every-login OTP still wins over SALES_ADMIN when someone holds both", async () => {
   const r = await run(event({ roles: ["SALES_ADMIN", "ADMIN"] }));
   assert.equal(r.mfa.allowRememberBrowser, false);

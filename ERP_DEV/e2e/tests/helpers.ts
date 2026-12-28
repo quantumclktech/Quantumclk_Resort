@@ -127,3 +127,62 @@ export async function setPasswordFromInvite(ctx: BrowserContext, link: string, p
   await expect(page.getByRole("heading", { name: "Password Changed!" })).toBeVisible();
   return page;
 }
+
+/**
+ * Opens Rooms and makes these rooms; ends on the Rooms tab. On an empty pms_db through the guided setup (from scratch),
+ * otherwise with Add rooms. The tag keeps the names of a new room type and zone unique.
+ */
+export async function addRooms(page: Page, tag: string, numbers: string[]) {
+  const rooms = numbers.length === 1 ? "room" : "rooms";
+  await page.getByRole("link", { name: "Rooms", exact: true }).click();
+  const fresh = page.getByRole("button", { name: /Start from scratch/ });
+  const list = page.getByRole("tab", { name: "Rooms" });
+  await expect(fresh.or(list).first()).toBeVisible();
+  if (await fresh.isVisible()) {
+    await fresh.click();
+    const row = page.getByRole("group", { name: "Room type 1" });
+    await row.getByLabel("Name").fill(`E2E Cottage ${tag}`);
+    await row.getByLabel("Category").fill("E2E");
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByLabel("New zone").fill(`E2E zone ${tag}`);
+    await page.getByRole("button", { name: "Add zone" }).click();
+    await page.getByRole("button", { name: "Next" }).click();
+    const type = page.getByRole("region", { name: `E2E Cottage ${tag}` });
+    await type.getByText("A list", { exact: true }).click();   // the styled label covers the radio
+    await type.getByRole("textbox", { name: "Numbers" }).fill(numbers.join(", "));
+    await type.getByRole("button", { name: "Add these rooms" }).click();
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByRole("button", { name: "Save rooms" }).click();
+    await expect(page.getByRole("heading", { name: "Rooms are set up" })).toBeVisible();
+    await page.getByRole("button", { name: "Go to rooms" }).click();
+    await list.click();   // the page opens on the board (2.3-M5, D-482); these steps use the list
+  } else {
+    await list.click();
+    await page.getByRole("button", { name: "Add rooms" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add rooms" });
+    await dialog.getByText("A list", { exact: true }).click();   // the styled label covers the radio
+    await dialog.getByRole("textbox", { name: "Numbers" }).fill(numbers.join(", "));
+    await dialog.getByRole("button", { name: `Add ${numbers.length} ${rooms}` }).click();
+    await expect(page.getByRole("status")).toContainText(`${numbers.length} ${rooms} added`);
+  }
+}
+
+/**
+ * The same person in another page of the same browser. The Auth0 session is there already: the ERP opens by itself, or
+ * after one press on the sign-in page (the browser may block the silent check, auth.ts), at most with a fresh code.
+ */
+export async function openSignedIn(page: Page, card: "Sales Admin" | "Sales Executive", key: string) {
+  const inside = page.getByRole("button", { name: "Sign out" });
+  const start = page.getByRole("button", { name: new RegExp(`^${card}`) });
+  const code = page.getByRole("textbox", { name: "Enter your one-time code" });
+  await page.goto("/erp/");
+  await expect(inside.or(start).first()).toBeVisible();
+  if (await inside.isVisible()) return;
+  await start.click();
+  await expect(inside.or(code).first()).toBeVisible();
+  if (await code.isVisible()) {
+    await code.fill(await freshCode(key));
+    await page.getByRole("button", { name: "Continue" }).click();
+  }
+  await expect(inside).toBeVisible();
+}
