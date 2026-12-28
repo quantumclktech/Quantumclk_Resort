@@ -1,6 +1,7 @@
 package com.quantumclk.erp.pms;
 
 import com.quantumclk.erp.pms.shared.SecurityConfig;
+import com.quantumclk.erp.security.TokenRules;
 import com.quantumclk.erp.security.test.TestTokens;
 import com.nimbusds.jose.jwk.RSAKey;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -45,6 +46,7 @@ public class TestSupport {
         return TestTokens.sign(TestTokens.claims(sub, SecurityConfig.STAFF_AUDIENCE, STAFF_APP)
                 .expirationTime(java.util.Date.from(java.time.Instant.now().plusSeconds(seconds)))
                 .claim(SecurityConfig.ROLES_CLAIM, List.of(role))
+                .claim(TokenRules.NAME_CLAIM, "Test " + role)   // as staff-login adds it (D-483)
                 .claim("permissions", List.of(permissions)).build(), KEY);
     }
 }
