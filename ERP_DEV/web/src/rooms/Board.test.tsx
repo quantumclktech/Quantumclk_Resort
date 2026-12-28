@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { PermissionsProvider } from "../permissions";
 import { ApiError } from "../api";
 import { Board } from "./Board";
+import { fakeStream } from "./fakeStream";
 
 type Req = <T>(path: string, init?: RequestInit) => Promise<T>;
 type Sent = { path: string; init?: RequestInit };
@@ -21,20 +22,6 @@ const R101 = tile("101", { zoneId: "z2", zoneName: "Main building", floor: "1", 
   roomStatus: "READY", housekeeping: "INSPECTED", nextBlock: { kind: "OOS", from: "2027-01-05", to: "2027-01-06" } });
 const R201 = tile("201", { zoneId: "z2", zoneName: "Main building", floor: "2", roomTypeId: "t2", roomTypeName: "Premium Queen",
   roomStatus: "OC", occupancy: "OCCUPIED", housekeeping: "CLEAN" });
-
-/** A stream the test writes to and ends, as the server would. */
-function fakeStream() {
-  let out!: ReadableStreamDefaultController<Uint8Array>;
-  const response = new Response(new ReadableStream<Uint8Array>({ start: (c) => { out = c; } }), { headers: { "Content-Type": "text/event-stream" } });
-  return {
-    response,
-    send: (name: string, data: unknown) => act(async () => {
-      out.enqueue(new TextEncoder().encode(`event:${name}\ndata:${JSON.stringify(data)}\n\n`));
-      await vi.advanceTimersByTimeAsync(1);
-    }),
-    end: () => act(async () => { out.close(); await vi.advanceTimersByTimeAsync(1); }),
-  };
-}
 
 /** The API: the board as it is in `state.rooms` now, one stream per connect (none left: the connect fails). */
 function server(rooms: unknown[], streams: ReturnType<typeof fakeStream>[] = [], posts: Record<string, unknown | Error> = {}, sent: Sent[] = []) {

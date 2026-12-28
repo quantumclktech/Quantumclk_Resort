@@ -24,12 +24,12 @@ class MeModulesTest {
 
     @Test
     void salesAdminOpensOnEmployeesWithoutDashboardOrLeads() {   // D-137
-        assertThat(MeController.modules(List.of("ADMIN"), ADMIN)).containsExactly("employees", "memberships", "audit", "rooms");
+        assertThat(MeController.modules(List.of("ADMIN"), ADMIN)).containsExactly("employees", "memberships", "audit", "rooms", "housekeeping");
     }
 
     @Test
     void managerKeepsDashboardAndLeads() {
-        assertThat(MeController.modules(List.of("MANAGER"), MANAGER)).containsExactly("dashboard", "employees", "leads", "memberships", "rooms");
+        assertThat(MeController.modules(List.of("MANAGER"), MANAGER)).containsExactly("dashboard", "employees", "leads", "memberships", "rooms", "housekeeping");
     }
 
     @Test
@@ -53,18 +53,18 @@ class MeModulesTest {
         assertThat(MeController.modules(List.of("MEMBERSHIP"), MEMBERSHIP)).containsExactly("memberships");
     }
 
-    /** 2.3-M5 bundles (D-481). The Housekeeping menu entry arrives with its screens (M5 slice 4). */
+    /** 2.3-M5 bundles (D-481). */
     static final List<String> HOUSEKEEPING_SUPERVISOR = List.of("rooms.read", "housekeeping.tasks_complete", "housekeeping.inspect");
     static final List<String> HOUSEKEEPER = List.of("housekeeping.tasks_read_own", "housekeeping.tasks_complete");
 
     @Test
-    void housekeepingSupervisorGetsRooms() {
-        assertThat(MeController.modules(List.of("HOUSEKEEPING_SUPERVISOR"), HOUSEKEEPING_SUPERVISOR)).containsExactly("rooms");
+    void housekeepingSupervisorGetsRoomsAndHousekeeping() {
+        assertThat(MeController.modules(List.of("HOUSEKEEPING_SUPERVISOR"), HOUSEKEEPING_SUPERVISOR)).containsExactly("rooms", "housekeeping");
     }
 
     @Test
-    void housekeeperHasNoMenuUntilTheHousekeepingScreensExist() {
-        assertThat(MeController.modules(List.of("HOUSEKEEPER"), HOUSEKEEPER)).isEmpty();
+    void housekeeperGetsHousekeepingOnly()   /* 2.3-M5 plan §3.4 */ {
+        assertThat(MeController.modules(List.of("HOUSEKEEPER"), HOUSEKEEPER)).containsExactly("housekeeping");
     }
 
     @Test

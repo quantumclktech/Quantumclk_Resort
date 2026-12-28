@@ -138,6 +138,19 @@ describe("Dashboard", () => {
     window.location.hash = "";
   });
 
+  it("a Housekeeper lands on the rooms to clean and has no other menu item (2.3-M5 plan §3.4)", async () => {
+    window.location.hash = "";
+    const keeper: Me = {
+      employee: { id: "4", firstName: "Lata", lastName: "K", email: "l@example.test", username: "lata", jobRole: "HOUSEKEEPER", status: "ACTIVE" },
+      roles: ["HOUSEKEEPER"], permissions: ["housekeeping.tasks_read_own", "housekeeping.tasks_complete"], modules: ["housekeeping"],
+    };
+    const request = vi.fn(async (path: string) => { if (path.endsWith("/stream")) throw new TypeError("Failed to fetch"); return []; }) as never;
+    render(<Dashboard loadMe={() => Promise.resolve(keeper)} onSignOut={() => {}} request={request} />);
+    expect(await screen.findByRole("heading", { name: "My rooms" })).toBeTruthy();
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Housekeeping"]);
+    expect(screen.queryByRole("tab")).toBeNull();
+  });
+
   it("roles.request gives a Manager the Role requests tab; roles.assign adds Permissions (2.2-R6a)", async () => {
     window.location.hash = "#employees";
     const manager: Me = {

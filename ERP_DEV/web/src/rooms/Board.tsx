@@ -1,16 +1,15 @@
 // The live room board and its room drawer (SOW §19 "Live room status"; 2.3-M5 plan §3.1, §3.2, §3.6; D-478, D-479, D-240).
 // Tiles by zone and floor, counts that filter, changes from other people within about a second (live.ts). rooms.read to
 // look; the drawer offers the changes the server allows this user, and Block with rooms.block. Text: i18n/en.json.
-import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
-import { Ban, Brush, CircleCheck, LayoutGrid, Radio, RefreshCw, Sparkles, UserRound, UserRoundX, Wrench } from "lucide-react";
-import { ApiError, ForbiddenError } from "../api";
+import { useEffect, useState, type ComponentType } from "react";
+import { Ban, Brush, CircleCheck, LayoutGrid, Sparkles, UserRound, UserRoundX, Wrench } from "lucide-react";
 import { t, word } from "../i18n";
 import { usePermission } from "../permissions";
 import { BlockForm, RoomBlocks } from "./Blocks";
 import { day } from "./dates";
-import { POLL_MS, useLive, type StreamEvent } from "./live";
-import { ROOM_STATUSES, StatusHistory, TONE, postStatus } from "./status";
-import { Drawer, errorText, type Request } from "./shared";
+import { useLiveData, type StreamEvent } from "./live";
+import { LivePill, ROOM_STATUSES, StatusHistory, TONE, ago, postStatus, useNow } from "./status";
+import { Drawer, type Request } from "./shared";
 
 export interface Tile {
   id: string; number: string; roomTypeId: string; roomTypeName: string; zoneId: string; zoneName: string; floor: string | null;
@@ -23,79 +22,25 @@ const ICON: Record<string, ComponentType<{ size?: number }>> = {
   READY: CircleCheck, VC: Sparkles, VD: Brush, OC: UserRound, OD: UserRoundX, OOS: Ban, OOO: Wrench,
 };
 
-/** How long ago, in words short enough for a tile. */
-function ago(since: string, now: number): string {
-  const minutes = Math.floor((now - Date.parse(since)) / 60_000);
-  if (minutes < 1) return t("ago.now");
-  if (minutes < 60) return t("ago.minutes", { n: minutes });
-  if (minutes < 48 * 60) return t("ago.hours", { n: Math.floor(minutes / 60) });
-  return t("ago.days", { n: Math.floor(minutes / 1440) });
-}
-
-/** The rooms on the board, kept up to date. */
-function useBoard(request: Request) {
-  const [tiles, setTiles] = useState<Tile[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const shown = useRef<Tile[]>([]);
-  const newest = useRef(0);
-  /** Events that arrived while a load is on its way: its answer may be older than they are, so they go on top. */
-  const late = useRef<StreamEvent[] | null>(null);
-  const again = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const put = (next: Tile[]) => { shown.current = next; setTiles(next); };
-
-  const load = useCallback(() => {
-    const mine = ++newest.current;
-    late.current = [];
-    clearTimeout(again.current);
-    request<{ rooms: Tile[] }>("/api/v1/rooms/board").then((b) => {
-      if (mine !== newest.current) return;   // a later load answers for this one
-      const missed = late.current ?? [];
-      late.current = null;
-      put(b.rooms);
-      setError(null);
-      missed.forEach((e) => apply.current(e));
-    }, (e) => {
-      if (mine !== newest.current) return;
-      late.current = null;
-      setError(e instanceof ApiError || e instanceof ForbiddenError ? errorText(e) : t("common.noConnection"));
-      again.current = setTimeout(load, POLL_MS);   // also while the stream is open, when nothing else would load again
-    });
-  }, [request]);
-
-  const apply = useRef<(e: StreamEvent) => void>(() => {});
-  useEffect(() => {
-    apply.current = (e) => {
-      if (late.current) late.current.push(e);
-      const room = e.data as Tile;
-      if (e.name === "removed") put(shown.current.filter((x) => x.id !== room.id));
-      if (e.name !== "room") return;
-      const old = shown.current.find((x) => x.id === room.id);
-      if (old && old.zoneId === room.zoneId && old.floor === room.floor && old.number === room.number) {
-        put(shown.current.map((x) => (x.id === room.id ? room : x)));
-      } else if (!late.current) load();   // new or moved: the server knows its place in the order
-    };
-  }, [load]);
-
-  useEffect(() => {
-    load();
-    return () => { newest.current++; clearTimeout(again.current); };   // an answer still on its way is ignored
-  }, [load]);
-  const live = useLive(request, load, useCallback((e: StreamEvent) => apply.current(e), []));
-  return { tiles, error, live, load };
+/** A changed room on the board; null: a new or moved room, whose place in the order only the server knows. */
+function applyToBoard(board: { rooms: Tile[] }, e: StreamEvent): { rooms: Tile[] } | null {
+  const room = e.data as Tile;
+  if (e.name === "removed") return { rooms: board.rooms.filter((x) => x.id !== room.id) };
+  if (e.name !== "room") return board;
+  const old = board.rooms.find((x) => x.id === room.id);
+  if (!old || old.zoneId !== room.zoneId || old.floor !== room.floor || old.number !== room.number) return null;
+  return { rooms: board.rooms.map((x) => (x.id === room.id ? room : x)) };
 }
 
 export function Board({ request, onChanged }: { request: Request; onChanged: () => void }) {
-  const { tiles, error, live, load } = useBoard(request);
+  const { data, error, live, load } = useLiveData(request, "/api/v1/rooms/board", applyToBoard);
+  const tiles = data?.rooms;
   const [type, setType] = useState("");
   const [zone, setZone] = useState("");
   const [floor, setFloor] = useState("");
   const [status, setStatus] = useState("");
   const [open, setOpen] = useState<string | null>(null);
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const clock = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(clock);
-  }, []);
+  const now = useNow();
 
   if (!tiles) return error ? <p role="alert" className="erp-notice">{error}</p> : <p>{t("common.loading")}</p>;
 
@@ -114,9 +59,7 @@ export function Board({ request, onChanged }: { request: Request; onChanged: () 
     <section className="table-card board" aria-label={t("board.title")}>
       <div className="table-header-bar">
         <div className="table-title-group"><LayoutGrid size={18} aria-hidden="true" /><h2>{t("board.title")}</h2></div>
-        <span className={`status-pill tone-${live ? "ok" : "neutral"}`}>
-          {live ? <Radio size={14} aria-hidden="true" /> : <RefreshCw size={14} aria-hidden="true" />}{live ? t("board.live") : t("board.polling")}
-        </span>
+        <LivePill live={live} />
       </div>
       {error && <p role="alert" className="erp-notice">{error}</p>}
       <div className="board-counts" role="group" aria-label={t("board.counts")}>

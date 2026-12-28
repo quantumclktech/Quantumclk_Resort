@@ -1,7 +1,9 @@
 // The live feed of GET /api/v1/rooms/stream (2.3-M5 plan §3.2, D-479): server-sent events read with fetch, because the
 // browser's EventSource can't send the Authorization header and a token in the URL would end up in logs.
-import { useEffect, useRef, useState } from "react";
-import type { Request } from "./shared";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, ForbiddenError } from "../api";
+import { t } from "../i18n";
+import { errorText, type Request } from "./shared";
 
 export interface StreamEvent { name: string; data: unknown }
 
@@ -109,4 +111,58 @@ export function useLive(request: Request, load: () => void, onEvent: (e: StreamE
   }, [request]);
 
   return live;
+}
+
+/**
+ * The answer of GET `path`, kept up to date. `apply` returns what is shown after a room event, or null when only the
+ * server can tell (a new or moved room): then everything is loaded again. Pass an `apply` that never changes.
+ */
+export function useLiveData<T>(request: Request, path: string, apply: (shown: T, e: StreamEvent) => T | null) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const shown = useRef<T | null>(null);
+  const newest = useRef(0);
+  /** Events that arrived while a load is on its way: its answer may be older than they are, so they go on top. */
+  const late = useRef<StreamEvent[] | null>(null);
+  const again = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const onEvent = useRef<(e: StreamEvent) => void>(() => {});
+
+  const load = useCallback(() => {
+    const mine = ++newest.current;
+    late.current = [];
+    clearTimeout(again.current);
+    request<T>(path).then((answer) => {
+      if (mine !== newest.current) return;   // a later load answers for this one
+      const missed = late.current ?? [];
+      late.current = null;
+      shown.current = answer;
+      setData(answer);
+      setError(null);
+      missed.forEach((e) => onEvent.current(e));
+    }, (e) => {
+      if (mine !== newest.current) return;
+      late.current = null;
+      setError(e instanceof ApiError || e instanceof ForbiddenError ? errorText(e) : t("common.noConnection"));
+      again.current = setTimeout(load, POLL_MS);   // also while the stream is open, when nothing else would load again
+    });
+  }, [request, path]);
+
+  useEffect(() => {
+    onEvent.current = (e) => {
+      late.current?.push(e);
+      if (shown.current === null) return;
+      const next = apply(shown.current, e);
+      if (next !== null) {
+        shown.current = next;
+        setData(next);
+      } else if (!late.current) load();
+    };
+  }, [apply, load]);
+
+  useEffect(() => {
+    load();
+    return () => { newest.current++; clearTimeout(again.current); };   // an answer still on its way is ignored
+  }, [load]);
+  const live = useLive(request, load, useCallback((e: StreamEvent) => onEvent.current(e), []));
+  return { data, error, live, load };
 }
