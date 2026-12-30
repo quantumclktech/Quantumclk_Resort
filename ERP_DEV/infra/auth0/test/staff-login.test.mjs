@@ -3,20 +3,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
 const action = require("../tenant/actions/staff-login/code.js");
 const ROLES = "https://goldenhills/roles";
 
 /** A login event shaped like Auth0's post-login event (only the fields the Action reads). */
-function event({ client = "erp-web", connection = "staff-db", roles = [], appMetadata = {}, mfaDone = false,
+function event({ client = "erp-web", connection = "staff-db", roles = [], appMetadata = {}, name, mfaDone = false,
   mfaAt = null, acr = [], protocol = "oidc-basic-profile" } = {}) {
   return {
     transaction: { acr_values: acr, protocol },
     client: { name: client, client_id: "id-" + client },
     connection: { name: connection, strategy: connection === "staff-db" ? "auth0" : "sms" },
     authorization: { roles },
-    user: { user_id: "auth0|u1", app_metadata: appMetadata },
+    user: { user_id: "auth0|u1", name, email: "lata.k@example.test", app_metadata: appMetadata },
     authentication: { methods: mfaDone ? [{ name: "pwd" }, { name: "mfa", ...(mfaAt ? { timestamp: mfaAt } : {}) }] : [{ name: "pwd" }] },
   };
 }
@@ -229,4 +230,40 @@ test("all nine departments stay small in the token (ADR-007 §7 token-size check
   const r = await run(event({ roles: ["ADMIN"], appMetadata: { erp_scope: { property: "GHR", departments: all } } }));
   const bytes = Buffer.byteLength(JSON.stringify({ [PROPERTY]: r.accessClaims[PROPERTY], [DEPARTMENTS]: r.accessClaims[DEPARTMENTS] }));
   assert.ok(bytes < 200, `scope claims are ${bytes} bytes`);
+});
+
+// ---- The person's name (Q-221, D-483): room history, "Cleaned by" and "changed by" show it ---------------------------
+const NAME = "https://goldenhills/name";
+
+test("the employee's name goes into the access token, trimmed, also on refresh", async () => {
+  for (const protocol of ["oidc-basic-profile", "oauth2-refresh-token"]) {
+    const r = await run(event({ roles: ["HOUSEKEEPER"], name: "  Lata K ", protocol }));
+    assert.equal(r.accessClaims[NAME], "Lata K", protocol);
+    assert.equal(r.idClaims[NAME], undefined);   // the web app has the name from /me
+  }
+  const long = await run(event({ roles: ["HOUSEKEEPER"], name: "x".repeat(300) }));
+  assert.equal(long.accessClaims[NAME].length, 100);
+});
+
+test("without a real name there is no claim and the login still works; an email address is not a name", async () => {
+  for (const name of [undefined, null, "", "   ", 7, "lata.k@example.test"]) {   // Auth0 fills in the email when no name is given
+    const r = await run(event({ roles: ["HOUSEKEEPER"], name }));
+    assert.equal(r.denied, null, String(name));
+    assert.equal(NAME in r.accessClaims, false, String(name));
+  }
+});
+
+test("a refused employee and website logins get no name claim", async () => {
+  const disabled = await run(event({ roles: ["HOUSEKEEPER"], name: "Lata K", appMetadata: { erp_status: "DISABLED" } }));
+  assert.equal(disabled.accessClaims[NAME], undefined);
+  const guest = await run(event({ client: "guest-web", connection: "sms", name: "A Guest" }));
+  assert.deepEqual(guest.accessClaims, {});
+});
+
+test("every claim the services read (erp-security TokenRules) is one this Action sets", async () => {
+  const rules = readFileSync(new URL("../../../services/erp-security/src/main/java/com/quantumclk/erp/security/TokenRules.java", import.meta.url), "utf8");
+  const read = [...rules.matchAll(/"(https:\/\/goldenhills\/[a-z_]+)"/g)].map((m) => m[1]);
+  assert.ok(read.includes(NAME), "TokenRules has the name claim");
+  const r = await run(event({ roles: ["ADMIN"], name: "Asha Rao", appMetadata: SCOPE }));
+  for (const claim of read) assert.ok(claim in r.accessClaims, claim);
 });

@@ -15,6 +15,9 @@
  *      https://goldenhills/departments (codes, primary first), copied from app_metadata.erp_scope, which access-service
  *      keeps in step with access_db. No or malformed erp_scope = no scope claims, and the login still works during the
  *      rollout (D-424); services treat that as "no scope". Set on refresh too, so a refreshed token keeps them;
+ *   5c. puts the employee's full name into the access token as https://goldenhills/name (Q-221, D-483): room history,
+ *      "Cleaned by" and "changed by" show it. access-service keeps the name in Auth0 in step with the ERP. An account
+ *      without a real name (Auth0 then fills in the email) gets no claim; services show the account id instead;
  *   6. puts https://goldenhills/mfa_time (epoch seconds) into the access token when this sign-in includes an OTP, so
  *      access-service can check "OTP in the last 5 minutes" for risky actions. Auth0 keeps amr/auth_time out of
  *      access tokens (found by the 2.0-I9a browser test, Q-211); a refresh never gets the claim.
@@ -27,6 +30,8 @@ const ROLES_CLAIM = "https://goldenhills/roles";
 const MFA_TIME_CLAIM = "https://goldenhills/mfa_time";
 const PROPERTY_CLAIM = "https://goldenhills/property_id";
 const DEPARTMENTS_CLAIM = "https://goldenhills/departments";
+const NAME_CLAIM = "https://goldenhills/name";
+const NAME_MAX = 100;   // the services' label columns
 /** Same shapes as access_db V8 (property.code, department.code). */
 const PROPERTY_CODE = /^[A-Z][A-Z0-9_]{1,19}$/;
 const DEPARTMENT_CODE = /^[A-Z][A-Z0-9_]{1,29}$/;
@@ -77,6 +82,11 @@ exports.onExecutePostLogin = async (event, api) => {
       token.setCustomClaim(PROPERTY_CLAIM, scope.property);
       token.setCustomClaim(DEPARTMENTS_CLAIM, departments);
     }
+  }
+
+  const name = typeof event.user.name === "string" ? event.user.name.trim() : "";
+  if (name && !name.includes("@")) {
+    api.accessToken.setCustomClaim(NAME_CLAIM, name.slice(0, NAME_MAX).trim());
   }
 
   const rule = MFA_RULES.find((r) => roles.includes(r.role));

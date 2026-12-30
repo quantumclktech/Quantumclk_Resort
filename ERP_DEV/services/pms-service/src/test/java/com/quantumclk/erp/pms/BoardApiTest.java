@@ -192,7 +192,7 @@ class BoardApiTest {
                 .andExpect(jsonPath("$.inspectionRequired").value(true))
                 .andExpect(jsonPath("$.rooms", hasSize(2)))
                 .andExpect(jsonPath("$.rooms[0].number").value("101"))
-                .andExpect(jsonPath("$.rooms[0].cleanedBy", notNullValue()))
+                .andExpect(jsonPath("$.rooms[0].cleanedBy").value("Test ADMIN"))
                 .andExpect(jsonPath("$.rooms[0].statusVersion").value(version("101")))
                 .andExpect(jsonPath("$.rooms[1].number").value("102"));
     }

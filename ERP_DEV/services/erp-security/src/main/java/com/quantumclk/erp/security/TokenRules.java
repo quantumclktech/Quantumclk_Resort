@@ -32,6 +32,8 @@ public final class TokenRules {
     public static final String PROPERTY_CLAIM = "https://goldenhills/property_id";
     /** Department codes of the staff member (D-422), added by staff-login from app_metadata.erp_scope (2.2-R3). */
     public static final String DEPARTMENTS_CLAIM = "https://goldenhills/departments";
+    /** The staff member's full name for histories and audit labels (D-483), added by staff-login; absent on older tokens. */
+    public static final String NAME_CLAIM = "https://goldenhills/name";
     public static final Duration CLOCK_SKEW = Duration.ofSeconds(60);
 
     private TokenRules() { }
